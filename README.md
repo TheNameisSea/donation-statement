@@ -1,0 +1,100 @@
+# 📌 Donation Statement — Charity Cash-Flow Transparency Platform
+
+COMP3030 Database Systems · Final Group Project · Fall 2026
+
+## 📄 Brief Description
+
+In Vietnam, donating to charity often means transferring money to an influencer's personal account or to a newly created fund, and then trusting them. Three problems keep recurring:
+
+1. **Influencers / KOLs keep donations.** When questioned, they publish a hand-made "statement" on A4 paper that nobody can verify.
+2. **Funds collect but don't spend as promised**, or hold the money for months.
+3. **Fake donation flexing**: people claim large donations they never made, or inflate the amount.
+
+**Donation Statement** turns these unverifiable claims into checkable data. Every campaign registers a **dedicated bank account** that the platform monitors read-only; it never holds money. Donations are made through **VietQR** codes with a unique reference, and confirmed by the bank's transaction notification. Every incoming and outgoing transaction becomes an entry in an **append-only public ledger**. Owners must explain each outflow (project, invoice, evidence). The system automatically raises **red flags** for idle money, unexplained spending, repeated deadline extensions and mismatched transfers.
+
+Anyone can open a campaign's statement, look up whether a claimed donation really happened, and trace a donation to the project it funded.
+
+> Full idea & design: [`docs/idea.md`](docs/idea.md) · Decisions: [`DECISION.md`](DECISION.md)
+
+## 🎯 Requirements
+
+### Functional
+- **Accounts & roles:** register/login; roles Public, Donor, Authorized Person (KYC-approved), Organization Manager, Auditor, Admin.
+- **Entity management:** create/edit/delete/search with filtering and sorting for organizations, campaigns, projects (sub-budgets), users and KYC requests.
+- **Donation:** create a payment intent and show a VietQR code with a unique ref code; confirm automatically through the bank webhook (mocked for the demo); support anonymous donations.
+- **Ledger:** record incoming/outgoing transactions from the bank feed: donations, anonymous income, spending, inter-campaign transfers, refunds, reversals.
+- **Accountability:** outflow explanations with evidence; budget revisions and campaign period extensions kept as public history.
+- **Transparency:** public campaign statement, donation lookup ("flex checker"), donation trace, budget vs. actual.
+- **Analytics & reporting:** daily/monthly/yearly in/out statistics, running balances and rankings (GROUP BY + window functions), dashboards.
+- **Red flags:** high retention after the disbursement deadline, unexplained outflows, repeated extensions, transfer mismatches, overspend patched by budget increases, high overhead.
+
+### Non-functional
+- **Integrity:** append-only ledger enforced by triggers; full constraint set (PK/FK/UNIQUE/CHECK); idempotent webhook ingestion.
+- **Security:** least-privilege MySQL roles; AES-encrypted sensitive fields (national ID, phone, bank account numbers); hashed passwords; prepared statements only.
+- **Auditability:** trigger-based audit log of every change to mutable data.
+- **Performance:** indexing and partitioning, with before/after evidence on ≥ 1M transactions.
+- **Privacy:** only dedicated campaign accounts are monitored; donors may stay anonymous publicly.
+- **Reproducibility:** one script rebuilds the database with sample data from scratch.
+
+## 🧱 Planned Core Entities
+
+| Entity | Purpose |
+|---|---|
+| `party` → `person`, `organization` | Who owns campaigns (specialization) |
+| `user_account` | Login and role |
+| `org_member` | People managing an organization |
+| `campaign` | Call for donations / fund; the unit of accountability |
+| `monitored_bank_account` | Dedicated bank account, 1:1 with a campaign |
+| `project` | Sub-budget inside a campaign |
+| `budget_revision` | History of budget changes |
+| `campaign_period_history` | History of deadline extensions |
+| `payment_intent` | Donation request with a unique ref code (VietQR) |
+| `bank_event` | Raw transaction from the bank feed |
+| `ledger_entry` | Append-only money movement |
+| `outflow_explanation` | Evidence for each outgoing payment |
+| `flag` | Automatically detected red flags |
+| `audit_log` | Change history |
+| `system_config` | Thresholds for red flags |
+
+Preliminary only: the normalized (3NF) schema and ERD will be in `docs/design/`.
+
+## 🔧 Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Database | **MySQL 8** (stored procedures, triggers, views, events, partitioning, roles) |
+| Backend | Python **Flask** with raw parameterized SQL (no ORM) |
+| Frontend | Jinja2 templates, HTML/CSS, **Chart.js** |
+| Payments | **VietQR** image generation; mock bank webhook (Casso/SePay-style payload) |
+| Testing | SQL test scripts, pytest + Flask test client |
+| Tools | MySQL Workbench, Git/GitHub |
+
+## 👥 Team Members and Roles
+
+| Member | Role | Responsibilities |
+|---|---|---|
+| _Name A_ | Database Architect | Requirements, ERD, normalization, DDL, sample data, performance tuning, design document |
+| _Name B_ | DB Logic & Security | Stored procedures, triggers, views, analytics, red-flag jobs, roles/grants, encryption |
+| _Name C_ | Web & Integration | Flask app, auth/RBAC, CRUD UI, VietQR + mock bank, dashboards, end-to-end testing |
+
+Detailed task division: [`docs/guide/`](docs/guide/README.md)
+
+## 📅 Project Timeline
+
+| Date (2026) | Milestone |
+|---|---|
+| Dec 13 | Team registration, topic, repository and README |
+| Dec 15 | Requirements, ERD, 3NF schema, interface contract |
+| Dec 17 | Core DDL merged, web skeleton with authentication |
+| Dec 18 | Peer review of other teams' proposals |
+| Dec 19–21 | Sample data, stored procedures, triggers, security, CRUD UI |
+| Dec 22–23 | Views & analytics, donation flow, red flags, dashboards |
+| Dec 24 | Performance tuning evidence |
+| Dec 25 | **Design document submitted** (ERD, DDL, task division) |
+| Dec 26 | Feature freeze, end-to-end testing |
+| Dec 27 | **Final submission**: report and slides (PDF), code on GitHub |
+| Dec 28 | **Final presentation** |
+
+## 🚀 Getting Started
+
+_Coming with the first implementation milestone:_ `db/build.sql` rebuilds the database; `web/README.md` explains how to run the app.
