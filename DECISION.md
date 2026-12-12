@@ -98,7 +98,7 @@ Template:
 - **Status:** Proposed
 - **Date:** 2026-12-12
 - **Context:** MySQL InnoDB partitioned tables **cannot have or be referenced by foreign keys**, and the partition column must be part of every unique key (incl. PK).
-- **Decision:** Do **not** partition FK-linked core tables (`ledger_entry`, `bank_event`). Partition `audit_log` and the reporting summary table by `RANGE (YEAR(...))`. Final choice and evidence by Member A in task A5.
+- **Decision:** Do **not** partition FK-linked core tables (`ledger_entry`, `bank_event`). Partition `audit_log` and the reporting summary table by `RANGE (YEAR(...))`. Final choice and evidence by Member A in task A6.
 
 ## Rules for money movements
 
@@ -116,6 +116,7 @@ Template:
 - **Status:** Accepted
 - **Date:** 2026-12-12
 - **Decision:** `REFUND` entries link to the original donation entry; a trigger enforces total refunds ≤ donation amount. Donor's sending account number (from the bank event) is stored AES-encrypted to allow refunds.
+- **Note:** how a refund is identified in the append-only ledger is refined by D-028 (via the outflow explanation, not the ledger type).
 
 ### D-016 — Inter-campaign transfers are tracked as linked pairs
 - **Status:** Accepted
@@ -165,10 +166,43 @@ Template:
 - **Status:** Proposed
 - **Date:** 2026-12-12
 - **Context:** The grade is about our SQL; an ORM hides it.
-- **Decision:** Flask + `mysql-connector-python` (or PyMySQL), Jinja templates, Chart.js. All DB writes go through stored procedures; all queries parameterized. No ORM.
+- **Decision:** Flask + `mysql-connector-python`, Jinja templates, Bootstrap, Chart.js. All DB writes go through stored procedures; all queries parameterized. No ORM.
 - **Open:** switch to Node.js/Express if most of the team prefers JS.
 
 ### D-025 — Repository rules
 - **Status:** Accepted
 - **Date:** 2026-12-12
-- **Decision:** Workflow in [`docs/guide/github-workflow.md`](docs/guide/github-workflow.md). `CLAUDE.md` is personal and **not tracked**; `DECISION.md` is tracked and shared.
+- **Decision:** Workflow in [`docs/guide/github-workflow.md`](docs/guide/github-workflow.md), code rules in [`docs/guide/conventions.md`](docs/guide/conventions.md). `CLAUDE.md` is personal and **not tracked**; `DECISION.md` is tracked and shared.
+
+## Added during guide review (2026-12-13)
+
+### D-026 — The web app connects with a different MySQL user per role
+- **Status:** Proposed
+- **Date:** 2026-12-13
+- **Context:** With a single all-powerful app user, the MySQL roles required by the course would exist but never be used by the system.
+- **Decision:** Users `web_public`, `web_user`, `web_auditor`, `web_admin`, `web_webhook` (+ `analyst` for humans). The app picks the pool by the logged-in role. App users get only `EXECUTE` on procedures and `SELECT` on views (definer rights), never direct table writes. Row-level ownership is checked inside procedures via `p_actor_user_id`.
+- **Consequences:** Every write must be a procedure; every read a view or read procedure. The app sets `@app_user_id` per request for audit logging.
+
+### D-027 — Only system roles are stored; "authorized person" and "org manager" are derived
+- **Status:** Proposed
+- **Date:** 2026-12-13
+- **Context:** A person can be a donor, an authorized person and an org manager at once; storing that in one role column is redundant with `person.kyc_status` and `org_member` (breaks 3NF).
+- **Decision:** `user_account.role ∈ {USER, AUDITOR, ADMIN}`. Authorized = `person.kyc_status = 'APPROVED'`; org manager = has an `org_member` row.
+
+### D-028 — Outflow purpose lives in the explanation, not the ledger type
+- **Status:** Proposed
+- **Date:** 2026-12-13
+- **Context:** When a bank OUT event arrives we can't know yet whether it's spending, a refund or an operating cost; the ledger is append-only (D-006), so its type can't be filled in later.
+- **Decision:** Ledger types: `DONATION`, `ANONYMOUS_IN`, `TRANSFER_IN`, `OUTFLOW`, `TRANSFER_OUT`, `REVERSAL`. `outflow_explanation.purpose ∈ {PROJECT_SPEND, OPERATING_COST, REFUND}`; refunds reference the donation via `refunded_entry_id`. Transfers are detected automatically (counterparty is another monitored account).
+- **Refines:** D-007, D-015, D-019.
+
+### D-029 — Encrypted identifiers get a keyed hash for uniqueness
+- **Status:** Proposed
+- **Date:** 2026-12-13
+- **Context:** AES with a random IV per value (`aes-256-cbc`) makes equal values encrypt differently, so UNIQUE can't detect a duplicate national ID.
+- **Decision:** Store `national_id_enc` (IV + ciphertext) and `national_id_hash = SHA2(pepper + normalized value)` with UNIQUE. Key and pepper come from `.env` via session variables, never from committed files.
+
+### D-030 — Guests may donate without an account
+- **Status:** Proposed
+- **Date:** 2026-12-13
+- **Decision:** Each campaign shows a static VietQR (no amount, no ref code). Money from it is recorded as `ANONYMOUS_IN`. Only logged-in donors get ref-code tracking and can use their donations in the flex checker.

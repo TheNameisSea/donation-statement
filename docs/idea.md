@@ -45,14 +45,23 @@ Donor enters amount → platform creates payment_intent (unique ref code, e.g. "
 - Outflow without explanation after N days → red flag.
 
 ### 3.4 Movement types
+Ledger entry types (D-028):
+
 | Type | Dir | Rule |
 |---|---|---|
 | `DONATION` | in | Matched to a `payment_intent` |
-| `ANONYMOUS_IN` | in | Unmatched incoming |
-| `SPEND` | out | Needs `outflow_explanation`, else flagged |
-| `TRANSFER_OUT` / `TRANSFER_IN` | out / in | Linked pair between two campaigns; flag if the IN never appears or amounts differ |
-| `REFUND` | out | Linked to the original donation; total refunds ≤ donation amount |
+| `ANONYMOUS_IN` | in | Unmatched incoming (no/unknown ref code, guest donation via static QR) |
+| `TRANSFER_OUT` / `TRANSFER_IN` | out / in | Counterparty is another monitored campaign account → detected automatically; linked pair; flag if the IN never appears or amounts differ |
+| `OUTFLOW` | out | Any other outgoing payment; needs an `outflow_explanation`, else flagged |
 | `REVERSAL` | — | Corrects a wrong entry; the original is never edited or deleted |
+
+The purpose of an `OUTFLOW` is given by its explanation, because it isn't known when the bank event arrives and the ledger can't be updated later:
+
+| Purpose | Requires |
+|---|---|
+| `PROJECT_SPEND` | a project of the same campaign |
+| `OPERATING_COST` | nothing extra; overhead % is reported |
+| `REFUND` | the donation being refunded; total refunds ≤ donation amount |
 
 ## 4. Core concepts
 
@@ -76,19 +85,20 @@ person ───────┘                     │
 | Entity | Key attributes (draft) | Notes |
 |---|---|---|
 | `party` | party_id, party_type, display_name, created_at | Supertype |
-| `person` | party_id (PK/FK), full_name, national_id_enc, phone_enc, kyc_status, kyc_reviewed_by | Sensitive fields AES-encrypted |
+| `person` | party_id (PK/FK), full_name, national_id_enc, national_id_hash, phone_enc, kyc_status, kyc_reviewed_by | Sensitive fields AES-encrypted; hash for uniqueness (D-029) |
 | `organization` | party_id (PK/FK), legal_name, registration_no, address, verified_at | |
 | `org_member` | org_party_id, person_party_id, member_role | Who manages an organization |
-| `user_account` | user_id, party_id, email, password_hash, role, status | Login + RBAC |
+| `user_account` | user_id, party_id, email, password_salt, password_hash, role, status | role ∈ USER/AUDITOR/ADMIN; authorized person & org manager are derived (D-027) |
 | `campaign` | campaign_id, owner_party_id, title, target_amount, collect_start, collect_end, disburse_deadline, status | |
 | `campaign_period_history` | campaign_id, old/new dates, reason, changed_by, changed_at | Append-only; extensions are public |
+| `bank` | bank_bin (PK), short_name, full_name | Lookup table (3NF: bank name depends on BIN only) |
 | `monitored_bank_account` | account_id, campaign_id (UNIQUE), bank_bin, account_number, holder_name, status | 1:1 with campaign |
 | `project` | project_id, campaign_id, name, original_budget, status | Sub-budget |
 | `budget_revision` | project_id, old_budget, new_budget, reason, revised_by, revised_at | Append-only; current budget = latest revision |
 | `payment_intent` | intent_id, ref_code (UNIQUE), campaign_id, donor_user_id, expected_amount, is_anonymous, status, expires_at | |
 | `bank_event` | event_id, account_id, bank_txn_id, direction, amount, message, counterparty_account_enc, counterparty_name, occurred_at, raw_payload | UNIQUE(account_id, bank_txn_id) |
 | `ledger_entry` | entry_id, event_id (UNIQUE), campaign_id, entry_type, amount, intent_id, related_entry_id, reverses_entry_id | Append-only |
-| `outflow_explanation` | entry_id (UNIQUE), project_id, category, description, invoice_no, evidence_url, explained_by | |
+| `outflow_explanation` | entry_id (UNIQUE), purpose, project_id, refunded_entry_id, description, invoice_no, evidence_url, explained_by | purpose = PROJECT_SPEND / OPERATING_COST / REFUND (D-028) |
 | `flag` | flag_id, campaign_id, flag_type, severity, details, status, created_at | Red flags |
 | `audit_log` | log_id, table_name, row_pk, action, old_data, new_data, db_user, changed_at | Trigger-written |
 | `system_config` | config_key, config_value | Thresholds (X%, N days) |
@@ -135,7 +145,7 @@ Money type: `DECIMAL(15,0)` (VND has no minor unit). Every amount has `CHECK (am
 
 | Requirement | Where |
 |---|---|
-| ERD ≥ 4 entities, 3NF | Section 5 (≈17 entities); party specialization; derived balances not stored (or a documented, trigger-maintained cache) |
+| ERD ≥ 4 entities, 3NF | Section 5 (≈18 entities); party specialization; derived balances not stored (or a documented, trigger-maintained cache) |
 | ≥ 2 stored procedures | `sp_create_payment_intent`, `sp_ingest_bank_event`, `sp_explain_outflow`, `sp_refund`, `sp_revise_budget`, `sp_extend_period`, … |
 | ≥ 1 trigger | Block UPDATE/DELETE on ledger; refund cap; audit log; auto-flag |
 | ≥ 1 view | Public statement, flex-checker, retention, budget-vs-actual views |

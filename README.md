@@ -73,8 +73,8 @@ Preliminary only: the normalized (3NF) schema and ERD will be in `docs/design/`.
 
 | Member | Role | Responsibilities |
 |---|---|---|
-| _Name A_ | Database Architect | Requirements, ERD, normalization, DDL, sample data, performance tuning, design document |
-| _Name B_ | DB Logic & Security | Stored procedures, triggers, views, analytics, red-flag jobs, roles/grants, encryption |
+| _Name A_ | Database Architect | Requirements, ERD, normalization, DDL, sample data, red-flag detection, performance tuning, design document |
+| _Name B_ | DB Logic & Security | Interface contract, stored procedures, triggers, roles/grants, encryption, views & analytics |
 | _Name C_ | Web & Integration | Flask app, auth/RBAC, CRUD UI, VietQR + mock bank, dashboards, end-to-end testing |
 
 Detailed task division: [`docs/guide/`](docs/guide/README.md)
@@ -84,7 +84,7 @@ Detailed task division: [`docs/guide/`](docs/guide/README.md)
 | Date (2026) | Milestone |
 |---|---|
 | Dec 13 | Team registration, topic, repository and README |
-| Dec 15 | Requirements, ERD, 3NF schema, interface contract |
+| Dec 14–16 | Requirements, ERD, 3NF schema, interface contract |
 | Dec 17 | Core DDL merged, web skeleton with authentication |
 | Dec 18 | Peer review of other teams' proposals |
 | Dec 19–21 | Sample data, stored procedures, triggers, security, CRUD UI |

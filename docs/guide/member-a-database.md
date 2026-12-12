@@ -1,93 +1,349 @@
 # Member A — Database Architect
 
-**You own:** requirements, ERD, normalization, DDL, sample data, indexing/partitioning, performance evidence, the design document.
+**You own:** requirements, ERD, normalization, DDL and the build script, sample and bulk data, red-flag detection, performance tuning, and the design document. You also coordinate the final report.
 **Rubric areas you drive:** 1. Conceptual & Physical Design (4 pts), 3. Performance Tuning (3 pts).
-**Your main reviewer:** Member B (they build on your schema). C reviews your seed data.
+**Main reviewer of your work:** Member B, who builds procedures on your schema. C reviews your seed data because they demo with it.
 
-Read first: [`../idea.md`](../idea.md), [`../../DECISION.md`](../../DECISION.md), [github-workflow.md](github-workflow.md).
+**Read first:** [`../idea.md`](../idea.md), [`../../DECISION.md`](../../DECISION.md), [github-workflow.md](github-workflow.md), [conventions.md](conventions.md).
 
----
+## Your tasks at a glance
 
-## T0 — README & topic registration (shared) · due Sun Dec 13
-- **You lead:** writing `README.md` (C sets up the GitHub repo).
-- **Requirements:** README contains project title, description, functional & non-functional requirements, planned core entities, tech stack, team members & roles, timeline (course milestone 1).
-- **Hand to:** all members approve the PR.
-
-## A1 — Requirements & conceptual ERD · due Tue Dec 15
-- **Depends on:** T0
-- **Blocks:** A2, B0
-- **Hand to (reviewer):** **B**
-- **Deliverables:** `docs/design/requirements.md`, `docs/design/erd.png` (+ source file: draw.io / dbdiagram / MySQL Workbench `.mwb`)
-- **Requirements:**
-  - Functional requirements per role (public, donor, authorized person, org manager, auditor, admin) and non-functional ones (integrity, privacy, auditability, performance, reproducibility).
-  - ERD covering every entity in idea.md §5 with cardinalities and participation.
-  - Show the **party → person / organization specialization** (D-010).
-  - Every relationship labelled; every entity has a primary key.
-
-## A2 — Logical schema in 3NF + data dictionary · due Tue Dec 15
-- **Depends on:** A1
-- **Blocks:** A3, B0
-- **Hand to:** **B**
-- **Deliverables:** `docs/design/data-dictionary.md`, `docs/design/normalization.md`
-- **Requirements:**
-  - Each table: columns, MySQL type, NULL/NOT NULL, default, PK, FK (with ON DELETE/UPDATE action), UNIQUE, CHECK, and a one-line meaning.
-  - Normalization argument: show the functional dependencies and why each table is in 3NF.
-  - Document **deliberate denormalizations** (e.g. cached balance, if any) and how they stay consistent.
-  - Amounts `DECIMAL(15,0)` + `CHECK (amount > 0)` (D-011). Encrypted columns are `VARBINARY` (B5 will use AES).
-  - Plan for D-012: no FKs on partitioned tables.
-
-## A3 — DDL & build script · due Thu Dec 17 · ⚠ CRITICAL PATH
-- **Depends on:** A2
-- **Blocks:** A4, A5, B1–B5, C2–C4 (everyone)
-- **Hand to:** **B**
-- **Deliverables:** `db/schema/01_tables.sql`, `db/schema/02_indexes.sql` (basic indexes on FKs/lookups), `db/build.sql`, `.env.example` (DB name, user, password placeholders)
-- **Requirements:**
-  - `db/build.sql` runs on an empty MySQL 8 server without errors and is re-runnable.
-  - All PK/FK/UNIQUE/CHECK constraints from the data dictionary are in place; engine InnoDB, charset `utf8mb4` (Vietnamese text).
-  - Includes `UNIQUE (account_id, bank_txn_id)` on `bank_event` (D-005), `UNIQUE (ref_code)` on `payment_intent`, `UNIQUE (campaign_id)` on `monitored_bank_account`.
-  - `tests/sql/test_constraints.sql`: statements that **should fail** (negative amount, duplicate bank txn, orphan FK…) and do.
-- **Tip:** push a draft branch early (Dec 16) so B and C can start against it.
-
-## A4 — Sample data & bulk generator · due Sat Dec 19
-- **Depends on:** A3
-- **Blocks:** A5, B3 testing, C4 demo
-- **Hand to:** **C** (they will demo with it)
-- **Deliverables:** `db/seed/01_sample.sql`, `db/seed/generate_bulk.py` (or SQL procedure), `db/seed/README.md`
-- **Requirements:**
-  - **Sample set** (realistic, Vietnamese names, small): ~3 organizations, ~5 authorized persons, ~10 campaigns, projects, donations, spending with explanations, 1 refund, 1 inter-campaign transfer, budget revisions, period extensions, and **deliberately suspicious campaigns** that should trigger each red flag in idea.md §6.2.
-  - **Bulk set**: ≥ 1,000,000 `bank_event`/`ledger_entry` rows spread over ≥ 3 years, for performance tests.
-  - Sample data should be inserted **through B's procedures** once B1 exists (so it respects business rules); before that, plain INSERTs are fine.
-  - Sensitive fields inserted encrypted (coordinate with B5).
-
-## A5 — Performance tuning & partitioning · due Thu Dec 24
-- **Depends on:** A3, A4, B3 (the real report queries)
-- **Blocks:** A6, S1
-- **Hand to:** **B**
-- **Deliverables:** `db/schema/03_partitions.sql`, extra indexes in `02_indexes.sql`, `db/perf/benchmark.sql`, `docs/design/performance.md`
-- **Requirements:**
-  - Pick ≥ 5 heavy queries (campaign statement, monthly analytics, retention, donation trace, flex-checker lookup).
-  - For each: `EXPLAIN ANALYZE` + timing **before** and **after** your change (index, composite index, covering index, query rewrite, partitioning). Screenshots/outputs saved in `db/perf/`.
-  - Partitioning per D-012 (`audit_log` and/or reporting table by `RANGE(YEAR)`), with a query that shows partition pruning in `EXPLAIN`.
-  - Explain *why* each optimization helps (not just the numbers). Mention trade-offs (write cost of extra indexes).
-  - If you change D-012, update DECISION.md via PR.
-
-## A6 — Design document · due Fri Dec 25
-- **Depends on:** A1–A3, guide README (task division)
-- **Hand to:** **all** members approve
-- **Deliverable:** `docs/design/design-document.pdf` (and its source)
-- **Requirements (course):** ERD, DDL, task division. Also include requirements, data dictionary summary, normalization justification, key decisions (link DECISION.md).
-
-## S1 / S2 — Report, slides, presentation (shared)
-- You **coordinate** the final report & slides (collect sections, consistent formatting, export PDFs).
-- Your sections: requirements, design, normalization, performance.
-- You present: problem → design → performance (≈ 4 min).
+| ID | Task | Due | Depends on | Blocks | Reviewer |
+|---|---|---|---|---|---|
+| T0 | README & topic registration (lead) | Sun Dec 13 | — | everything | all |
+| A1 | Requirements & conceptual ERD | Mon Dec 14 | T0 | A2 | B |
+| A2 | Logical schema (3NF) & data dictionary | Tue Dec 15 | A1 | A3, B0 | B |
+| A3 | DDL & build script ⚠ critical path | Thu Dec 17 | A2 | almost everything | B |
+| A4 | Sample data & bulk data generator | Sat Dec 19 (part 1) / Mon Dec 21 (part 2) | A3, B1 for part 2 | A5, A6, B4, C4, C5 | C |
+| A5 | Red-flag detection | Wed Dec 23 | A4, B1, B2, (B4 balance view) | C4 | B |
+| A6 | Performance tuning & partitioning | Thu Dec 24 | A3, A4, B4 | S1 | B |
+| A7 | Design document | Fri Dec 25 | A1–A3, guide README | — | all |
+| S1/S2 | Report, slides, presentation | Dec 27 / 28 | everything | — | all |
 
 ---
 
-### Things others need from you (keep them unblocked)
+## T0 — README & topic registration · Sun Dec 13
+
+**Why:** The README is milestone 1 and the first thing the peer reviewers and lecturer see.
+
+**Steps**
+1. A draft `README.md` is already in the repo. Replace the `_Name A/B/C_` placeholders with real names.
+2. Bring any change the team made to Proposed decisions (especially the tech stack, D-024) into the README.
+3. Read it once as a stranger: can someone understand the problem and the solution in 2 minutes?
+4. Open a PR `[T0] Finalize README`; all three approve. Then register the topic on Canvas.
+
+**Done when:** README has every section the milestone asks for (title, description, requirements, entities, tech stack, members and roles, timeline), and the topic is registered.
+
+---
+
+## A1 — Requirements & conceptual ERD · Mon Dec 14
+
+**Why:** Every later task builds on this. The rubric grades "requirements analysis" and "ER modeling" explicitly, and in Q&A you'll need to justify every entity from a requirement.
+
+**Steps**
+1. **Actors and use cases.** For each role in idea.md §7 (public, donor, authorized person, org manager, auditor, admin), write short user stories:
+   > *As a donor, I can look up a ref code to see whether a donation was confirmed and for how much.*
+   > *As an authorized person, I must explain every outgoing payment from my campaign account.*
+2. **Non-functional requirements, made measurable.** Write "the public statement of a campaign with 100,000 entries loads in < 1 s", not "the system is fast". The same goes for integrity ("no MySQL user can UPDATE a ledger row"), privacy ("national ID unreadable without the key") and reproducibility ("one script rebuilds the DB").
+3. **Business rules list.** Number them (`BR-01`…). Examples:
+   - BR-01 A campaign has exactly one monitored bank account.
+   - BR-02 Every amount is > 0.
+   - BR-03 `collect_start ≤ collect_end ≤ disburse_deadline`.
+   - BR-04 Total refunds for a donation ≤ the donation amount.
+   - BR-05 Ledger rows are never updated or deleted.
+
+   For each rule, note **where it will be enforced**: `CHECK`, `FK`, `UNIQUE`, trigger (B2), or procedure (B1). This table becomes a strong slide ("every rule is enforced in the database, here's where").
+4. **Draw the ERD** in Crow's-foot notation. Recommended tool: **dbdiagram.io**, because its text source can be committed and diffed. MySQL Workbench EER is fine too. Include:
+   - every entity from idea.md §5, plus anything the rules reveal (e.g. a `bank` lookup table, see A2);
+   - PK for every entity; relationships labelled with a verb ("owns", "funds");
+   - cardinality **and** optionality (does a campaign *have to* have a project? No: 0..N);
+   - the **specialization** `party → person / organization` (disjoint and total: every party is exactly one of them, D-010);
+   - M:N resolved through junction tables (person ↔ organization via `org_member`).
+5. **Walk the ERD with scenarios.** Trace each one: donation → `payment_intent` → `bank_event` → `ledger_entry`; outflow → explanation → project; refund; inter-campaign transfer; period extension. If any step has nowhere to be stored, the ERD is missing something.
+
+**Watch out**
+- `ledger_entry` ↔ `bank_event` is 1:1 for normal rows, but a `REVERSAL` entry has **no** bank event. Make `event_id` nullable and add a rule that only reversals may have it NULL.
+- Transfer pairs and reversals are **self-relationships** on `ledger_entry`. Draw them.
+- Refunds are identified by the outflow **explanation**, not by the ledger type (D-028).
+
+**Deliverables:** `docs/design/requirements.md` (stories, NFRs, business rules with enforcement point), `docs/design/erd.png` plus its source file.
+
+**Done when**
+- [ ] Every entity traces back to at least one requirement or business rule
+- [ ] All 5 scenarios above can be walked through the ERD
+- [ ] Every business rule has an enforcement point
+
+**Hand-off:** PR `[A1] Requirements and ERD` → **B** reviews (B checks that every procedure they'll write has the data it needs). Tell B as soon as it's up, because B0 starts from your draft.
+
+---
+
+## A2 — Logical schema (3NF) & data dictionary · Tue Dec 15
+
+**Why:** This is what the "normalization" and "data integrity constraints" marks are for, and B's interface contract (B0) and your DDL (A3) are written straight from it.
+
+**Steps**
+1. **Map the ERD to tables:**
+   | ERD element | Becomes |
+   |---|---|
+   | Entity | Table |
+   | 1:N | FK on the N side |
+   | 1:1 | FK + `UNIQUE` on one side (e.g. `monitored_bank_account.campaign_id UNIQUE`) |
+   | M:N | Junction table with a composite PK |
+   | Specialization | Subtype tables sharing the supertype's PK (`person.party_id` is both PK and FK) |
+2. **Write the data dictionary.** One section per table:
+   | Column | Type | Null | Default | Key | Constraint | Meaning |
+   |---|---|---|---|---|---|---|
+   | `entry_id` | BIGINT UNSIGNED | NO | auto | PK | | |
+   | `event_id` | BIGINT UNSIGNED | YES | | FK → bank_event, UNIQUE | NULL only for REVERSAL | Source bank transaction |
+   | `amount` | DECIMAL(15,0) | NO | | | `CHECK (amount > 0)` | VND, always positive |
+
+   For every FK, also choose `ON DELETE` behaviour. For money and history tables it is **always `RESTRICT`**: nothing financial is ever cascade-deleted.
+3. **Normalization argument** (`normalization.md`). For each table, list its functional dependencies and check:
+   - **1NF:** atomic values, no lists. If a spending entry can have several evidence files, that's a child table, not a comma-separated column.
+   - **2NF:** no attribute depends on only part of a composite key (check junction tables like `org_member`).
+   - **3NF:** no transitive dependency. Example: `bank_event.bank_bin → bank_name`, so bank names belong in a `bank` lookup table (`bank_bin` PK, short name, VietQR code), not repeated in every bank event. Another: don't copy the campaign title into ledger rows.
+4. **Derived data is not stored.** Balance, total received, current budget (= latest `budget_revision`) and retention % are computed. If you decide a cached column is worth it for performance, document it as a **deliberate denormalization** and say which trigger keeps it correct.
+5. **Apply decisions D-026 to D-029:**
+   - D-027: `user_account.role` holds only `USER / AUDITOR / ADMIN`. "Authorized person" is derived from `person.kyc_status = 'APPROVED'`, and "org manager" from `org_member`. Storing it twice would break 3NF.
+   - D-028: outflow purpose (`PROJECT_SPEND`, `OPERATING_COST`, `REFUND`) lives in `outflow_explanation`, with `refunded_entry_id` for refunds.
+   - D-029: each encrypted identifier (national ID) gets a companion `national_id_hash` (keyed SHA-256) with `UNIQUE`, because encrypted values can't be compared.
+6. **Plan partitioning** (D-012). Mark which tables will be partitioned and check that none of them have or receive FKs.
+
+**Deliverables:** `docs/design/data-dictionary.md`, `docs/design/normalization.md`, updated ERD if anything changed.
+
+**Done when**
+- [ ] Every table and column is documented with type, nullability, keys and constraints
+- [ ] Each table has its FDs listed and a 1NF/2NF/3NF argument
+- [ ] Derived values and any denormalization are explicitly listed
+
+**Hand-off:** PR `[A2] Logical schema` → **B** reviews. B starts the interface contract (B0) from it right away. C should skim it too, since C builds forms for these tables.
+
+---
+
+## A3 — DDL & build script · Thu Dec 17 · ⚠ critical path
+
+**Why:** Everyone is blocked until the schema is in `main`. This is the single most important date in the plan, so if it's going to slip, say so on Dec 16, not Dec 18.
+
+**Steps**
+1. **Create `db/build.sql`.** You own this file; others add their `SOURCE` lines in their own PRs, in the marked sections:
+   ```sql
+   -- db/build.sql : run from repo root (see conventions.md §1)
+   DROP DATABASE IF EXISTS donation_statement;
+   CREATE DATABASE donation_statement
+     CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+   USE donation_statement;
+   SET time_zone = '+07:00';
+
+   -- [A] schema
+   SOURCE db/schema/01_tables.sql;
+   SOURCE db/schema/02_indexes.sql;
+   -- [B] functions, procedures, triggers, views, events
+   -- [B] security (roles, users, grants)
+   -- [A] seed data
+   SOURCE db/seed/01_reference.sql;
+   ```
+   `utf8mb4_0900_ai_ci` is accent-insensitive, so searching "nguyen" finds "Nguyễn". That's useful for Vietnamese names.
+2. **Write `01_tables.sql`** with parents before children (party → person/organization → campaign → …) and **named** constraints. Example:
+   ```sql
+   CREATE TABLE ledger_entry (
+     entry_id          BIGINT UNSIGNED AUTO_INCREMENT,
+     event_id          BIGINT UNSIGNED NULL,
+     campaign_id       BIGINT UNSIGNED NOT NULL,
+     entry_type        ENUM('DONATION','ANONYMOUS_IN','TRANSFER_IN',
+                            'OUTFLOW','TRANSFER_OUT','REVERSAL') NOT NULL,
+     amount            DECIMAL(15,0) NOT NULL,
+     intent_id         BIGINT UNSIGNED NULL,
+     related_entry_id  BIGINT UNSIGNED NULL,   -- transfer pair
+     reverses_entry_id BIGINT UNSIGNED NULL,
+     created_at        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+     CONSTRAINT pk_ledger_entry PRIMARY KEY (entry_id),
+     CONSTRAINT uq_ledger_entry_event UNIQUE (event_id),
+     CONSTRAINT fk_ledger_entry_event    FOREIGN KEY (event_id)    REFERENCES bank_event(event_id) ON DELETE RESTRICT,
+     CONSTRAINT fk_ledger_entry_campaign FOREIGN KEY (campaign_id) REFERENCES campaign(campaign_id) ON DELETE RESTRICT,
+     CONSTRAINT fk_ledger_entry_related  FOREIGN KEY (related_entry_id)  REFERENCES ledger_entry(entry_id),
+     CONSTRAINT fk_ledger_entry_reverses FOREIGN KEY (reverses_entry_id) REFERENCES ledger_entry(entry_id),
+     CONSTRAINT chk_ledger_entry_amount CHECK (amount > 0),
+     CONSTRAINT chk_ledger_entry_event  CHECK (event_id IS NOT NULL OR entry_type = 'REVERSAL')
+   ) ENGINE = InnoDB;
+   ```
+3. **Know what `CHECK` can't do in MySQL.** It can't use subqueries, other tables, or non-deterministic functions like `NOW()`. Rules like "refund ≤ donation" or "only an outgoing entry can be explained" go to **B's triggers**. Note them in the business-rule table as "trigger".
+4. **Indexes (`02_indexes.sql`): only the obvious ones for now.** InnoDB already indexes PKs, UNIQUEs and FK columns. Add indexes for lookups the app will obviously do (e.g. `payment_intent.ref_code` is already UNIQUE). Real tuning is A6; don't over-index now.
+5. **Reference data (`db/seed/01_reference.sql`):** the `bank` list (5–10 common Vietnamese banks with BIN codes) and `system_config` defaults (thresholds from idea.md §6.2).
+6. **`.env.example`:** `DB_HOST`, `DB_PORT`, `DB_NAME=donation_statement`, plus user and password placeholders for each web DB user (D-026), `AES_KEY`, `WEBHOOK_SECRET`.
+7. **Constraint tests** (`tests/sql/test_constraints.sql`, pattern in conventions.md §4): for each constraint, one statement that **must fail** (negative amount, duplicate `bank_txn_id`, orphan FK, bad date order, second bank account for a campaign…).
+8. **Unblock others early.** Push your branch and open a **Draft PR** by **Dec 16**, so B can write procedures against it and C can see the columns.
+
+**Done when**
+- [ ] `db/build.sql` runs on an empty MySQL 8.0.16+ server with no errors, twice in a row
+- [ ] All constraints from the data dictionary exist, with names
+- [ ] Constraint tests all print `PASS`
+- [ ] Schema matches the data dictionary; if you changed anything, the dictionary is updated too
+
+**Hand-off:** PR `[A3] Core DDL and build script` → **B** reviews (fast-track it; B is waiting). When it's merged, post in the team chat: "A3 merged, rebase your branches."
+
+---
+
+## A4 — Sample data & bulk generator · part 1 Sat Dec 19, part 2 Mon Dec 21
+
+**Why:** Three different consumers need data: C needs a believable demo, B and A need data that triggers every rule and flag, and A6 needs volume to measure performance.
+
+**Part 1 (Dec 19), plain INSERTs:** `db/seed/02_sample_entities.sql`
+- About 3 organizations, 5 authorized persons (KYC approved), 2 pending KYC, about 15 donors, 1 auditor and 1 admin, with realistic Vietnamese names.
+- About 10 campaigns with monitored bank accounts, 2–4 projects each, budget revisions and period extensions.
+- Sensitive fields encrypted the same way B does it (agree the key and the format with B; see D-029).
+- Write demo logins and passwords in `db/seed/README.md`. This is demo data only; say so clearly.
+
+**Part 2 (Dec 21, after B1 is merged), money through the real path:** `db/seed/03_sample_money.sql`
+- Create money **only** by calling `sp_create_payment_intent` and `sp_ingest_bank_event`, exactly as the mock bank will. That way, sample data proves the procedures work and can never violate business rules.
+- Design one campaign per scenario so every rule and flag is visible in the demo:
+  | Campaign | Scenario | Expected result |
+  |---|---|---|
+  | "Lũ miền Trung 2026" (org) | Healthy: donations, explained spending, budget respected | No flags |
+  | KOL campaign 1 | Holds 90% of money 30 days after deadline | `HIGH_RETENTION` |
+  | KOL campaign 2 | Deadline extended 4 times | `REPEATED_EXTENSION` |
+  | KOL campaign 3 | Outflows never explained | `UNEXPLAINED_OUTFLOW` |
+  | Org fund 2 | Transfer to another campaign that never arrives | `TRANSFER_MISMATCH` |
+  | Org fund 3 | Budget increased after overspending | `BUDGET_PATCHED` |
+  | KOL campaign 4 | 40% spent as operating cost | `HIGH_OVERHEAD` |
+  | Any | Donation paid with wrong amount / missing ref code | Recorded at bank amount / `ANONYMOUS_IN` |
+  | Any | One partial refund | Refund linked to donation |
+
+**Bulk data (Dec 19; for A6, not part of the default build):** `db/seed/generate_bulk.py` + `db/seed/bulk_load.sql`
+- Generate ≥ 1,000,000 bank events and their ledger entries over ≥ 3 years, with a realistic skew (a few big campaigns get most donations; donation peaks after disasters).
+- Use a **fixed random seed**, so anyone who re-runs it gets identical data (reproducibility).
+- Write CSVs into `db/seed/generated/` (git-ignored) and load them with `LOAD DATA LOCAL INFILE`. It's about 100× faster than procedure calls. Document that bulk data bypasses procedures on purpose and is consistent by construction.
+- Keep it **out of `build.sql`**, because the default build must be quick. Run it separately for performance testing.
+
+**Done when**
+- [ ] `build.sql` loads the sample data with no errors
+- [ ] Every scenario row above exists and can be found in the UI or queries
+- [ ] Bulk script produces the same row counts on two runs
+- [ ] `db/seed/README.md` lists demo accounts and how to run the bulk load
+
+**Hand-off:** Part 1 PR → **C** reviews (C checks whether it's good enough to demo). Part 2 PR → **C** reviews; also tell **B**, since their tests can use it.
+
+---
+
+## A5 — Red-flag detection · Wed Dec 23
+
+**Why:** Flags are what turns the ledger into *accountability*. They directly answer the "they hold the money and don't spend it" problem, and they're the most memorable part of the demo.
+
+**Steps**
+1. **Specify each flag first** in `docs/design/red-flags.md`: name, plain-English rule, exact formula, the `system_config` keys it uses, severity, and which seed campaign demonstrates it. Base it on idea.md §6.2 and DECISION D-013, D-014, D-016, D-017, D-019.
+   - Received = `DONATION + ANONYMOUS_IN + TRANSFER_IN`
+   - Disbursed = `OUTFLOW` (excluding refunds) + `TRANSFER_OUT`
+   - Held = received − disbursed − refunds
+2. **Write each rule as a plain SELECT** and test it against the sample data before wrapping it in anything.
+3. **`sp_detect_flags()`** runs every rule as `INSERT … SELECT … WHERE NOT EXISTS (open flag of the same type for the same campaign)`. The `NOT EXISTS` is what prevents duplicate flags on every run. Example for retention:
+   ```sql
+   INSERT INTO flag (campaign_id, flag_type, severity, details)
+   SELECT b.campaign_id, 'HIGH_RETENTION', 'HIGH',
+          CONCAT('Holding ', ROUND(100 * b.held / b.received), '% of funds ',
+                 DATEDIFF(CURDATE(), c.disburse_deadline), ' days after deadline')
+   FROM v_campaign_balance b
+   JOIN campaign c ON c.campaign_id = b.campaign_id
+   WHERE b.received > 0
+     AND b.held / b.received > fn_config_decimal('retention_max_ratio')
+     AND CURDATE() > c.disburse_deadline + INTERVAL fn_config_int('retention_grace_days') DAY
+     AND NOT EXISTS (SELECT 1 FROM flag f
+                     WHERE f.campaign_id = b.campaign_id
+                       AND f.flag_type = 'HIGH_RETENTION' AND f.status = 'OPEN');
+   ```
+   (`v_campaign_balance` comes from B4. If it isn't merged yet, use an inline subquery and switch later.)
+   Also add the **owner-level** retention check across all of an owner's campaigns (D-013), so moving money between your own campaigns doesn't hide it.
+4. **`sp_resolve_flag(p_actor_user_id, p_flag_id, p_status, p_note)`**: auditor only. Sets `RESOLVED` or `DISMISSED` with a note; B's audit trigger logs it.
+5. **Schedule it:** `db/events/ev_detect_flags.sql` creates an event that calls `sp_detect_flags()` every hour (every minute during the demo is fine). It needs `event_scheduler = ON` (conventions.md §1).
+6. **Tests** (`tests/sql/test_flags.sql`): after the build, each scenario campaign has exactly its expected flag, the healthy campaign has none, and running `sp_detect_flags()` twice creates no duplicates.
+
+**Done when**
+- [ ] Every flag in idea.md §6.2 is implemented and documented
+- [ ] Tests pass on the sample data; there are no duplicate flags
+- [ ] Thresholds come from `system_config`, with no magic numbers in the SQL
+
+**Hand-off:** PR `[A5] Red-flag detection` → **B** reviews. Tell **C**: the flag table and resolve procedure are ready for the auditor page (C4).
+
+---
+
+## A6 — Performance tuning & partitioning · Thu Dec 24
+
+**Why:** This is worth 3 points, and "supported by meaningful analysis and evidence" means **before/after numbers with an explanation**, not just "we added indexes".
+
+**Steps**
+1. **Load the bulk data** (A4) into a fresh build.
+2. **Pick at least 5 representative heavy queries**, mostly B4's real report queries:
+   - public statement of one big campaign, sorted by time, paginated
+   - monthly in/out totals for a year (GROUP BY)
+   - running balance per campaign (window function)
+   - retention per owner (the flag query)
+   - flex-checker lookup by donor name / ref code
+   - donation trace (recursive CTE)
+3. **Baseline.** Keep only PK/UNIQUE/FK indexes. For each query, record:
+   - `EXPLAIN FORMAT=TREE` and `EXPLAIN ANALYZE` output, saved to `db/perf/before/`
+   - the median time of 5 runs (MySQL 8 has no query cache, so repeated runs are fair; discard the first, cold run)
+4. **Learn to read EXPLAIN**, because you'll be asked about it in Q&A:
+   - `type: ALL` = full table scan (bad on 1M rows); `ref` / `range` / `eq_ref` = index used (good)
+   - `rows` = estimated rows examined; compare it to the rows returned
+   - `Extra: Using filesort` / `Using temporary` = extra sort or temp-table work; `Using index` = covering index (best)
+5. **Optimize one change at a time** and re-measure after each:
+   - **composite index** in WHERE-then-ORDER-BY order, e.g. `(campaign_id, created_at)` for the statement
+   - **covering index**, so the query never touches the table rows
+   - **query rewrite**: correlated subquery → JOIN or window function
+   - **summary table** (B4's event-refreshed report table) vs. live aggregation
+   - **partitioning** (D-012): `audit_log` (and/or the reporting table) `PARTITION BY RANGE (YEAR(changed_at))`. The partition column must be in the PK: `PRIMARY KEY (log_id, changed_at)`. Show **partition pruning**: `EXPLAIN` on a one-year query lists only one partition in the `partitions` column.
+6. **Measure the cost too.** Time inserting 10,000 rows before and after your new indexes. Indexes speed up reads but slow down writes; showing you know this earns marks.
+7. **Write `docs/design/performance.md`:**
+   | Query | Before (ms / rows examined / access type) | Change | After | Why it helped |
+   |---|---|---|---|---|
+
+   Add a short paragraph per optimization explaining *why* it worked.
+8. If the partitioning choice changes, update D-012 through a decision PR.
+
+**Done when**
+- [ ] ≥ 5 queries with before/after EXPLAIN and timings saved in `db/perf/`
+- [ ] Partition pruning demonstrated
+- [ ] Write-cost trade-off measured
+- [ ] Final indexes are in `02_indexes.sql` and partitions in `03_partitions.sql`, and the normal build still passes
+
+**Hand-off:** PR `[A6] Performance tuning` → **B** reviews. Give the before/after table to whoever makes the slides.
+
+---
+
+## A7 — Design document · Fri Dec 25 (course deadline)
+
+**Why:** This is a graded submission. The course asks for **ERD, DDL and task division**; we add enough around them that it reads as a real design.
+
+**Structure** (`docs/design/design-document.md` → export to PDF with Pandoc, VS Code "Markdown PDF", or by pasting into Word):
+1. Introduction: problem and solution (from README / idea.md)
+2. Requirements: functional, non-functional, business rules with enforcement points (A1)
+3. ERD: image, plus an explanation of the key modelling choices (specialization, 1:1 campaign–account, self-relationships)
+4. Logical schema: table list and data-dictionary summary (link the full dictionary)
+5. Normalization: summary of the 3NF argument and the documented denormalizations
+6. Physical design: DDL (as an appendix, or a link to `db/schema/`), indexing and partitioning plan
+7. Key decisions: short list linking to DECISION.md
+8. Task division: the table from `docs/guide/README.md`
+
+**Steps:** have a draft by Dec 24 evening and ask B and C to proofread their parts (B: DB objects and security plan; C: the web plan). Submit on Canvas on Dec 25.
+
+**Hand-off:** PR `[A7] Design document` → **all** approve before you submit.
+
+---
+
+## S1 / S2 — Final report, slides, presentation · Dec 27 / Dec 28
+
+- **You coordinate S1.** Create the report and slides skeleton by **Dec 25**, assign sections (A: requirements, design, performance; B: DB objects, security; C: web, testing), merge them, make the formatting consistent, and export the PDFs.
+- **Your presentation part (≈ 4 min):** the problem, the design (ERD plus the "every rule is enforced in the DB" table), then performance before/after.
+- **Q&A prep:** be ready to justify 3NF choices, the partitioning/FK constraint (D-012), and why derived values aren't stored.
+
+---
+
+### What others are waiting on from you
+
 | Who | Needs | By |
 |---|---|---|
-| B | Draft DDL branch | Dec 16 |
-| B, C | Merged DDL + build.sql | Dec 17 |
-| C | Sample data with flagged campaigns for demo | Dec 19 |
-| everyone | Notice **immediately** if A3 slips | — |
+| B | ERD draft, to start the interface contract | Dec 14 |
+| B, C | Draft DDL branch (Draft PR) | Dec 16 |
+| B, C | **A3 merged** | **Dec 17** |
+| C | Sample entities to demo with | Dec 19 |
+| B, C | Sample money scenarios | Dec 21 |
+| C | Flags + resolve procedure for the auditor page | Dec 23 |
+| everyone | A message **immediately** if any of the above will slip | — |
