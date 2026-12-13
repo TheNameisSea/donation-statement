@@ -1,6 +1,6 @@
 # 📌 Donation Statement — Charity Cash-Flow Transparency Platform
 
-COMP3030 Database Systems · Final Group Project · Fall 2026
+COMP3030 Database Systems · Final Group Project · Fall 2026 · Repository: <https://github.com/TheNameisSea/donation-statement>
 
 ## 📄 Brief Description
 
@@ -71,11 +71,11 @@ Preliminary only: the normalized (3NF) schema and ERD will be in `docs/design/`.
 
 ## 👥 Team Members and Roles
 
-| Member | Role | Responsibilities |
-|---|---|---|
-| _Name A_ | Database Architect | Requirements, ERD, normalization, DDL, sample data, red-flag detection, performance tuning, design document |
-| _Name B_ | DB Logic & Security | Interface contract, stored procedures, triggers, roles/grants, encryption, views & analytics |
-| _Name C_ | Web & Integration | Flask app, auth/RBAC, CRUD UI, VietQR + mock bank, dashboards, end-to-end testing |
+| Member | GitHub | Role | Responsibilities |
+|---|---|---|---|
+| Do Chi Hai | [TheNameisSea](https://github.com/TheNameisSea) | Database Architect | Requirements, ERD, normalization, DDL, sample data, red-flag detection, performance tuning, design document |
+| Pham Duy Phat | [phamduyphat](https://github.com/phamduyphat) | DB Logic & Security | Interface contract, stored procedures, triggers, roles/grants, encryption, views & analytics |
+| Nguyen Vu Nhat Minh | [garan1610](https://github.com/garan1610) | Web & Integration | Flask app, auth/RBAC, CRUD UI, VietQR + mock bank, dashboards, end-to-end testing |
 
 Detailed task division: [`docs/guide/`](docs/guide/README.md)
 

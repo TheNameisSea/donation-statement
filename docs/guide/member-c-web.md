@@ -1,4 +1,4 @@
-# Member C — Web & Integration
+# Member C (Nguyen Vu Nhat Minh): Web & Integration
 
 **You own:** the GitHub board, the Flask web app, login and role-based access, the entity management pages, the VietQR donation flow with the mock bank and webhook, the public transparency pages and dashboards, end-to-end tests, and the live demo.
 **Rubric areas you drive:** 5. End-to-End Testing & Web Integration (4 pts), and the demo part of 6.
@@ -24,7 +24,7 @@
 
 ## T0 — GitHub board & issues · Sun Dec 13
 
-The member who has the local repo with the initial commit creates the public GitHub repo `VinUni-database-project-<teamname>`, pushes, adds the others as collaborators, and protects `main` ([github-workflow.md §1](github-workflow.md)). Then you:
+The repo is at <https://github.com/TheNameisSea/donation-statement>. The owner (A) adds you and B as collaborators and protects `main` ([github-workflow.md §1](github-workflow.md)). Accept the invitation, then:
 1. Create **one Issue per task ID** from the table in [README.md](README.md) (T0, A1…A7, B0…B4, C1…C5, S1, S2). Title `A3 — DDL & build script (due Dec 17)`, assigned to the owner, body = the task's "Done when" checklist copied from the member guide.
 2. Create a **Project board** (`Todo → In progress → In review → Done`) and add all issues.
 3. Ask A and B to open a test PR each, to confirm everyone can push and review.

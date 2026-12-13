@@ -1,4 +1,4 @@
-# Member A — Database Architect
+# Member A (Do Chi Hai): Database Architect
 
 **You own:** requirements, ERD, normalization, DDL and the build script, sample and bulk data, red-flag detection, performance tuning, and the design document. You also coordinate the final report.
 **Rubric areas you drive:** 1. Conceptual & Physical Design (4 pts), 3. Performance Tuning (3 pts).

@@ -1,10 +1,10 @@
 # Team Guide — Work Division & Plan
 
-| Member | Role | Guide |
-|---|---|---|
-| **Member A** — _name_ | Database Architect: requirements, ERD, schema/DDL, data, red flags, performance, design doc | [member-a-database.md](member-a-database.md) |
-| **Member B** — _name_ | Database Logic & Security: interface contract, procedures, triggers, roles/encryption, views & analytics | [member-b-logic-security.md](member-b-logic-security.md) |
-| **Member C** — _name_ | Web & Integration: Flask app, auth/RBAC, CRUD UI, VietQR + mock bank, dashboards, E2E tests, demo | [member-c-web.md](member-c-web.md) |
+| Member | GitHub | Role | Guide |
+|---|---|---|---|
+| **Member A** — Do Chi Hai | [TheNameisSea](https://github.com/TheNameisSea) | Database Architect: requirements, ERD, schema/DDL, data, red flags, performance, design doc | [member-a-database.md](member-a-database.md) |
+| **Member B** — Pham Duy Phat | [phamduyphat](https://github.com/phamduyphat) | Database Logic & Security: interface contract, procedures, triggers, roles/encryption, views & analytics | [member-b-logic-security.md](member-b-logic-security.md) |
+| **Member C** — Nguyen Vu Nhat Minh | [garan1610](https://github.com/garan1610) | Web & Integration: Flask app, auth/RBAC, CRUD UI, VietQR + mock bank, dashboards, E2E tests, demo | [member-c-web.md](member-c-web.md) |
 
 **Everyone reads first:** [`../idea.md`](../idea.md), [`../../DECISION.md`](../../DECISION.md), [github-workflow.md](github-workflow.md), [conventions.md](conventions.md).
 

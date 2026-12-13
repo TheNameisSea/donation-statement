@@ -4,20 +4,15 @@ How the 3 of us work in one repository without breaking each other's work.
 
 ## 1. One-time setup
 
-1. **The member who has the local repo with the initial commit** creates an **empty, public** GitHub repo named `VinUni-database-project-<teamname>` (course naming rule; don't let GitHub add a README), then:
-   ```bash
-   git remote add origin https://github.com/<owner>/VinUni-database-project-<teamname>.git
-   git push -u origin main
-   ```
-   and adds the other two as collaborators (Settings → Collaborators). C then creates the issues and board (member-c guide, T0).
+1. **Repository:** <https://github.com/TheNameisSea/donation-statement> (public, owner: Do Chi Hai / `TheNameisSea`). The owner adds `phamduyphat` and `garan1610` as collaborators (Settings → Collaborators); each of them accepts the email invitation. C then creates the issues and board (member-c guide, T0).
 2. Repo owner protects `main` (Settings → Branches → Add rule):
    - Require a pull request before merging, **1 approval**
    - Dismiss stale approvals when new commits are pushed
    - Do not allow force pushes / deletions
 3. Every member:
    ```bash
-   git clone https://github.com/<owner>/VinUni-database-project-<teamname>.git
-   cd VinUni-database-project-<teamname>
+   git clone https://github.com/TheNameisSea/donation-statement.git
+   cd donation-statement
    git config user.name  "Your Name"
    git config user.email "your-github-email"
    ```

@@ -1,4 +1,4 @@
-# Member B — Database Logic & Security
+# Member B (Pham Duy Phat): Database Logic & Security
 
 **You own:** the interface contract, stored procedures and functions, triggers, MySQL roles/users/grants, encryption, views and analytics SQL, and the reporting summary table.
 **Rubric areas you drive:** 2. Implementation of DB Entities (4 pts), 4. Security Configuration (3 pts).
