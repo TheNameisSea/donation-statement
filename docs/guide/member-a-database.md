@@ -44,13 +44,13 @@
 1. **Actors and use cases.** For each role in idea.md §7 (public, donor, authorized person, org manager, auditor, admin), write short user stories:
    > *As a donor, I can look up a ref code to see whether a donation was confirmed and for how much.*
    > *As an authorized person, I must explain every outgoing payment from my campaign account.*
-2. **Non-functional requirements, made measurable.** Write "the public statement of a campaign with 100,000 entries loads in < 1 s", not "the system is fast". The same goes for integrity ("no MySQL user can UPDATE a ledger row"), privacy ("national ID unreadable without the key") and reproducibility ("one script rebuilds the DB").
+2. **Non-functional requirements, made measurable.** Write "the public statement of a campaign with 100,000 entries loads in < 1 s", not "the system is fast". The same goes for integrity ("no MySQL user can UPDATE a bank transaction's amount"), privacy ("national ID unreadable without the key") and reproducibility ("one script rebuilds the DB").
 3. **Business rules list.** Number them (`BR-01`…). Examples:
    - BR-01 A campaign has exactly one monitored bank account.
    - BR-02 Every amount is > 0.
    - BR-03 `collect_start ≤ collect_end ≤ disburse_deadline`.
    - BR-04 Total refunds for a donation ≤ the donation amount.
-   - BR-05 Ledger rows are never updated or deleted.
+   - BR-05 Bank transaction facts are never updated or deleted.
 
    For each rule, note **where it will be enforced**: `CHECK`, `FK`, `UNIQUE`, trigger (B2), or procedure (B1). This table becomes a strong slide ("every rule is enforced in the database, here's where").
 4. **Draw the ERD** in Crow's-foot notation. Recommended tool: **dbdiagram.io**, because its text source can be committed and diffed. MySQL Workbench EER is fine too. Include:
@@ -59,18 +59,18 @@
    - cardinality **and** optionality (does a campaign *have to* have a project? No: 0..N);
    - the **specialization** `party → person / organization` (disjoint and total: every party is exactly one of them, D-010);
    - M:N resolved through junction tables (person ↔ organization via `org_member`).
-5. **Walk the ERD with scenarios.** Trace each one: donation → `payment_intent` → `bank_event` → `ledger_entry`; outflow → explanation → project; refund; inter-campaign transfer; period extension. If any step has nowhere to be stored, the ERD is missing something.
+5. **Walk the ERD with scenarios.** Trace each one: donation → `payment_intent` → `bank_transaction`; outflow → allocations → projects + evidence; refund; inter-campaign transfer; period extension; KYC → campaign creation; retention flag. If any step has nowhere to be stored, the ERD is missing something.
 
-**Watch out**
-- `ledger_entry` ↔ `bank_event` is 1:1 for normal rows, but a `REVERSAL` entry has **no** bank event. Make `event_id` nullable and add a rule that only reversals may have it NULL.
-- Transfer pairs and reversals are **self-relationships** on `ledger_entry`. Draw them.
-- Refunds are identified by the outflow **explanation**, not by the ledger type (D-028).
+**Watch out** (resolved in the A1 design; see [erd.md §3](../design/erd.md))
+- Don't keep a separate ledger table that copies amounts from the bank data: one `bank_transaction` holds facts + classification (D-031).
+- Transfer pairs are a **self-relationship** on `bank_transaction` (`paired_txn_id`). Draw it.
+- Refunds are identified by an **allocation** with purpose `REFUND`, not by the transaction type (D-032).
 
-**Deliverables:** `docs/design/requirements.md` (stories, NFRs, business rules with enforcement point), `docs/design/erd.png` plus its source file.
+**Deliverables:** `docs/design/requirements.md` (stories, NFRs, business rules with enforcement point), `docs/design/erd.md` (diagram + reasoning + scenarios), `docs/design/erd.dbml` (source) and `docs/design/erd.png` (exported from dbdiagram.io).
 
 **Done when**
 - [ ] Every entity traces back to at least one requirement or business rule
-- [ ] All 5 scenarios above can be walked through the ERD
+- [ ] All scenarios above can be walked through the ERD
 - [ ] Every business rule has an enforcement point
 
 **Hand-off:** PR `[A1] Requirements and ERD` → **B** reviews (B checks that every procedure they'll write has the data it needs). Tell B as soon as it's up, because B0 starts from your draft.
@@ -93,20 +93,21 @@
 2. **Write the data dictionary.** One section per table:
    | Column | Type | Null | Default | Key | Constraint | Meaning |
    |---|---|---|---|---|---|---|
-   | `entry_id` | BIGINT UNSIGNED | NO | auto | PK | | |
-   | `event_id` | BIGINT UNSIGNED | YES | | FK → bank_event, UNIQUE | NULL only for REVERSAL | Source bank transaction |
-   | `amount` | DECIMAL(15,0) | NO | | | `CHECK (amount > 0)` | VND, always positive |
+   | `txn_id` | BIGINT UNSIGNED | NO | auto | PK | | |
+   | `intent_id` | BIGINT UNSIGNED | YES | | FK → payment_intent, UNIQUE | NOT NULL iff `txn_type = 'DONATION'` | The donation request this payment matched |
+   | `amount` | DECIMAL(15,0) | NO | | | `CHECK (amount > 0)` | VND as reported by the bank |
 
    For every FK, also choose `ON DELETE` behaviour. For money and history tables it is **always `RESTRICT`**: nothing financial is ever cascade-deleted.
 3. **Normalization argument** (`normalization.md`). For each table, list its functional dependencies and check:
    - **1NF:** atomic values, no lists. If a spending entry can have several evidence files, that's a child table, not a comma-separated column.
    - **2NF:** no attribute depends on only part of a composite key (check junction tables like `org_member`).
-   - **3NF:** no transitive dependency. Example: `bank_event.bank_bin → bank_name`, so bank names belong in a `bank` lookup table (`bank_bin` PK, short name, VietQR code), not repeated in every bank event. Another: don't copy the campaign title into ledger rows.
+   - **3NF:** no transitive dependency. Example: `bank_bin → bank_name`, so bank names live in the `bank` lookup table, not repeated in every account or transaction. Another: `bank_transaction` doesn't store `campaign_id`, because `account_id → campaign_id` already (1:1).
 4. **Derived data is not stored.** Balance, total received, current budget (= latest `budget_revision`) and retention % are computed. If you decide a cached column is worth it for performance, document it as a **deliberate denormalization** and say which trigger keeps it correct.
-5. **Apply decisions D-026 to D-029:**
-   - D-027: `user_account.role` holds only `USER / AUDITOR / ADMIN`. "Authorized person" is derived from `person.kyc_status = 'APPROVED'`, and "org manager" from `org_member`. Storing it twice would break 3NF.
-   - D-028: outflow purpose (`PROJECT_SPEND`, `OPERATING_COST`, `REFUND`) lives in `outflow_explanation`, with `refunded_entry_id` for refunds.
-   - D-029: each encrypted identifier (national ID) gets a companion `national_id_hash` (keyed SHA-256) with `UNIQUE`, because encrypted values can't be compared.
+5. **Start from the A1 design** ([`erd.dbml`](../design/erd.dbml), [`erd.md`](../design/erd.md)), which already applies D-026 to D-038. Things to carry into the dictionary precisely:
+   - D-027/D-033: `user_account.role` holds only `USER / AUDITOR / ADMIN`; "authorized" is derived from the latest decided `kyc_request`, "org manager" from `org_member`.
+   - D-031/D-032: `bank_transaction` (facts + classification), `outflow_allocation` (purpose, project or `refunded_txn_id`), `evidence`.
+   - D-029: `national_id_hash` (keyed SHA-256) with `UNIQUE`, because encrypted values can't be compared.
+   - The two generated columns (`kyc_request.pending_person_id`, `flag.open_key`) and the composite subtype FKs; see erd.md §3.1 and §3.7.
 6. **Plan partitioning** (D-012). Mark which tables will be partitioned and check that none of them have or receive FKs.
 
 **Deliverables:** `docs/design/data-dictionary.md`, `docs/design/normalization.md`, updated ERD if anything changed.
@@ -145,28 +146,44 @@
    `utf8mb4_0900_ai_ci` is accent-insensitive, so searching "nguyen" finds "Nguyễn". That's useful for Vietnamese names.
 2. **Write `01_tables.sql`** with parents before children (party → person/organization → campaign → …) and **named** constraints. Example:
    ```sql
-   CREATE TABLE ledger_entry (
-     entry_id          BIGINT UNSIGNED AUTO_INCREMENT,
-     event_id          BIGINT UNSIGNED NULL,
-     campaign_id       BIGINT UNSIGNED NOT NULL,
-     entry_type        ENUM('DONATION','ANONYMOUS_IN','TRANSFER_IN',
-                            'OUTFLOW','TRANSFER_OUT','REVERSAL') NOT NULL,
-     amount            DECIMAL(15,0) NOT NULL,
-     intent_id         BIGINT UNSIGNED NULL,
-     related_entry_id  BIGINT UNSIGNED NULL,   -- transfer pair
-     reverses_entry_id BIGINT UNSIGNED NULL,
-     created_at        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-     CONSTRAINT pk_ledger_entry PRIMARY KEY (entry_id),
-     CONSTRAINT uq_ledger_entry_event UNIQUE (event_id),
-     CONSTRAINT fk_ledger_entry_event    FOREIGN KEY (event_id)    REFERENCES bank_event(event_id) ON DELETE RESTRICT,
-     CONSTRAINT fk_ledger_entry_campaign FOREIGN KEY (campaign_id) REFERENCES campaign(campaign_id) ON DELETE RESTRICT,
-     CONSTRAINT fk_ledger_entry_related  FOREIGN KEY (related_entry_id)  REFERENCES ledger_entry(entry_id),
-     CONSTRAINT fk_ledger_entry_reverses FOREIGN KEY (reverses_entry_id) REFERENCES ledger_entry(entry_id),
-     CONSTRAINT chk_ledger_entry_amount CHECK (amount > 0),
-     CONSTRAINT chk_ledger_entry_event  CHECK (event_id IS NOT NULL OR entry_type = 'REVERSAL')
+   CREATE TABLE bank_transaction (
+     txn_id                   BIGINT UNSIGNED AUTO_INCREMENT,
+     account_id               BIGINT UNSIGNED NOT NULL,
+     bank_txn_id              VARCHAR(64)     NOT NULL,
+     direction                ENUM('IN','OUT') NOT NULL,
+     amount                   DECIMAL(15,0)   NOT NULL,
+     content                  VARCHAR(500)    NULL,
+     counterparty_bank_bin    CHAR(6)         NULL,
+     counterparty_account_enc VARBINARY(80)   NULL,
+     counterparty_name        VARCHAR(150)    NULL,
+     counterparty_account_id  BIGINT UNSIGNED NULL,
+     occurred_at              DATETIME        NOT NULL,
+     received_at              DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+     txn_type                 ENUM('DONATION','ANONYMOUS_IN','TRANSFER_IN','OUTFLOW','TRANSFER_OUT') NOT NULL,
+     intent_id                BIGINT UNSIGNED NULL,
+     paired_txn_id            BIGINT UNSIGNED NULL,
+     CONSTRAINT pk_bank_transaction PRIMARY KEY (txn_id),
+     CONSTRAINT uq_bank_transaction_idempotent UNIQUE (account_id, bank_txn_id),
+     CONSTRAINT uq_bank_transaction_intent UNIQUE (intent_id),
+     CONSTRAINT uq_bank_transaction_pair   UNIQUE (paired_txn_id),
+     CONSTRAINT fk_bank_transaction_account      FOREIGN KEY (account_id) REFERENCES monitored_bank_account(account_id) ON DELETE RESTRICT,
+     CONSTRAINT fk_bank_transaction_counterparty FOREIGN KEY (counterparty_account_id) REFERENCES monitored_bank_account(account_id),
+     CONSTRAINT fk_bank_transaction_cp_bank      FOREIGN KEY (counterparty_bank_bin) REFERENCES bank(bank_bin),
+     CONSTRAINT fk_bank_transaction_intent       FOREIGN KEY (intent_id) REFERENCES payment_intent(intent_id),
+     CONSTRAINT fk_bank_transaction_pair         FOREIGN KEY (paired_txn_id) REFERENCES bank_transaction(txn_id),
+     CONSTRAINT chk_bank_transaction_amount   CHECK (amount > 0),
+     CONSTRAINT chk_bank_transaction_type_dir CHECK (
+       (direction = 'IN'  AND txn_type IN ('DONATION','ANONYMOUS_IN','TRANSFER_IN')) OR
+       (direction = 'OUT' AND txn_type IN ('OUTFLOW','TRANSFER_OUT'))),                          -- BR-25
+     CONSTRAINT chk_bank_transaction_donation CHECK ((txn_type = 'DONATION') = (intent_id IS NOT NULL)),   -- BR-26
+     CONSTRAINT chk_bank_transaction_transfer CHECK (
+       (txn_type IN ('TRANSFER_IN','TRANSFER_OUT')) = (counterparty_account_id IS NOT NULL)),         -- BR-27
+     CONSTRAINT chk_bank_transaction_not_self CHECK (counterparty_account_id IS NULL OR counterparty_account_id <> account_id),
+     CONSTRAINT chk_bank_transaction_pair_type CHECK (paired_txn_id IS NULL OR txn_type IN ('TRANSFER_IN','TRANSFER_OUT'))
    ) ENGINE = InnoDB;
    ```
-3. **Know what `CHECK` can't do in MySQL.** It can't use subqueries, other tables, or non-deterministic functions like `NOW()`. Rules like "refund ≤ donation" or "only an outgoing entry can be explained" go to **B's triggers**. Note them in the business-rule table as "trigger".
+   Note: MySQL forbids a `CHECK` on a column that is used in an FK with a referential action such as `ON UPDATE CASCADE`. We use plain `RESTRICT`/default actions everywhere, so these CHECKs are allowed. Verify on your server.
+3. **Know what `CHECK` can't do in MySQL.** It can't use subqueries, other tables, or non-deterministic functions like `NOW()`. Rules like "refund ≤ donation" or "allocations attach only to an OUTFLOW" go to **B's triggers**. Note them in the business-rule table as "trigger".
 4. **Indexes (`02_indexes.sql`): only the obvious ones for now.** InnoDB already indexes PKs, UNIQUEs and FK columns. Add indexes for lookups the app will obviously do (e.g. `payment_intent.ref_code` is already UNIQUE). Real tuning is A6; don't over-index now.
 5. **Reference data (`db/seed/01_reference.sql`):** the `bank` list (5–10 common Vietnamese banks with BIN codes) and `system_config` defaults (thresholds from idea.md §6.2).
 6. **`.env.example`:** `DB_HOST`, `DB_PORT`, `DB_NAME=donation_statement`, plus user and password placeholders for each web DB user (D-026), `AES_KEY`, `WEBHOOK_SECRET`.
@@ -205,11 +222,16 @@
   | Org fund 2 | Transfer to another campaign that never arrives | `TRANSFER_MISMATCH` |
   | Org fund 3 | Budget increased after overspending | `BUDGET_PATCHED` |
   | KOL campaign 4 | 40% spent as operating cost | `HIGH_OVERHEAD` |
+  | KOL with 3 campaigns | Each just under the campaign threshold, but 85% held overall | `OWNER_HIGH_RETENTION` on the owner |
+  | Closed campaign | A donation arrives after it was closed | `MONEY_AFTER_CLOSE` |
+  | Healthy campaign | One 50M outflow split over two projects, with invoice + photo | Fully explained |
+  | Two org funds | Completed transfer A → B, both halves paired | No flag; appears on both statements |
   | Any | Donation paid with wrong amount / missing ref code | Recorded at bank amount / `ANONYMOUS_IN` |
-  | Any | One partial refund | Refund linked to donation |
+  | Any | One partial refund (of a donation) and one refund of an anonymous transfer | `REFUND` allocations linked to the incoming transactions |
+  | Any | A person with a rejected then approved KYC request; one with a pending request | Correct authorized status |
 
 **Bulk data (Dec 19; for A6, not part of the default build):** `db/seed/generate_bulk.py` + `db/seed/bulk_load.sql`
-- Generate ≥ 1,000,000 bank events and their ledger entries over ≥ 3 years, with a realistic skew (a few big campaigns get most donations; donation peaks after disasters).
+- Generate ≥ 1,000,000 bank transactions (with allocations for outflows) over ≥ 3 years, with a realistic skew (a few big campaigns get most donations; donation peaks after disasters).
 - Use a **fixed random seed**, so anyone who re-runs it gets identical data (reproducibility).
 - Write CSVs into `db/seed/generated/` (git-ignored) and load them with `LOAD DATA LOCAL INFILE`. It's about 100× faster than procedure calls. Document that bulk data bypasses procedures on purpose and is consistent by construction.
 - Keep it **out of `build.sql`**, because the default build must be quick. Run it separately for performance testing.
@@ -230,9 +252,10 @@
 
 **Steps**
 1. **Specify each flag first** in `docs/design/red-flags.md`: name, plain-English rule, exact formula, the `system_config` keys it uses, severity, and which seed campaign demonstrates it. Base it on idea.md §6.2 and DECISION D-013, D-014, D-016, D-017, D-019.
-   - Received = `DONATION + ANONYMOUS_IN + TRANSFER_IN`
-   - Disbursed = `OUTFLOW` (excluding refunds) + `TRANSFER_OUT`
-   - Held = received − disbursed − refunds
+   - Received = sum of `IN` transactions (`DONATION + ANONYMOUS_IN + TRANSFER_IN`)
+   - Refunded = sum of `REFUND` allocations
+   - Disbursed = sum of `OUT` transactions (`OUTFLOW + TRANSFER_OUT`) − refunded
+   - Held = received − all `OUT` transactions (money that is still in the account)
 2. **Write each rule as a plain SELECT** and test it against the sample data before wrapping it in anything.
 3. **`sp_detect_flags()`** runs every rule as `INSERT … SELECT … WHERE NOT EXISTS (open flag of the same type for the same campaign)`. The `NOT EXISTS` is what prevents duplicate flags on every run. Example for retention:
    ```sql
@@ -250,7 +273,8 @@
                        AND f.flag_type = 'HIGH_RETENTION' AND f.status = 'OPEN');
    ```
    (`v_campaign_balance` comes from B4. If it isn't merged yet, use an inline subquery and switch later.)
-   Also add the **owner-level** retention check across all of an owner's campaigns (D-013), so moving money between your own campaigns doesn't hide it.
+   The `UNIQUE` on the generated `flag.open_key` column (BR-37) is the safety net: even if two runs overlap, a second open flag for the same target and type is rejected.
+   Also add the **owner-level** check `OWNER_HIGH_RETENTION` across all of an owner's campaigns (D-013, D-036): these flags set `party_id` instead of `campaign_id`, so moving money between your own campaigns doesn't hide it. And `MONEY_AFTER_CLOSE` (D-038).
 4. **`sp_resolve_flag(p_actor_user_id, p_flag_id, p_status, p_note)`**: auditor only. Sets `RESOLVED` or `DISMISSED` with a note; B's audit trigger logs it.
 5. **Schedule it:** `db/events/ev_detect_flags.sql` creates an event that calls `sp_detect_flags()` every hour (every minute during the demo is fine). It needs `event_scheduler = ON` (conventions.md §1).
 6. **Tests** (`tests/sql/test_flags.sql`): after the build, each scenario campaign has exactly its expected flag, the healthy campaign has none, and running `sp_detect_flags()` twice creates no duplicates.

@@ -41,22 +41,23 @@ Anyone can open a campaign's statement, look up whether a claimed donation reall
 | Entity | Purpose |
 |---|---|
 | `party` → `person`, `organization` | Who owns campaigns (specialization) |
-| `user_account` | Login and role |
-| `org_member` | People managing an organization |
+| `user_account` | Login and system role |
+| `kyc_request` | Identity verification requests and admin decisions |
+| `org_member` | People belonging to / managing an organization |
 | `campaign` | Call for donations / fund; the unit of accountability |
-| `monitored_bank_account` | Dedicated bank account, 1:1 with a campaign |
+| `bank`, `monitored_bank_account` | Dedicated bank account, 1:1 with a campaign, never reused |
 | `project` | Sub-budget inside a campaign |
 | `budget_revision` | History of budget changes |
 | `campaign_period_history` | History of deadline extensions |
 | `payment_intent` | Donation request with a unique ref code (VietQR) |
-| `bank_event` | Raw transaction from the bank feed |
-| `ledger_entry` | Append-only money movement |
-| `outflow_explanation` | Evidence for each outgoing payment |
-| `flag` | Automatically detected red flags |
+| `bank_transaction` | One bank transaction: immutable bank facts + our classification |
+| `outflow_allocation` | How each outgoing payment is split (project, operating cost, refund) |
+| `evidence` | Invoices, receipts, photos supporting an outgoing payment |
+| `flag` | Automatically detected red flags on campaigns and owners |
 | `audit_log` | Change history |
 | `system_config` | Thresholds for red flags |
 
-Preliminary only: the normalized (3NF) schema and ERD will be in `docs/design/`.
+Full requirements and ERD: [`docs/design/requirements.md`](docs/design/requirements.md), [`docs/design/erd.md`](docs/design/erd.md).
 
 ## 🔧 Tech Stack
 

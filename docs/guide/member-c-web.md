@@ -88,11 +88,12 @@ The repo is at <https://github.com/TheNameisSea/donation-statement>. The owner (
 **Pages**
 | Entity | Who | Operations |
 |---|---|---|
-| Organizations | org managers, admin | create, edit, list/search, manage members |
-| Campaigns | authorized persons, org managers | create (with bank account), edit text, extend period (with reason), close, delete if draft with no money |
+| Organizations | authorized persons (create), org managers (edit, members), admin (verify) | create, edit, list/search, add/remove members (never the last manager), verify |
+| Campaigns | authorized persons, org managers | create (with bank account), edit text, extend period (with reason), activate (after admin verified the account), close (only when nothing is held), cancel, delete if draft with no money |
+| Bank accounts | admin | list unverified campaign accounts, verify |
 | Projects | campaign managers | create, edit, delete if nothing spent, revise budget (with reason) |
-| Users | admin | list/search/filter by role & status, deactivate, change role |
-| KYC requests | admin | list pending, view details (decrypted, admin only), approve/reject |
+| Users | admin | list/search/filter by role & status, lock, deactivate, change role |
+| KYC requests | donors (submit), admin (review) | submit; list pending, view details (decrypted, admin only), approve / reject / revoke |
 | System config | admin | edit thresholds |
 
 **Lists: filter, sort, paginate, safely**
@@ -109,7 +110,7 @@ The repo is at <https://github.com/TheNameisSea/donation-statement>. The owner (
 
 **Forms**
 - Validate in the browser (HTML `required`, `min`, `type=date`) **and** rely on the DB for the real rules. Show `BusinessError` messages next to the form.
-- Money rows (ledger) have **no** edit or delete buttons anywhere (D-006).
+- Bank transactions have **no** edit or delete buttons anywhere (D-006, D-031). The only correction is the auditor's "fix intent match / transfer pair" action (C4).
 - Confirm destructive actions (delete, close campaign) with a confirmation dialog.
 
 **Done when**
@@ -129,7 +130,7 @@ The repo is at <https://github.com/TheNameisSea/donation-statement>. The owner (
 - Choose campaign, amount, and an "anonymous" checkbox → `sp_create_payment_intent` → show:
   - the **VietQR image**: `https://img.vietqr.io/image/{bank_bin}-{account_number}-compact2.png?amount={amount}&addInfo={ref_code}&accountName={holder_name}`, with every value URL-encoded via `urllib.parse.quote`
   - the ref code in big text ("write this in the transfer message"), the amount, and an expiry countdown
-- **Wait for confirmation:** the page polls `GET /donate/status/<intent_id>` (JSON) every 3 s. When it's `MATCHED`, show "✓ Confirmed: 500.000 ₫ received at 14:03" with a link to the public statement entry. When `EXPIRED`, explain that a late payment will still be recorded, as anonymous.
+- **Wait for confirmation:** the page polls `GET /donate/status/<intent_id>` (JSON) every 3 s. The intent has no stored status (D-035); B's read procedure derives it (matched = a transaction references it, expired = past `expires_at`). When it's matched, show "✓ Confirmed: 500.000 ₫ received at 14:03" with a link to the public statement entry. When expired, explain that a late payment will still be recorded, as anonymous.
 - Guests who aren't logged in may still scan a campaign's static QR (no amount, no ref code), which becomes `ANONYMOUS_IN` (D-030).
 
 ### 2. Mock bank: "Bank simulator" (admin only, clearly labelled as demo)
@@ -149,7 +150,10 @@ Plays the role of the real bank plus Casso/SePay:
 
 ### 4. Owner pages
 - **My campaigns:** received / disbursed / held, deadlines, open flags.
-- **Unexplained outflows:** list → explain form: purpose (`PROJECT_SPEND` → choose project, `OPERATING_COST`, `REFUND` → choose the donation), description, invoice number, evidence URL. (File upload is out of scope; a link to a photo or document is enough.)
+- **Unexplained outflows:** list of outflows with "allocated X of Y ₫" and evidence count. Opening one shows two parts (D-032):
+  - **Allocations:** add lines, each with a purpose (`PROJECT_SPEND` → choose a project of this campaign; `OPERATING_COST`; `REFUND` → choose the incoming donation or anonymous transaction being refunded), an amount and a description. Show the remaining unallocated amount live; the DB rejects a total above the outflow amount.
+  - **Evidence:** add several items, each with a type (invoice, receipt, photo, contract, other), document number and link. (File upload is out of scope; a link to a photo or document is enough.)
+  - The outflow shows as "fully explained" once allocations equal the amount and there is at least one evidence item.
 
 **Done when**
 - [ ] Donate → pay in simulator → donor page shows "Confirmed" without manually reloading
@@ -178,7 +182,7 @@ Plays the role of the real bank plus Casso/SePay:
    - running balance of a campaign (line)
    - top campaigns by money raised, and retention ranking of owners (tables or horizontal bars)
    - daily / monthly / yearly switch, which the course explicitly asks for
-6. **Auditor pages:** open flags (filter by type and severity) with resolve/dismiss + note (`sp_resolve_flag`); audit log viewer (paginated, filter by table and user).
+6. **Auditor pages:** open flags on campaigns **and owners** (filter by type and severity) with resolve/dismiss + note (`sp_resolve_flag`); audit log viewer (paginated, filter by table and user); **correct a transaction's interpretation**: re-link a donation to the right intent (or unlink it to anonymous) or fix a transfer pair, with a mandatory reason (`sp_correct_transaction`, D-031).
 
 **Tips:** fetch chart data from small JSON endpoints (`/api/stats/monthly?year=2026`) so pages load fast and the same endpoints are easy to test. Load the data from the data layer. Show numbers in VND format and dates as `dd/mm/yyyy`.
 
@@ -200,7 +204,7 @@ Plays the role of the real bank plus Casso/SePay:
 1. **Test setup:** `pytest` + Flask test client against a **freshly built** DB (`db/build.sql` + sample data). Write in `tests/web/README.md` how to rebuild before running.
 2. **Access-control matrix:** a parametrized test of (route × role) → expected status (200 / 302 to login / 403). It's short to write and covers a lot.
 3. **Scenario test:** register → submit KYC → admin approves → create campaign + project → donor creates intent → POST to webhook → the statement shows the donation → outgoing event → explain it → run `sp_detect_flags` → the expected flags appear.
-4. **Webhook tests:** bad secret → 401, invalid JSON → 400, duplicate → 200 `DUPLICATE` and only one ledger row, wrong amount recorded at the bank amount.
+4. **Webhook tests:** bad secret → 401, invalid JSON → 400, duplicate → 200 `DUPLICATE` and only one `bank_transaction` row, wrong amount recorded at the bank amount.
 5. **Security tests:** SQL-injection strings (`' OR '1'='1`, `'; DROP TABLE campaign; --`) in login, search and sort parameters fail safely; forms without a CSRF token are rejected; a public user can't reach `/admin/*`.
 6. *(Optional)* one Playwright browser test of the donation flow.
 7. **`docs/demo-script.md`:** the exact click path for the live demo (≈ 5 min of the 10–15), with the seed accounts, e.g.:
@@ -209,7 +213,7 @@ Plays the role of the real bank plus Casso/SePay:
    3. Public statement shows it (anonymous)
    4. Simulator: resend the event → still only one row
    5. Suspicious KOL campaign → red flags → auditor page
-   6. Admin tries to edit a ledger row in MySQL → rejected (with B)
+   6. Admin tries to change a bank transaction's amount in MySQL → rejected (with B)
    7. Dashboard: monthly chart, retention ranking
 8. **Backup:** record a screen video of the full demo by Dec 27 (Windows: Win+Alt+R / Xbox Game Bar, or OBS) in case something fails live.
 

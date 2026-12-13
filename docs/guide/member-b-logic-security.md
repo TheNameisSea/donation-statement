@@ -81,11 +81,12 @@ Review the README and the Proposed decisions in DECISION.md, especially the ones
 
 | Group | Procedures | Key rules |
 |---|---|---|
-| Accounts | `sp_register_user`, `sp_login`, `sp_submit_kyc`, `sp_review_kyc` | Password salted + hashed (B3). KYC stores national ID encrypted + hash (D-029). Only an admin reviews. |
-| Organizations | `sp_create_organization`, `sp_add_org_member`, `sp_remove_org_member` | Creator becomes the first manager |
-| Campaigns | `sp_create_campaign`, `sp_update_campaign`, `sp_extend_period`, `sp_close_campaign` | Create the campaign **and** its monitored bank account in **one** transaction (1:1). `sp_update_campaign` may change only text fields; dates change only through `sp_extend_period`, which writes `campaign_period_history` (D-014). Only KYC-approved persons or org managers may create (D-023). |
-| Projects | `sp_create_project`, `sp_update_project`, `sp_delete_project`, `sp_revise_budget` | Delete is allowed only if no spending is tagged to the project. Budget changes are always a new `budget_revision` row (D-017). |
-| Money in/out | `sp_create_payment_intent`, `sp_ingest_bank_event`, `sp_explain_outflow`, `sp_reverse_entry` | See below |
+| Accounts | `sp_register_user`, `sp_login`, `sp_update_user` (admin: role/status) | Creates `party` + `person` + `user_account` in one transaction (BR-44). Password salted + hashed (B3). |
+| KYC | `sp_submit_kyc`, `sp_review_kyc` (approve/reject), `sp_revoke_kyc` | Submit stores national ID encrypted + hash (D-029) and a `PENDING` request; a second pending request fails on the generated-column UNIQUE (BR-04). Only an admin decides, never on their own request (BR-05). |
+| Organizations | `sp_create_organization`, `sp_verify_organization`, `sp_add_org_member`, `sp_remove_org_member` | Only authorized persons create; creator becomes the first manager; the last manager can't be removed (BR-07). Admin verifies (D-033). |
+| Campaigns | `sp_create_campaign`, `sp_update_campaign`, `sp_verify_bank_account`, `sp_activate_campaign`, `sp_extend_period`, `sp_close_campaign`, `sp_cancel_campaign`, `sp_delete_campaign` | Create the campaign **and** its monitored account in **one** transaction (BR-10). Activate only after the admin verified the account (BR-11). `sp_update_campaign` changes text only; dates change only via `sp_extend_period`, which writes `campaign_period_history` (BR-13). Close only when held = 0 (BR-14). Delete only a `DRAFT` with no transactions/intents (BR-15). |
+| Projects | `sp_create_project`, `sp_update_project`, `sp_delete_project`, `sp_revise_budget` | Delete only without allocations (BR-18). Budget changes are always a new `budget_revision` row (BR-17). |
+| Money | `sp_create_payment_intent`, `sp_ingest_bank_event`, `sp_allocate_outflow`, `sp_update_allocation`, `sp_delete_allocation`, `sp_add_evidence`, `sp_delete_evidence`, `sp_correct_transaction` | See below |
 
 **Deletes:** the course requires delete operations. Allow them where nothing financial depends on the row (a draft campaign with no transactions, a project with no spending, an org member). Anything with money attached is **closed/cancelled** instead, and the error message says why.
 
@@ -94,36 +95,41 @@ Review the README and the Proposed decisions in DECISION.md, especially the ones
 - Expires after 30 minutes. A late payment is still recorded (D-004); it just no longer matches the intent and becomes `ANONYMOUS_IN`.
 
 ### `sp_ingest_bank_event`: the heart of the system
-Input: the webhook payload fields. Output: `p_result` (`'CREATED'` / `'DUPLICATE'`) and `p_entry_id`.
+Input: the webhook payload fields (with the counterparty account in **plaintext**). Output: `p_result` (`'CREATED'` / `'DUPLICATE'`) and `p_txn_id`. Everything below happens in **one transaction** and writes **one** `bank_transaction` row (D-031).
 
-1. **Find the campaign** by `(bank_bin, account_number)` in `monitored_bank_account`. Unknown account → SIGNAL error.
-2. **Idempotency (D-005):** insert into `bank_event`. If `(account_id, bank_txn_id)` already exists, return `'DUPLICATE'` **without error**: the bank retries, and that's not a failure. Use a handler for error 1062:
+1. **Find the account and campaign** by `(bank_bin, account_number)` in `monitored_bank_account`. Unknown account → SIGNAL error.
+2. **Look up the counterparty** while it's still plaintext: is `(counterparty_bank_bin, counterparty_account)` another monitored account? If so, keep its `account_id` for `counterparty_account_id`. Then encrypt the number for `counterparty_account_enc`. After this step the plaintext is gone, so no later query can compare it (erd.md §3.4).
+3. **Classify:**
+   | Direction | Condition | `txn_type` |
+   |---|---|---|
+   | IN | counterparty is another monitored account | `TRANSFER_IN` |
+   | IN | content contains the ref code of an intent for this campaign that is not yet matched and had not expired at `occurred_at` | `DONATION` (set `intent_id`) |
+   | IN | otherwise | `ANONYMOUS_IN` |
+   | OUT | counterparty is another monitored account | `TRANSFER_OUT` |
+   | OUT | otherwise | `OUTFLOW` (waits for allocations, D-032) |
+
+   Find the ref code anywhere in the message, because bank apps add text: `REGEXP_SUBSTR(UPPER(p_content), 'DN[0-9A-F]{8}')`. There is no intent status to update: the intent is "matched" because this row now references it (D-035).
+4. **Pair transfers (D-016, BR-27):** the two halves can arrive in either order, and fact columns can't be updated. So the **second** half to arrive sets `paired_txn_id` to the first unpaired opposite half with the same amount and swapped accounts, within 3 days. A `TRANSFER_OUT` that nobody pairs with after N days is what A5 flags.
+5. **Insert** with the amount from the bank (D-004). **Idempotency (D-005):** if `(account_id, bank_txn_id)` already exists, return `'DUPLICATE'` **without error**: the bank retries, and that's not a failure. Use a handler for error 1062:
    ```sql
    DECLARE CONTINUE HANDLER FOR 1062 SET v_duplicate = TRUE;
    ```
    The UNIQUE constraint is the real guarantee; checking with a SELECT first is not enough when two retries arrive at once.
-3. **Classify the event:**
-   | Direction | Condition | Ledger type |
-   |---|---|---|
-   | IN | counterparty account is another monitored account | `TRANSFER_IN` |
-   | IN | content contains a ref code of a **PENDING** intent for this campaign | `DONATION` (mark the intent `MATCHED`) |
-   | IN | otherwise | `ANONYMOUS_IN` |
-   | OUT | counterparty account is another monitored account | `TRANSFER_OUT` |
-   | OUT | otherwise | `OUTFLOW` (waits for an explanation, D-028) |
+6. **Closed campaign (BR-28):** if the campaign is `CLOSED`/`CANCELLED`, still insert, and open a `MONEY_AFTER_CLOSE` flag (or leave it to A5's detection; agree with A).
 
-   Find the ref code anywhere in the message, because bank apps add text: `REGEXP_SUBSTR(UPPER(p_content), 'DN[0-9A-F]{8}')`.
-4. **Linking transfers under append-only (D-016):** the two halves can arrive in either order, and the first row can never be updated. So the **second** row to arrive stores `related_entry_id` pointing at the first unlinked opposite half with the same amount and accounts within 3 days. A pair is "row X references row Y". A `TRANSFER_OUT` that nothing references after N days is what A5 flags.
-5. **Insert the ledger entry** with the amount from the bank (D-004). Steps 2–5 happen in **one transaction**.
+### `sp_allocate_outflow`, `sp_update_allocation`, `sp_delete_allocation`
+- The transaction must be an `OUTFLOW` of a campaign the actor manages (BR-29, BR-35).
+- Purpose (D-032, BR-31): `PROJECT_SPEND` needs a project **of the same campaign**; `OPERATING_COST` needs nothing else; `REFUND` needs `refunded_txn_id` pointing to a `DONATION` or `ANONYMOUS_IN` of the same campaign.
+- Total allocations ≤ outflow amount (BR-30) and total refunds ≤ the refunded transaction (BR-33) are enforced by B2's triggers; the procedure gives a friendly error first.
+- Allocations may be edited and deleted (owners make mistakes); every change is captured by the audit trigger.
 
-### `sp_explain_outflow`
-- The entry must be an `OUTFLOW` of a campaign the actor manages.
-- Purpose (D-028): `PROJECT_SPEND` needs a project **of the same campaign**; `OPERATING_COST` needs no project (D-019); `REFUND` needs `refunded_entry_id` pointing to a `DONATION` of the same campaign. The trigger in B2 enforces the refund cap.
-- The explanation may be edited (typos happen); every edit is captured by the audit trigger.
+### `sp_add_evidence`, `sp_delete_evidence`
+- Evidence attaches to an `OUTFLOW` the actor manages; type, optional document number, URL (BR-34).
 
-### `sp_reverse_entry`
-- Auditor/admin only. Inserts a `REVERSAL` with `reverses_entry_id`, the same amount and a mandatory reason. Each entry can be reversed only once (UNIQUE on `reverses_entry_id`).
+### `sp_correct_transaction`
+- Auditor only, mandatory reason. Changes **only** the interpretation (BR-24): re-link to the right intent (type becomes `DONATION`), unlink (type becomes `ANONYMOUS_IN`), or change `paired_txn_id`. Bank facts can't change; B2's trigger blocks any other column. The audit trigger records old/new values and the reason.
 
-**Tests** (`tests/sql/test_procedures.sql`): for each procedure, one success case and at least one failure case. For ingestion, test all five classification rows, a duplicate delivery, a wrong amount, a missing ref code, and both transfer arrival orders.
+**Tests** (`tests/sql/test_procedures.sql`): for each procedure, one success case and at least one failure case. For ingestion, test all five classification rows, a duplicate delivery, a wrong amount, a missing ref code, an expired intent, both transfer arrival orders, and money arriving after close.
 
 **Done when**
 - [ ] Every procedure in the contract exists, matches its signature, and follows the template
@@ -145,24 +151,44 @@ Input: the webhook payload fields. Output: `p_result` (`'CREATED'` / `'DUPLICATE
 - If a rule involves only columns of the same row (like date order), use a **CHECK** constraint (A3), not a trigger.
 
 **Triggers to write**
-1. **Append-only (D-006):** `BEFORE UPDATE` and `BEFORE DELETE` on `ledger_entry`, `bank_event`, `campaign_period_history`, `budget_revision`, `audit_log`:
+1. **Bank facts are immutable (D-006, D-031, BR-24):**
+   - `BEFORE DELETE` on `bank_transaction` → always SIGNAL.
+   - `BEFORE UPDATE` on `bank_transaction` → SIGNAL if **any fact column** changed. Only `txn_type`, `intent_id` and `paired_txn_id` may change (by `sp_correct_transaction`; the CHECKs keep them consistent). Use `<=>` (NULL-safe equals) so NULL → value counts as a change:
    ```sql
-   DROP TRIGGER IF EXISTS trg_ledger_entry_before_update;
+   DROP TRIGGER IF EXISTS trg_bank_transaction_before_update;
    DELIMITER //
-   CREATE TRIGGER trg_ledger_entry_before_update
-   BEFORE UPDATE ON ledger_entry FOR EACH ROW
+   CREATE TRIGGER trg_bank_transaction_before_update
+   BEFORE UPDATE ON bank_transaction FOR EACH ROW
    BEGIN
-     SIGNAL SQLSTATE '45000'
-       SET MESSAGE_TEXT = 'ledger_entry is append-only; use sp_reverse_entry to correct';
+     IF NOT (NEW.account_id <=> OLD.account_id AND NEW.bank_txn_id <=> OLD.bank_txn_id
+         AND NEW.direction <=> OLD.direction AND NEW.amount <=> OLD.amount
+         AND NEW.content <=> OLD.content AND NEW.occurred_at <=> OLD.occurred_at
+         AND NEW.counterparty_bank_bin <=> OLD.counterparty_bank_bin
+         AND NEW.counterparty_account_enc <=> OLD.counterparty_account_enc
+         AND NEW.counterparty_name <=> OLD.counterparty_name
+         AND NEW.counterparty_account_id <=> OLD.counterparty_account_id
+         AND NEW.received_at <=> OLD.received_at) THEN
+       SIGNAL SQLSTATE '45000'
+         SET MESSAGE_TEXT = 'Bank transaction facts are immutable; only the intent link or transfer pair can be corrected';
+     END IF;
    END //
    DELIMITER ;
    ```
-2. **Refund cap (D-015):** `BEFORE INSERT` / `BEFORE UPDATE` on `outflow_explanation` when the purpose is `REFUND`: (refunds already linked to that donation + this outflow's amount) ≤ the donation amount.
-3. **Cross-table validation:** an explanation may only be attached to an `OUTFLOW` entry; `PROJECT_SPEND` must name a project of the same campaign.
-4. **Audit log:** `AFTER INSERT/UPDATE/DELETE` on the mutable tables (`campaign`, `project`, `user_account`, `person`, `organization`, `org_member`, `outflow_explanation`, `flag`, `system_config`). Write `JSON_OBJECT(...)` of the old and new rows into `audit_log`.
+   - You don't need extra trigger logic to keep corrections to `DONATION` ↔ `ANONYMOUS_IN`: the CHECKs already force it (transfer types require `counterparty_account_id`, which can't change; OUT rows can only be `OUTFLOW`/`TRANSFER_OUT`).
+2. **Append-only history:** `BEFORE UPDATE` and `BEFORE DELETE` on `campaign_period_history`, `budget_revision`, `audit_log` → always SIGNAL. `flag` and `kyc_request`: `BEFORE DELETE` → SIGNAL (BR-38); their status may change (resolve, review).
+3. **Allocation rules** on `outflow_allocation`, `BEFORE INSERT` and `BEFORE UPDATE`:
+   - the transaction is an `OUTFLOW` (BR-29);
+   - `PROJECT_SPEND`: the project belongs to the outflow's campaign (BR-32);
+   - existing allocations of this outflow + the new amount ≤ the outflow amount (BR-30);
+   - `REFUND`: the refunded transaction is a `DONATION`/`ANONYMOUS_IN` of the same campaign, and existing refunds of it + the new amount ≤ its amount (BR-33).
+
+   On UPDATE, exclude the row being updated from the existing totals.
+4. **Evidence:** `BEFORE INSERT` on `evidence`: the transaction is an `OUTFLOW`.
+5. **Campaign status forward-only (BR-12):** `BEFORE UPDATE` on `campaign` compares `OLD.status` → `NEW.status` against the allowed transitions.
+6. **Audit log (BR-43):** `AFTER INSERT/UPDATE/DELETE` on the mutable tables: `campaign`, `project`, `user_account`, `person`, `organization`, `org_member`, `kyc_request`, `monitored_bank_account`, `outflow_allocation`, `evidence`, `flag`, `system_config`, plus `AFTER UPDATE` on `bank_transaction` (corrections). Write `JSON_OBJECT(...)` of the old and new rows into `audit_log`.
    - `CURRENT_USER()` only tells you **which MySQL user** made the change (e.g. `web_user`), not which person. So C's app runs `SET @app_user_id = <logged-in user id>` on each request, and the trigger stores both. Agree on this with C.
 
-**Tests** (`tests/sql/test_triggers.sql`): UPDATE and DELETE on each append-only table fail **even as root**. An over-refund fails. An explanation on an incoming entry fails. One change to each audited table produces one `audit_log` row with the right old/new data.
+**Tests** (`tests/sql/test_triggers.sql`): changing any fact column or deleting a `bank_transaction` fails **even as root**; correcting `intent_id` works and is audited. UPDATE/DELETE on each history table fails. Over-allocation, over-refund, an allocation on an incoming transaction, a cross-campaign project, and a backwards status change all fail. One change to each audited table produces one `audit_log` row with the right old/new data.
 
 **Q&A to prepare:** *"Can't root just drop the trigger?"* Yes, root can do anything. The point is that **no application account has the privilege** (B3), and dropping a trigger is itself visible in the server logs. Document this honestly in `security.md`.
 
@@ -181,7 +207,7 @@ The web app doesn't use one all-powerful user: it picks a MySQL user based on wh
 |---|---|---|
 | `web_public` | `r_public` | SELECT on public views only |
 | `web_user` | `r_user` | `r_public` + EXECUTE on donor / authorized-person / org-manager procedures |
-| `web_auditor` | `r_auditor` | `r_public` + SELECT on all views incl. flags/audit, EXECUTE on `sp_resolve_flag`, `sp_reverse_entry` |
+| `web_auditor` | `r_auditor` | `r_public` + SELECT on all views incl. flags/audit, EXECUTE on `sp_resolve_flag`, `sp_correct_transaction` |
 | `web_admin` | `r_admin` | `r_user` + EXECUTE on admin procedures (KYC review, config) — **still no table writes** |
 | `web_webhook` | `r_webhook` | EXECUTE on `sp_ingest_bank_event` **only** |
 | `analyst` | `r_readonly` | SELECT on views, for reporting tools/humans |
@@ -213,7 +239,7 @@ Ownership ("a KOL may edit only their own campaign") is a row-level rule that My
 Everything is parameterized (conventions.md §5) and goes through procedures, so user input never becomes SQL text. Prepare a **demo**: entering `' OR '1'='1` in the login and search forms is treated as plain text and fails safely.
 
 ### Deliverables
-`db/security/01_roles.sql`, `db/security/02_users.sql`, `db/procedures/fn_crypto.sql`, `docs/design/security.md` (privilege matrix, encryption design, key handling, injection protection, limitations), `tests/security/test_privileges.py`. The tests need several MySQL logins, so use a small Python script that connects as each user and attempts something forbidden, e.g. `web_public` running `INSERT INTO ledger_entry` or `web_user` calling an admin procedure; each attempt must be denied.
+`db/security/01_roles.sql`, `db/security/02_users.sql`, `db/procedures/fn_crypto.sql`, `docs/design/security.md` (privilege matrix, encryption design, key handling, injection protection, limitations), `tests/security/test_privileges.py`. The tests need several MySQL logins, so use a small Python script that connects as each user and attempts something forbidden, e.g. `web_public` running `INSERT INTO bank_transaction` or `web_user` calling an admin procedure; each attempt must be denied.
 
 **Done when**
 - [ ] Each web user can do exactly what its role needs and nothing more (privilege tests pass)
@@ -231,8 +257,9 @@ Everything is parameterized (conventions.md §5) and goes through procedures, so
 ### 1. Core views
 | View | Content | Readable by |
 |---|---|---|
-| `v_campaign_balance` | per campaign: received, disbursed, refunded, held | public |
-| `v_public_statement` | every ledger entry of a campaign: time, type, amount, donor display (**"Anonymous"** if the intent was anonymous, D-022), explanation | public |
+| `v_campaign_balance` | per campaign: received (IN), total out, refunded (REFUND allocations), disbursed (out − refunded), held (IN − OUT); same formulas as A5 | public |
+| `v_public_statement` | every `bank_transaction` of a campaign: time, type, amount, donor display (**"Anonymous"** if no intent or the intent was anonymous, D-022), allocations and evidence count for outflows | public |
+| `v_outflow_status` | per outflow: amount, allocated, evidence count, fully explained yes/no (BR-30) | public |
 | `v_flex_lookup` | ref code / donor display name → confirmed amount, campaign, time | public |
 | `v_budget_vs_actual` | per project: original budget, current budget (latest revision), spent, % used, number of revisions | public |
 | `v_campaign_history` | period extensions and budget revisions, merged into one timeline | public |
@@ -243,37 +270,40 @@ Views can't take parameters. Per-user pages such as "my donations" are read proc
 
 ### 2. Reporting summary table: the "materialized view"
 - `report_daily_campaign (campaign_id, day, total_in, total_out, n_donations)`, refreshed by event `ev_refresh_reports` (e.g. every 10 minutes, recomputing only the last 2 days, so it's incremental and cheap).
-- Monthly and yearly reports read from this table instead of scanning the ledger. That's an optimization A6 will measure. No FKs on it, so A6 may partition it.
+- Monthly and yearly reports read from this table instead of scanning `bank_transaction`. That's an optimization A6 will measure. No FKs on it, so A6 may partition it.
 
 ### 3. Analytics queries (read procedures with parameters, used by C's dashboards)
 - **Daily / monthly / yearly totals** with `GROUP BY`, plus `WITH ROLLUP` for subtotals.
 - **Running balance**:
   ```sql
-  SELECT campaign_id, created_at, entry_type, amount,
-         SUM(CASE WHEN entry_type IN ('DONATION','ANONYMOUS_IN','TRANSFER_IN') THEN amount ELSE -amount END)
-           OVER (PARTITION BY campaign_id ORDER BY created_at, entry_id) AS running_balance
-  FROM ledger_entry
-  WHERE campaign_id = p_campaign_id;
+  SELECT t.txn_id, t.occurred_at, t.txn_type, t.amount,
+         SUM(IF(t.direction = 'IN', t.amount, -t.amount))
+           OVER (ORDER BY t.occurred_at, t.txn_id) AS running_balance
+  FROM bank_transaction t
+  JOIN monitored_bank_account a ON a.account_id = t.account_id
+  WHERE a.campaign_id = p_campaign_id;
   ```
-  (Remember reversals: a reversal cancels its original. Decide and document how they're counted.)
+  The campaign is reached through its account (1:1), because `bank_transaction` doesn't repeat `campaign_id` (3NF).
 - **Month-over-month change** with `LAG()`; **rankings** of campaigns by money raised, speed of disbursement and explained-spend ratio with `RANK()` / `DENSE_RANK()`; **top donors** (non-anonymous) with `ROW_NUMBER()`.
 
 ### 4. Donation trace (recursive CTE)
 Money is fungible: once 500k lands in a campaign, you can't say which exact coins left. So the trace answers an honest question: *"the campaign you gave to sent money to these campaigns, which spent it on these projects"*. It walks the transfer graph from the donor's campaign:
 ```sql
-WITH RECURSIVE flow (campaign_id, depth, path) AS (
-  SELECT p_campaign_id, 0, CAST(p_campaign_id AS CHAR(500))
+WITH RECURSIVE flow (account_id, depth, path) AS (
+  SELECT a.account_id, 0, CAST(a.account_id AS CHAR(500))
+  FROM monitored_bank_account a
+  WHERE a.campaign_id = p_campaign_id
   UNION ALL
-  SELECT dst.campaign_id, f.depth + 1, CONCAT(f.path, '>', dst.campaign_id)
+  SELECT t.counterparty_account_id, f.depth + 1, CONCAT(f.path, ',', t.counterparty_account_id)
   FROM flow f
-  JOIN ledger_entry o   ON o.campaign_id = f.campaign_id AND o.entry_type = 'TRANSFER_OUT'
-  JOIN ledger_entry dst ON (dst.related_entry_id = o.entry_id OR o.related_entry_id = dst.entry_id)
-                       AND dst.entry_type = 'TRANSFER_IN'
+  JOIN bank_transaction t ON t.account_id = f.account_id
+                         AND t.txn_type = 'TRANSFER_OUT'           -- counterparty is a monitored account
   WHERE f.depth < 5
-    AND FIND_IN_SET(dst.campaign_id, REPLACE(f.path, '>', ',')) = 0   -- no cycles
+    AND FIND_IN_SET(t.counterparty_account_id, f.path) = 0         -- no cycles
 )
-SELECT ... ;
+SELECT DISTINCT ... ;   -- MySQL forbids DISTINCT/GROUP BY inside the recursive part, so dedupe here
 ```
+Because a transfer's destination is stored in `counterparty_account_id`, the trace doesn't even depend on the pairing; pairing is only needed to prove the money **arrived**.
 Explain this limitation on the trace page and in Q&A: it's the honest answer to "where did my money go".
 
 **Tests:** check view totals against hand-calculated numbers for the sample campaigns, and check that the summary table equals a live aggregation after a refresh.
@@ -291,7 +321,7 @@ Explain this limitation on the trace page and in Q&A: it's the honest answer to 
 ## S1 / S2 — Report, slides, presentation
 
 - Your report sections: procedures and triggers (with the business-rule table from A1), security design, analytics.
-- Your presentation part (≈ 4 min): the ingestion flow, the live "even admin can't edit the ledger" demo, and the role/privilege matrix.
+- Your presentation part (≈ 4 min): the ingestion flow, the live "even admin can't change a bank transaction" demo, and the role/privilege matrix.
 - Q&A prep: definer rights, why triggers as well as procedures, idempotency, the fungibility limit of the trace.
 
 ---
