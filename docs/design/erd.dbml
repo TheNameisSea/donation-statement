@@ -1,5 +1,5 @@
 // Donation Statement: conceptual/logical ERD (task A1)
-// Render: paste into https://dbdiagram.io, then Export → PNG and save as docs/design/erd.png
+// Render: python docs/design/render_erd.py -> erd.svg (screenshot to erd.png); also opens in dbdiagram.io
 // Types are MySQL 8. CHECK constraints and generated columns are listed in table notes
 // (DBML can't express them); the DDL in A3 implements them.
 // User-reference columns (created_by, reviewed_by, ...) are real FKs to user_account.

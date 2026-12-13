@@ -2,8 +2,11 @@
 
 Task **A1** · Owner: Do Chi Hai · Reviewer: Pham Duy Phat
 
-- **Full ERD source (all columns, keys, notes):** [`erd.dbml`](erd.dbml). Paste it into <https://dbdiagram.io> to view, then *Export → PNG* and save it as `docs/design/erd.png`.
+- **Full ERD source (all columns, keys, notes):** [`erd.dbml`](erd.dbml). Also opens in <https://dbdiagram.io>.
+- **Full diagram:** [`erd.svg`](erd.svg) (zoomable) · [`erd.png`](erd.png), generated from the DBML by [`render_erd.py`](render_erd.py) (`python docs/design/render_erd.py`). FKs to `user_account` that record who did something are tagged `→user` instead of drawn.
 - **Requirements and business rules (BR-xx):** [`requirements.md`](requirements.md)
+
+![Full ERD](erd.png)
 
 ## 1. Overview
 

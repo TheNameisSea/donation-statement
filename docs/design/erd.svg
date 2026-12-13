@@ -1,0 +1,708 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2418" height="1324" viewBox="0 0 2418 1324" font-family="Consolas, 'DejaVu Sans Mono', monospace">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<style>.t{font-size:12.5px;fill:#1f2933}.ty{font-size:12.5px;fill:#7b8794}.b{font-size:10px;fill:#9aa5b1}.pk{font-weight:bold}.h{font-size:14px;fill:#fff;font-weight:bold}.u{font-size:10px;fill:#c2410c}.title{font-family:Segoe UI,Arial,sans-serif;font-size:24px;font-weight:600;fill:#1f2933}.lg{font-family:Segoe UI,Arial,sans-serif;font-size:13px;fill:#3e4c59}</style>
+<text class="title" x="30" y="42">Donation Statement: ERD (19 tables)</text>
+<rect x="30" y="61" width="14" height="14" rx="3" fill="#2f5d8a"/>
+<text class="lg" x="50" y="72">Parties &amp; identity</text>
+<rect x="205.6" y="61" width="14" height="14" rx="3" fill="#2e7d5b"/>
+<text class="lg" x="225.6" y="72">Campaigns &amp; budgets</text>
+<rect x="388.4" y="61" width="14" height="14" rx="3" fill="#a8571a"/>
+<text class="lg" x="408.4" y="72">Money</text>
+<rect x="470.4" y="61" width="14" height="14" rx="3" fill="#6b4f9e"/>
+<text class="lg" x="490.4" y="72">Oversight</text>
+<text class="lg" x="591.1999999999999" y="72">PK primary key · FK foreign key · UQ unique · NN not null · <tspan fill="#c2410c">→user</tspan> FK to user_account (who did it; line omitted)</text>
+<text class="lg" x="30" y="98">Each line joins an FK column to the key it references. A nullable FK has no NN tag.</text>
+<line x1="590" y1="94" x2="630" y2="94" stroke="#5b6b7d" stroke-width="1.4"/>
+<path d="M618,94 L630,88 M618,94 L630,100" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<text class="lg" x="640" y="98">many</text>
+<line x1="698.8" y1="94" x2="738.8" y2="94" stroke="#5b6b7d" stroke-width="1.4"/>
+<line x1="728.8" y1="88" x2="728.8" y2="100" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<text class="lg" x="748.8" y="98">one</text>
+<path d="M800.3,361.0 L856.2,361.0 L856.2,191.0 L741.9,191.0" fill="none" stroke="#5b6b7d" stroke-width="1.4" stroke-linejoin="round"/>
+<line x1="810.3" y1="355.0" x2="810.3" y2="367.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<line x1="751.9" y1="185.0" x2="751.9" y2="197.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<path d="M822.2,597.0 L871.2,597.0 L871.2,191.0 L741.9,191.0" fill="none" stroke="#5b6b7d" stroke-width="1.4" stroke-linejoin="round"/>
+<line x1="832.1999999999999" y1="591.0" x2="832.1999999999999" y2="603.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<line x1="751.9" y1="185.0" x2="751.9" y2="197.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<path d="M347.5,213.0 L396.1,213.0 L396.1,361.0 L490.1,361.0" fill="none" stroke="#5b6b7d" stroke-width="1.4" stroke-linejoin="round"/>
+<line x1="357.5" y1="207.0" x2="357.5" y2="219.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<line x1="480.09999999999997" y1="355.0" x2="480.09999999999997" y2="367.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<path d="M362.1,493.0 L411.1,493.0 L411.1,361.0 L490.1,361.0" fill="none" stroke="#5b6b7d" stroke-width="1.4" stroke-linejoin="round"/>
+<path d="M374.09999999999997,493.0 L362.09999999999997,487.0 M374.09999999999997,493.0 L362.09999999999997,499.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<line x1="480.09999999999997" y1="355.0" x2="480.09999999999997" y2="367.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<path d="M318.3,751.0 L426.1,751.0 L426.1,597.0 L490.1,597.0" fill="none" stroke="#5b6b7d" stroke-width="1.4" stroke-linejoin="round"/>
+<path d="M330.29999999999995,751.0 L318.29999999999995,745.0 M330.29999999999995,751.0 L318.29999999999995,757.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<line x1="480.09999999999997" y1="591.0" x2="480.09999999999997" y2="603.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<path d="M318.3,773.0 L441.1,773.0 L441.1,361.0 L490.1,361.0" fill="none" stroke="#5b6b7d" stroke-width="1.4" stroke-linejoin="round"/>
+<path d="M330.29999999999995,773.0 L318.29999999999995,767.0 M330.29999999999995,773.0 L318.29999999999995,779.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<line x1="480.09999999999997" y1="355.0" x2="480.09999999999997" y2="367.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<path d="M935.2,213.0 L901.2,213.0 L901.2,191.0 L741.9,191.0" fill="none" stroke="#5b6b7d" stroke-width="1.4" stroke-linejoin="round"/>
+<path d="M923.1999999999999,213.0 L935.1999999999999,207.0 M923.1999999999999,213.0 L935.1999999999999,219.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<line x1="751.9" y1="185.0" x2="751.9" y2="197.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<path d="M1281.9,581.0 L1315.9,581.0 L1315.9,191.0 L1274.6,191.0" fill="none" stroke="#5b6b7d" stroke-width="1.4" stroke-linejoin="round"/>
+<path d="M1293.8999999999999,581.0 L1281.8999999999999,575.0 M1293.8999999999999,581.0 L1281.8999999999999,587.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<line x1="1284.6" y1="185.0" x2="1284.6" y2="197.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<path d="M1439.9,471.0 L1360.9,471.0 L1360.9,191.0 L1274.6,191.0" fill="none" stroke="#5b6b7d" stroke-width="1.4" stroke-linejoin="round"/>
+<line x1="1429.8999999999999" y1="465.0" x2="1429.8999999999999" y2="477.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<line x1="1284.6" y1="185.0" x2="1284.6" y2="197.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<path d="M1793.9,493.0 L1827.9,493.0 L1827.9,685.0 L1699.0,685.0" fill="none" stroke="#5b6b7d" stroke-width="1.4" stroke-linejoin="round"/>
+<path d="M1805.8999999999999,493.0 L1793.8999999999999,487.0 M1805.8999999999999,493.0 L1793.8999999999999,499.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<line x1="1709.0" y1="679.0" x2="1709.0" y2="691.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<path d="M1439.9,855.0 L1345.9,855.0 L1345.9,191.0 L1274.6,191.0" fill="none" stroke="#5b6b7d" stroke-width="1.4" stroke-linejoin="round"/>
+<path d="M1427.8999999999999,855.0 L1439.8999999999999,849.0 M1427.8999999999999,855.0 L1439.8999999999999,861.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<line x1="1284.6" y1="185.0" x2="1284.6" y2="197.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<path d="M1439.9,1091.0 L1375.9,1091.0 L1375.9,833.0 L1439.9,833.0" fill="none" stroke="#5b6b7d" stroke-width="1.4" stroke-linejoin="round"/>
+<path d="M1427.8999999999999,1091.0 L1439.8999999999999,1085.0 M1427.8999999999999,1091.0 L1439.8999999999999,1097.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<line x1="1429.8999999999999" y1="827.0" x2="1429.8999999999999" y2="839.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<path d="M1439.9,235.0 L1390.9,235.0 L1390.9,191.0 L1274.6,191.0" fill="none" stroke="#5b6b7d" stroke-width="1.4" stroke-linejoin="round"/>
+<path d="M1427.8999999999999,235.0 L1439.8999999999999,229.0 M1427.8999999999999,235.0 L1439.8999999999999,241.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<line x1="1284.6" y1="185.0" x2="1284.6" y2="197.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<path d="M1439.9,257.0 L1405.9,257.0 L1405.9,118.0 L456.1,118.0 L456.1,191.0 L347.5,191.0" fill="none" stroke="#5b6b7d" stroke-width="1.4" stroke-linejoin="round"/>
+<path d="M1427.8999999999999,257.0 L1439.8999999999999,251.0 M1427.8999999999999,257.0 L1439.8999999999999,263.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<line x1="357.5" y1="185.0" x2="357.5" y2="197.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<path d="M1951.9,213.0 L1842.9,213.0 L1842.9,449.0 L1793.9,449.0" fill="none" stroke="#5b6b7d" stroke-width="1.4" stroke-linejoin="round"/>
+<path d="M1939.8999999999999,213.0 L1951.8999999999999,207.0 M1939.8999999999999,213.0 L1951.8999999999999,219.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<line x1="1803.8999999999999" y1="443.0" x2="1803.8999999999999" y2="455.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<path d="M1951.9,389.0 L1857.9,389.0 L1857.9,449.0 L1793.9,449.0" fill="none" stroke="#5b6b7d" stroke-width="1.4" stroke-linejoin="round"/>
+<path d="M1939.8999999999999,389.0 L1951.8999999999999,383.0 M1939.8999999999999,389.0 L1951.8999999999999,395.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<line x1="1803.8999999999999" y1="443.0" x2="1803.8999999999999" y2="455.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<path d="M1951.9,323.0 L1872.9,323.0 L1872.9,685.0 L1699.0,685.0" fill="none" stroke="#5b6b7d" stroke-width="1.4" stroke-linejoin="round"/>
+<path d="M1939.8999999999999,323.0 L1951.8999999999999,317.0 M1939.8999999999999,323.0 L1951.8999999999999,329.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<line x1="1709.0" y1="679.0" x2="1709.0" y2="691.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<path d="M1951.9,477.0 L1887.9,477.0 L1887.9,191.0 L1742.8,191.0" fill="none" stroke="#5b6b7d" stroke-width="1.4" stroke-linejoin="round"/>
+<line x1="1941.8999999999999" y1="471.0" x2="1941.8999999999999" y2="483.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<line x1="1752.7999999999997" y1="185.0" x2="1752.7999999999997" y2="197.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<path d="M1951.9,499.0 L1902.9,499.0 L1902.9,191.0 L1951.9,191.0" fill="none" stroke="#5b6b7d" stroke-width="1.4" stroke-linejoin="round"/>
+<line x1="1941.8999999999999" y1="493.0" x2="1941.8999999999999" y2="505.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<line x1="1941.8999999999999" y1="185.0" x2="1941.8999999999999" y2="197.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<path d="M2313.2,625.0 L2354.5,625.0 L2354.5,191.0 L2320.5,191.0" fill="none" stroke="#5b6b7d" stroke-width="1.4" stroke-linejoin="round"/>
+<path d="M2325.2,625.0 L2313.2,619.0 M2325.2,625.0 L2313.2,631.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<line x1="2330.5" y1="185.0" x2="2330.5" y2="197.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<path d="M1951.9,669.0 L1917.9,669.0 L1917.9,833.0 L1750.1,833.0" fill="none" stroke="#5b6b7d" stroke-width="1.4" stroke-linejoin="round"/>
+<path d="M1939.8999999999999,669.0 L1951.8999999999999,663.0 M1939.8999999999999,669.0 L1951.8999999999999,675.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<line x1="1760.1" y1="827.0" x2="1760.1" y2="839.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<path d="M2313.2,691.0 L2369.5,691.0 L2369.5,191.0 L2320.5,191.0" fill="none" stroke="#5b6b7d" stroke-width="1.4" stroke-linejoin="round"/>
+<path d="M2325.2,691.0 L2313.2,685.0 M2325.2,691.0 L2313.2,697.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<line x1="2330.5" y1="185.0" x2="2330.5" y2="197.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<path d="M2284.0,905.0 L2384.5,905.0 L2384.5,191.0 L2320.5,191.0" fill="none" stroke="#5b6b7d" stroke-width="1.4" stroke-linejoin="round"/>
+<path d="M2296.0,905.0 L2284.0,899.0 M2296.0,905.0 L2284.0,911.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<line x1="2330.5" y1="185.0" x2="2330.5" y2="197.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<path d="M1245.4,861.0 L1330.9,861.0 L1330.9,191.0 L1274.6,191.0" fill="none" stroke="#5b6b7d" stroke-width="1.4" stroke-linejoin="round"/>
+<path d="M1257.3999999999999,861.0 L1245.3999999999999,855.0 M1257.3999999999999,861.0 L1245.3999999999999,867.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<line x1="1284.6" y1="185.0" x2="1284.6" y2="197.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<path d="M935.2,883.0 L886.2,883.0 L886.2,191.0 L741.9,191.0" fill="none" stroke="#5b6b7d" stroke-width="1.4" stroke-linejoin="round"/>
+<path d="M923.1999999999999,883.0 L935.1999999999999,877.0 M923.1999999999999,883.0 L935.1999999999999,889.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<line x1="751.9" y1="185.0" x2="751.9" y2="197.0" stroke="#5b6b7d" stroke-width="1.4" fill="none"/>
+<g><rect x="30" y="150" width="318" height="234" rx="6" fill="#ffffff" stroke="#2f5d8a" stroke-width="1.5"/>
+<path d="M30,180 V156 a6,6 0 0 1 6,-6 H341.5 a6,6 0 0 1 6,6 V180 Z" fill="#2f5d8a"/>
+<text class="h" x="42" y="170">user_account</text>
+<text class="t pk" x="42" y="195.5">user_id</text>
+<text class="b" x="337.5" y="195" text-anchor="end">PK</text>
+<text class="ty" x="315.1" y="195.5" text-anchor="end">bigint</text>
+<rect x="31" y="202" width="316" height="22" fill="#f5f7fa"/>
+<text class="t" x="42" y="217.5">person_party_id</text>
+<text class="b" x="337.5" y="217" text-anchor="end">FK UQ NN</text>
+<text class="ty" x="277.9" y="217.5" text-anchor="end">bigint</text>
+<text class="t" x="42" y="239.5">email</text>
+<text class="b" x="337.5" y="239" text-anchor="end">UQ NN</text>
+<text class="ty" x="296.5" y="239.5" text-anchor="end">varchar(254)</text>
+<rect x="31" y="246" width="316" height="22" fill="#f5f7fa"/>
+<text class="t" x="42" y="261.5">password_salt</text>
+<text class="b" x="337.5" y="261" text-anchor="end">NN</text>
+<text class="ty" x="315.1" y="261.5" text-anchor="end">char(32)</text>
+<text class="t" x="42" y="283.5">password_hash</text>
+<text class="b" x="337.5" y="283" text-anchor="end">NN</text>
+<text class="ty" x="315.1" y="283.5" text-anchor="end">char(64)</text>
+<rect x="31" y="290" width="316" height="22" fill="#f5f7fa"/>
+<text class="t" x="42" y="305.5">role</text>
+<text class="b" x="337.5" y="305" text-anchor="end">NN</text>
+<text class="ty" x="315.1" y="305.5" text-anchor="end">user_role</text>
+<text class="t" x="42" y="327.5">status</text>
+<text class="b" x="337.5" y="327" text-anchor="end">NN</text>
+<text class="ty" x="315.1" y="327.5" text-anchor="end">user_status</text>
+<rect x="31" y="334" width="316" height="22" fill="#f5f7fa"/>
+<text class="t" x="42" y="349.5">created_at</text>
+<text class="b" x="337.5" y="349" text-anchor="end">NN</text>
+<text class="ty" x="315.1" y="349.5" text-anchor="end">datetime</text>
+<text class="t" x="42" y="371.5">last_login_at</text>
+<text class="b" x="337.5" y="371" text-anchor="end"></text>
+<text class="ty" x="337.5" y="371.5" text-anchor="end">datetime</text>
+</g>
+<g><rect x="30" y="430" width="332" height="234" rx="6" fill="#ffffff" stroke="#2f5d8a" stroke-width="1.5"/>
+<path d="M30,460 V436 a6,6 0 0 1 6,-6 H356.1 a6,6 0 0 1 6,6 V460 Z" fill="#2f5d8a"/>
+<text class="h" x="42" y="450">kyc_request</text>
+<text class="t pk" x="42" y="475.5">request_id</text>
+<text class="b" x="352.09999999999997" y="475" text-anchor="end">PK</text>
+<text class="ty" x="329.7" y="475.5" text-anchor="end">bigint</text>
+<rect x="31" y="482" width="330" height="22" fill="#f5f7fa"/>
+<text class="t" x="42" y="497.5">person_party_id</text>
+<text class="b" x="352.09999999999997" y="497" text-anchor="end">FK NN</text>
+<text class="ty" x="311.09999999999997" y="497.5" text-anchor="end">bigint</text>
+<text class="t" x="42" y="519.5">document_url</text>
+<text class="b" x="352.09999999999997" y="519" text-anchor="end">NN</text>
+<text class="ty" x="329.7" y="519.5" text-anchor="end">varchar(500)</text>
+<rect x="31" y="526" width="330" height="22" fill="#f5f7fa"/>
+<text class="t" x="42" y="541.5">submitted_at</text>
+<text class="b" x="352.09999999999997" y="541" text-anchor="end">NN</text>
+<text class="ty" x="329.7" y="541.5" text-anchor="end">datetime</text>
+<text class="t" x="42" y="563.5">status</text>
+<text class="b" x="352.09999999999997" y="563" text-anchor="end">NN</text>
+<text class="ty" x="329.7" y="563.5" text-anchor="end">kyc_status</text>
+<rect x="31" y="570" width="330" height="22" fill="#f5f7fa"/>
+<text class="t" x="42" y="585.5">reviewed_by_user_id</text>
+<text class="b" x="352.09999999999997" y="585" text-anchor="end"></text>
+<text class="ty" x="352.09999999999997" y="585.5" text-anchor="end">bigint <tspan class="u">→user</tspan></text>
+<text class="t" x="42" y="607.5">reviewed_at</text>
+<text class="b" x="352.09999999999997" y="607" text-anchor="end"></text>
+<text class="ty" x="352.09999999999997" y="607.5" text-anchor="end">datetime</text>
+<rect x="31" y="614" width="330" height="22" fill="#f5f7fa"/>
+<text class="t" x="42" y="629.5">review_note</text>
+<text class="b" x="352.09999999999997" y="629" text-anchor="end"></text>
+<text class="ty" x="352.09999999999997" y="629.5" text-anchor="end">varchar(500)</text>
+<text class="t" x="42" y="651.5">pending_person_id</text>
+<text class="b" x="352.09999999999997" y="651" text-anchor="end">UQ</text>
+<text class="ty" x="329.7" y="651.5" text-anchor="end">bigint</text>
+</g>
+<g><rect x="30" y="710" width="288" height="124" rx="6" fill="#ffffff" stroke="#2f5d8a" stroke-width="1.5"/>
+<path d="M30,740 V716 a6,6 0 0 1 6,-6 H312.3 a6,6 0 0 1 6,6 V740 Z" fill="#2f5d8a"/>
+<text class="h" x="42" y="730">org_member</text>
+<text class="t pk" x="42" y="755.5">org_party_id</text>
+<text class="b" x="308.29999999999995" y="755" text-anchor="end">PK FK</text>
+<text class="ty" x="267.29999999999995" y="755.5" text-anchor="end">bigint</text>
+<rect x="31" y="762" width="286" height="22" fill="#f5f7fa"/>
+<text class="t pk" x="42" y="777.5">person_party_id</text>
+<text class="b" x="308.29999999999995" y="777" text-anchor="end">PK FK</text>
+<text class="ty" x="267.29999999999995" y="777.5" text-anchor="end">bigint</text>
+<text class="t" x="42" y="799.5">member_role</text>
+<text class="b" x="308.29999999999995" y="799" text-anchor="end">NN</text>
+<text class="ty" x="285.9" y="799.5" text-anchor="end">member_role</text>
+<rect x="31" y="806" width="286" height="22" fill="#f5f7fa"/>
+<text class="t" x="42" y="821.5">added_at</text>
+<text class="b" x="308.29999999999995" y="821" text-anchor="end">NN</text>
+<text class="ty" x="285.9" y="821.5" text-anchor="end">datetime</text>
+</g>
+<g><rect x="490.09999999999997" y="150" width="252" height="124" rx="6" fill="#ffffff" stroke="#2f5d8a" stroke-width="1.5"/>
+<path d="M490.09999999999997,180 V156 a6,6 0 0 1 6,-6 H735.9 a6,6 0 0 1 6,6 V180 Z" fill="#2f5d8a"/>
+<text class="h" x="502.09999999999997" y="170">party</text>
+<text class="t pk" x="502.09999999999997" y="195.5">party_id</text>
+<text class="b" x="731.9" y="195" text-anchor="end">PK</text>
+<text class="ty" x="709.5" y="195.5" text-anchor="end">bigint</text>
+<rect x="491.09999999999997" y="202" width="250" height="22" fill="#f5f7fa"/>
+<text class="t" x="502.09999999999997" y="217.5">party_type</text>
+<text class="b" x="731.9" y="217" text-anchor="end">NN</text>
+<text class="ty" x="709.5" y="217.5" text-anchor="end">party_type</text>
+<text class="t" x="502.09999999999997" y="239.5">display_name</text>
+<text class="b" x="731.9" y="239" text-anchor="end">NN</text>
+<text class="ty" x="709.5" y="239.5" text-anchor="end">varchar(150)</text>
+<rect x="491.09999999999997" y="246" width="250" height="22" fill="#f5f7fa"/>
+<text class="t" x="502.09999999999997" y="261.5">created_at</text>
+<text class="b" x="731.9" y="261" text-anchor="end">NN</text>
+<text class="ty" x="709.5" y="261.5" text-anchor="end">datetime</text>
+</g>
+<g><rect x="490.09999999999997" y="320" width="310" height="190" rx="6" fill="#ffffff" stroke="#2f5d8a" stroke-width="1.5"/>
+<path d="M490.09999999999997,350 V326 a6,6 0 0 1 6,-6 H794.3 a6,6 0 0 1 6,6 V350 Z" fill="#2f5d8a"/>
+<text class="h" x="502.09999999999997" y="340">person</text>
+<text class="t pk" x="502.09999999999997" y="365.5">party_id</text>
+<text class="b" x="790.3" y="365" text-anchor="end">PK FK</text>
+<text class="ty" x="749.3" y="365.5" text-anchor="end">bigint</text>
+<rect x="491.09999999999997" y="372" width="308" height="22" fill="#f5f7fa"/>
+<text class="t" x="502.09999999999997" y="387.5">party_type</text>
+<text class="b" x="790.3" y="387" text-anchor="end">FK NN</text>
+<text class="ty" x="749.3" y="387.5" text-anchor="end">party_type</text>
+<text class="t" x="502.09999999999997" y="409.5">full_name</text>
+<text class="b" x="790.3" y="409" text-anchor="end">NN</text>
+<text class="ty" x="767.9" y="409.5" text-anchor="end">varchar(150)</text>
+<rect x="491.09999999999997" y="416" width="308" height="22" fill="#f5f7fa"/>
+<text class="t" x="502.09999999999997" y="431.5">date_of_birth</text>
+<text class="b" x="790.3" y="431" text-anchor="end"></text>
+<text class="ty" x="790.3" y="431.5" text-anchor="end">date</text>
+<text class="t" x="502.09999999999997" y="453.5">phone_enc</text>
+<text class="b" x="790.3" y="453" text-anchor="end"></text>
+<text class="ty" x="790.3" y="453.5" text-anchor="end">varbinary(80)</text>
+<rect x="491.09999999999997" y="460" width="308" height="22" fill="#f5f7fa"/>
+<text class="t" x="502.09999999999997" y="475.5">national_id_enc</text>
+<text class="b" x="790.3" y="475" text-anchor="end"></text>
+<text class="ty" x="790.3" y="475.5" text-anchor="end">varbinary(80)</text>
+<text class="t" x="502.09999999999997" y="497.5">national_id_hash</text>
+<text class="b" x="790.3" y="497" text-anchor="end">UQ</text>
+<text class="ty" x="767.9" y="497.5" text-anchor="end">char(64)</text>
+</g>
+<g><rect x="490.09999999999997" y="556" width="332" height="234" rx="6" fill="#ffffff" stroke="#2f5d8a" stroke-width="1.5"/>
+<path d="M490.09999999999997,586 V562 a6,6 0 0 1 6,-6 H816.2 a6,6 0 0 1 6,6 V586 Z" fill="#2f5d8a"/>
+<text class="h" x="502.09999999999997" y="576">organization</text>
+<text class="t pk" x="502.09999999999997" y="601.5">party_id</text>
+<text class="b" x="812.1999999999999" y="601" text-anchor="end">PK FK</text>
+<text class="ty" x="771.1999999999999" y="601.5" text-anchor="end">bigint</text>
+<rect x="491.09999999999997" y="608" width="330" height="22" fill="#f5f7fa"/>
+<text class="t" x="502.09999999999997" y="623.5">party_type</text>
+<text class="b" x="812.1999999999999" y="623" text-anchor="end">FK NN</text>
+<text class="ty" x="771.1999999999999" y="623.5" text-anchor="end">party_type</text>
+<text class="t" x="502.09999999999997" y="645.5">legal_name</text>
+<text class="b" x="812.1999999999999" y="645" text-anchor="end">NN</text>
+<text class="ty" x="789.8" y="645.5" text-anchor="end">varchar(200)</text>
+<rect x="491.09999999999997" y="652" width="330" height="22" fill="#f5f7fa"/>
+<text class="t" x="502.09999999999997" y="667.5">registration_no</text>
+<text class="b" x="812.1999999999999" y="667" text-anchor="end">UQ NN</text>
+<text class="ty" x="771.1999999999999" y="667.5" text-anchor="end">varchar(50)</text>
+<text class="t" x="502.09999999999997" y="689.5">address</text>
+<text class="b" x="812.1999999999999" y="689" text-anchor="end"></text>
+<text class="ty" x="812.1999999999999" y="689.5" text-anchor="end">varchar(300)</text>
+<rect x="491.09999999999997" y="696" width="330" height="22" fill="#f5f7fa"/>
+<text class="t" x="502.09999999999997" y="711.5">contact_email</text>
+<text class="b" x="812.1999999999999" y="711" text-anchor="end"></text>
+<text class="ty" x="812.1999999999999" y="711.5" text-anchor="end">varchar(254)</text>
+<text class="t" x="502.09999999999997" y="733.5">created_by_user_id</text>
+<text class="b" x="812.1999999999999" y="733" text-anchor="end">NN</text>
+<text class="ty" x="789.8" y="733.5" text-anchor="end">bigint <tspan class="u">→user</tspan></text>
+<rect x="491.09999999999997" y="740" width="330" height="22" fill="#f5f7fa"/>
+<text class="t" x="502.09999999999997" y="755.5">verified_by_user_id</text>
+<text class="b" x="812.1999999999999" y="755" text-anchor="end"></text>
+<text class="ty" x="812.1999999999999" y="755.5" text-anchor="end">bigint <tspan class="u">→user</tspan></text>
+<text class="t" x="502.09999999999997" y="777.5">verified_at</text>
+<text class="b" x="812.1999999999999" y="777" text-anchor="end"></text>
+<text class="ty" x="812.1999999999999" y="777.5" text-anchor="end">datetime</text>
+</g>
+<g><rect x="490.09999999999997" y="836" width="332" height="168" rx="6" fill="#ffffff" stroke="#6b4f9e" stroke-width="1.5"/>
+<path d="M490.09999999999997,866 V842 a6,6 0 0 1 6,-6 H816.2 a6,6 0 0 1 6,6 V866 Z" fill="#6b4f9e"/>
+<text class="h" x="502.09999999999997" y="856">system_config</text>
+<text class="t pk" x="502.09999999999997" y="881.5">config_key</text>
+<text class="b" x="812.1999999999999" y="881" text-anchor="end">PK</text>
+<text class="ty" x="789.8" y="881.5" text-anchor="end">varchar(64)</text>
+<rect x="491.09999999999997" y="888" width="330" height="22" fill="#f5f7fa"/>
+<text class="t" x="502.09999999999997" y="903.5">config_value</text>
+<text class="b" x="812.1999999999999" y="903" text-anchor="end">NN</text>
+<text class="ty" x="789.8" y="903.5" text-anchor="end">varchar(255)</text>
+<text class="t" x="502.09999999999997" y="925.5">value_type</text>
+<text class="b" x="812.1999999999999" y="925" text-anchor="end">NN</text>
+<text class="ty" x="789.8" y="925.5" text-anchor="end">config_value_type</text>
+<rect x="491.09999999999997" y="932" width="330" height="22" fill="#f5f7fa"/>
+<text class="t" x="502.09999999999997" y="947.5">description</text>
+<text class="b" x="812.1999999999999" y="947" text-anchor="end"></text>
+<text class="ty" x="812.1999999999999" y="947.5" text-anchor="end">varchar(300)</text>
+<text class="t" x="502.09999999999997" y="969.5">updated_by_user_id</text>
+<text class="b" x="812.1999999999999" y="969" text-anchor="end"></text>
+<text class="ty" x="812.1999999999999" y="969.5" text-anchor="end">bigint <tspan class="u">→user</tspan></text>
+<rect x="491.09999999999997" y="976" width="330" height="22" fill="#f5f7fa"/>
+<text class="t" x="502.09999999999997" y="991.5">updated_at</text>
+<text class="b" x="812.1999999999999" y="991" text-anchor="end"></text>
+<text class="ty" x="812.1999999999999" y="991.5" text-anchor="end">datetime</text>
+</g>
+<g><rect x="490.09999999999997" y="1050" width="244" height="234" rx="6" fill="#ffffff" stroke="#6b4f9e" stroke-width="1.5"/>
+<path d="M490.09999999999997,1080 V1056 a6,6 0 0 1 6,-6 H728.6 a6,6 0 0 1 6,6 V1080 Z" fill="#6b4f9e"/>
+<text class="h" x="502.09999999999997" y="1070">audit_log</text>
+<text class="t pk" x="502.09999999999997" y="1095.5">log_id</text>
+<text class="b" x="724.5999999999999" y="1095" text-anchor="end">PK</text>
+<text class="ty" x="702.1999999999999" y="1095.5" text-anchor="end">bigint</text>
+<rect x="491.09999999999997" y="1102" width="242" height="22" fill="#f5f7fa"/>
+<text class="t" x="502.09999999999997" y="1117.5">table_name</text>
+<text class="b" x="724.5999999999999" y="1117" text-anchor="end">NN</text>
+<text class="ty" x="702.1999999999999" y="1117.5" text-anchor="end">varchar(64)</text>
+<text class="t" x="502.09999999999997" y="1139.5">row_pk</text>
+<text class="b" x="724.5999999999999" y="1139" text-anchor="end">NN</text>
+<text class="ty" x="702.1999999999999" y="1139.5" text-anchor="end">varchar(100)</text>
+<rect x="491.09999999999997" y="1146" width="242" height="22" fill="#f5f7fa"/>
+<text class="t" x="502.09999999999997" y="1161.5">action</text>
+<text class="b" x="724.5999999999999" y="1161" text-anchor="end">NN</text>
+<text class="ty" x="702.1999999999999" y="1161.5" text-anchor="end">audit_action</text>
+<text class="t" x="502.09999999999997" y="1183.5">old_data</text>
+<text class="b" x="724.5999999999999" y="1183" text-anchor="end"></text>
+<text class="ty" x="724.5999999999999" y="1183.5" text-anchor="end">json</text>
+<rect x="491.09999999999997" y="1190" width="242" height="22" fill="#f5f7fa"/>
+<text class="t" x="502.09999999999997" y="1205.5">new_data</text>
+<text class="b" x="724.5999999999999" y="1205" text-anchor="end"></text>
+<text class="ty" x="724.5999999999999" y="1205.5" text-anchor="end">json</text>
+<text class="t" x="502.09999999999997" y="1227.5">db_user</text>
+<text class="b" x="724.5999999999999" y="1227" text-anchor="end">NN</text>
+<text class="ty" x="702.1999999999999" y="1227.5" text-anchor="end">varchar(100)</text>
+<rect x="491.09999999999997" y="1234" width="242" height="22" fill="#f5f7fa"/>
+<text class="t" x="502.09999999999997" y="1249.5">app_user_id</text>
+<text class="b" x="724.5999999999999" y="1249" text-anchor="end"></text>
+<text class="ty" x="724.5999999999999" y="1249.5" text-anchor="end">bigint</text>
+<text class="t pk" x="502.09999999999997" y="1271.5">changed_at</text>
+<text class="b" x="724.5999999999999" y="1271" text-anchor="end">PK</text>
+<text class="ty" x="702.1999999999999" y="1271.5" text-anchor="end">datetime(3)</text>
+</g>
+<g><rect x="935.1999999999999" y="150" width="339" height="322" rx="6" fill="#ffffff" stroke="#2e7d5b" stroke-width="1.5"/>
+<path d="M935.1999999999999,180 V156 a6,6 0 0 1 6,-6 H1268.6 a6,6 0 0 1 6,6 V180 Z" fill="#2e7d5b"/>
+<text class="h" x="947.1999999999999" y="170">campaign</text>
+<text class="t pk" x="947.1999999999999" y="195.5">campaign_id</text>
+<text class="b" x="1264.6" y="195" text-anchor="end">PK</text>
+<text class="ty" x="1242.1999999999998" y="195.5" text-anchor="end">bigint</text>
+<rect x="936.1999999999999" y="202" width="337" height="22" fill="#f5f7fa"/>
+<text class="t" x="947.1999999999999" y="217.5">owner_party_id</text>
+<text class="b" x="1264.6" y="217" text-anchor="end">FK NN</text>
+<text class="ty" x="1223.6" y="217.5" text-anchor="end">bigint</text>
+<text class="t" x="947.1999999999999" y="239.5">title</text>
+<text class="b" x="1264.6" y="239" text-anchor="end">NN</text>
+<text class="ty" x="1242.1999999999998" y="239.5" text-anchor="end">varchar(200)</text>
+<rect x="936.1999999999999" y="246" width="337" height="22" fill="#f5f7fa"/>
+<text class="t" x="947.1999999999999" y="261.5">description</text>
+<text class="b" x="1264.6" y="261" text-anchor="end"></text>
+<text class="ty" x="1264.6" y="261.5" text-anchor="end">text</text>
+<text class="t" x="947.1999999999999" y="283.5">target_amount</text>
+<text class="b" x="1264.6" y="283" text-anchor="end"></text>
+<text class="ty" x="1264.6" y="283.5" text-anchor="end">decimal(15,0)</text>
+<rect x="936.1999999999999" y="290" width="337" height="22" fill="#f5f7fa"/>
+<text class="t" x="947.1999999999999" y="305.5">collect_start</text>
+<text class="b" x="1264.6" y="305" text-anchor="end">NN</text>
+<text class="ty" x="1242.1999999999998" y="305.5" text-anchor="end">date</text>
+<text class="t" x="947.1999999999999" y="327.5">collect_end</text>
+<text class="b" x="1264.6" y="327" text-anchor="end">NN</text>
+<text class="ty" x="1242.1999999999998" y="327.5" text-anchor="end">date</text>
+<rect x="936.1999999999999" y="334" width="337" height="22" fill="#f5f7fa"/>
+<text class="t" x="947.1999999999999" y="349.5">disburse_deadline</text>
+<text class="b" x="1264.6" y="349" text-anchor="end">NN</text>
+<text class="ty" x="1242.1999999999998" y="349.5" text-anchor="end">date</text>
+<text class="t" x="947.1999999999999" y="371.5">status</text>
+<text class="b" x="1264.6" y="371" text-anchor="end">NN</text>
+<text class="ty" x="1242.1999999999998" y="371.5" text-anchor="end">campaign_status</text>
+<rect x="936.1999999999999" y="378" width="337" height="22" fill="#f5f7fa"/>
+<text class="t" x="947.1999999999999" y="393.5">created_by_user_id</text>
+<text class="b" x="1264.6" y="393" text-anchor="end">NN</text>
+<text class="ty" x="1242.1999999999998" y="393.5" text-anchor="end">bigint <tspan class="u">→user</tspan></text>
+<text class="t" x="947.1999999999999" y="415.5">created_at</text>
+<text class="b" x="1264.6" y="415" text-anchor="end">NN</text>
+<text class="ty" x="1242.1999999999998" y="415.5" text-anchor="end">datetime</text>
+<rect x="936.1999999999999" y="422" width="337" height="22" fill="#f5f7fa"/>
+<text class="t" x="947.1999999999999" y="437.5">activated_at</text>
+<text class="b" x="1264.6" y="437" text-anchor="end"></text>
+<text class="ty" x="1264.6" y="437.5" text-anchor="end">datetime</text>
+<text class="t" x="947.1999999999999" y="459.5">closed_at</text>
+<text class="b" x="1264.6" y="459" text-anchor="end"></text>
+<text class="ty" x="1264.6" y="459.5" text-anchor="end">datetime</text>
+</g>
+<g><rect x="935.1999999999999" y="518" width="347" height="234" rx="6" fill="#ffffff" stroke="#2e7d5b" stroke-width="1.5"/>
+<path d="M935.1999999999999,548 V524 a6,6 0 0 1 6,-6 H1275.9 a6,6 0 0 1 6,6 V548 Z" fill="#2e7d5b"/>
+<text class="h" x="947.1999999999999" y="538">campaign_period_history</text>
+<text class="t pk" x="947.1999999999999" y="563.5">history_id</text>
+<text class="b" x="1271.8999999999999" y="563" text-anchor="end">PK</text>
+<text class="ty" x="1249.4999999999998" y="563.5" text-anchor="end">bigint</text>
+<rect x="936.1999999999999" y="570" width="345" height="22" fill="#f5f7fa"/>
+<text class="t" x="947.1999999999999" y="585.5">campaign_id</text>
+<text class="b" x="1271.8999999999999" y="585" text-anchor="end">FK NN</text>
+<text class="ty" x="1230.8999999999999" y="585.5" text-anchor="end">bigint</text>
+<text class="t" x="947.1999999999999" y="607.5">old_collect_end</text>
+<text class="b" x="1271.8999999999999" y="607" text-anchor="end">NN</text>
+<text class="ty" x="1249.4999999999998" y="607.5" text-anchor="end">date</text>
+<rect x="936.1999999999999" y="614" width="345" height="22" fill="#f5f7fa"/>
+<text class="t" x="947.1999999999999" y="629.5">new_collect_end</text>
+<text class="b" x="1271.8999999999999" y="629" text-anchor="end">NN</text>
+<text class="ty" x="1249.4999999999998" y="629.5" text-anchor="end">date</text>
+<text class="t" x="947.1999999999999" y="651.5">old_disburse_deadline</text>
+<text class="b" x="1271.8999999999999" y="651" text-anchor="end">NN</text>
+<text class="ty" x="1249.4999999999998" y="651.5" text-anchor="end">date</text>
+<rect x="936.1999999999999" y="658" width="345" height="22" fill="#f5f7fa"/>
+<text class="t" x="947.1999999999999" y="673.5">new_disburse_deadline</text>
+<text class="b" x="1271.8999999999999" y="673" text-anchor="end">NN</text>
+<text class="ty" x="1249.4999999999998" y="673.5" text-anchor="end">date</text>
+<text class="t" x="947.1999999999999" y="695.5">reason</text>
+<text class="b" x="1271.8999999999999" y="695" text-anchor="end">NN</text>
+<text class="ty" x="1249.4999999999998" y="695.5" text-anchor="end">varchar(500)</text>
+<rect x="936.1999999999999" y="702" width="345" height="22" fill="#f5f7fa"/>
+<text class="t" x="947.1999999999999" y="717.5">changed_by_user_id</text>
+<text class="b" x="1271.8999999999999" y="717" text-anchor="end">NN</text>
+<text class="ty" x="1249.4999999999998" y="717.5" text-anchor="end">bigint <tspan class="u">→user</tspan></text>
+<text class="t" x="947.1999999999999" y="739.5">changed_at</text>
+<text class="b" x="1271.8999999999999" y="739" text-anchor="end">NN</text>
+<text class="ty" x="1249.4999999999998" y="739.5" text-anchor="end">datetime</text>
+</g>
+<g><rect x="935.1999999999999" y="798" width="310" height="300" rx="6" fill="#ffffff" stroke="#6b4f9e" stroke-width="1.5"/>
+<path d="M935.1999999999999,828 V804 a6,6 0 0 1 6,-6 H1239.4 a6,6 0 0 1 6,6 V828 Z" fill="#6b4f9e"/>
+<text class="h" x="947.1999999999999" y="818">flag</text>
+<text class="t pk" x="947.1999999999999" y="843.5">flag_id</text>
+<text class="b" x="1235.3999999999999" y="843" text-anchor="end">PK</text>
+<text class="ty" x="1212.9999999999998" y="843.5" text-anchor="end">bigint</text>
+<rect x="936.1999999999999" y="850" width="308" height="22" fill="#f5f7fa"/>
+<text class="t" x="947.1999999999999" y="865.5">campaign_id</text>
+<text class="b" x="1235.3999999999999" y="865" text-anchor="end">FK</text>
+<text class="ty" x="1212.9999999999998" y="865.5" text-anchor="end">bigint</text>
+<text class="t" x="947.1999999999999" y="887.5">party_id</text>
+<text class="b" x="1235.3999999999999" y="887" text-anchor="end">FK</text>
+<text class="ty" x="1212.9999999999998" y="887.5" text-anchor="end">bigint</text>
+<rect x="936.1999999999999" y="894" width="308" height="22" fill="#f5f7fa"/>
+<text class="t" x="947.1999999999999" y="909.5">flag_type</text>
+<text class="b" x="1235.3999999999999" y="909" text-anchor="end">NN</text>
+<text class="ty" x="1212.9999999999998" y="909.5" text-anchor="end">flag_type</text>
+<text class="t" x="947.1999999999999" y="931.5">severity</text>
+<text class="b" x="1235.3999999999999" y="931" text-anchor="end">NN</text>
+<text class="ty" x="1212.9999999999998" y="931.5" text-anchor="end">flag_severity</text>
+<rect x="936.1999999999999" y="938" width="308" height="22" fill="#f5f7fa"/>
+<text class="t" x="947.1999999999999" y="953.5">details</text>
+<text class="b" x="1235.3999999999999" y="953" text-anchor="end">NN</text>
+<text class="ty" x="1212.9999999999998" y="953.5" text-anchor="end">varchar(1000)</text>
+<text class="t" x="947.1999999999999" y="975.5">status</text>
+<text class="b" x="1235.3999999999999" y="975" text-anchor="end">NN</text>
+<text class="ty" x="1212.9999999999998" y="975.5" text-anchor="end">flag_status</text>
+<rect x="936.1999999999999" y="982" width="308" height="22" fill="#f5f7fa"/>
+<text class="t" x="947.1999999999999" y="997.5">created_at</text>
+<text class="b" x="1235.3999999999999" y="997" text-anchor="end">NN</text>
+<text class="ty" x="1212.9999999999998" y="997.5" text-anchor="end">datetime</text>
+<text class="t" x="947.1999999999999" y="1019.5">resolved_by_user_id</text>
+<text class="b" x="1235.3999999999999" y="1019" text-anchor="end"></text>
+<text class="ty" x="1235.3999999999999" y="1019.5" text-anchor="end">bigint <tspan class="u">→user</tspan></text>
+<rect x="936.1999999999999" y="1026" width="308" height="22" fill="#f5f7fa"/>
+<text class="t" x="947.1999999999999" y="1041.5">resolved_at</text>
+<text class="b" x="1235.3999999999999" y="1041" text-anchor="end"></text>
+<text class="ty" x="1235.3999999999999" y="1041.5" text-anchor="end">datetime</text>
+<text class="t" x="947.1999999999999" y="1063.5">resolution_note</text>
+<text class="b" x="1235.3999999999999" y="1063" text-anchor="end"></text>
+<text class="ty" x="1235.3999999999999" y="1063.5" text-anchor="end">varchar(500)</text>
+<rect x="936.1999999999999" y="1070" width="308" height="22" fill="#f5f7fa"/>
+<text class="t" x="947.1999999999999" y="1085.5">open_key</text>
+<text class="b" x="1235.3999999999999" y="1085" text-anchor="end">UQ</text>
+<text class="ty" x="1212.9999999999998" y="1085.5" text-anchor="end">varchar(80)</text>
+</g>
+<g><rect x="1439.8999999999999" y="150" width="303" height="212" rx="6" fill="#ffffff" stroke="#a8571a" stroke-width="1.5"/>
+<path d="M1439.8999999999999,180 V156 a6,6 0 0 1 6,-6 H1736.8 a6,6 0 0 1 6,6 V180 Z" fill="#a8571a"/>
+<text class="h" x="1451.8999999999999" y="170">payment_intent</text>
+<text class="t pk" x="1451.8999999999999" y="195.5">intent_id</text>
+<text class="b" x="1732.7999999999997" y="195" text-anchor="end">PK</text>
+<text class="ty" x="1710.3999999999996" y="195.5" text-anchor="end">bigint</text>
+<rect x="1440.8999999999999" y="202" width="301" height="22" fill="#f5f7fa"/>
+<text class="t" x="1451.8999999999999" y="217.5">ref_code</text>
+<text class="b" x="1732.7999999999997" y="217" text-anchor="end">UQ NN</text>
+<text class="ty" x="1691.7999999999997" y="217.5" text-anchor="end">char(10)</text>
+<text class="t" x="1451.8999999999999" y="239.5">campaign_id</text>
+<text class="b" x="1732.7999999999997" y="239" text-anchor="end">FK NN</text>
+<text class="ty" x="1691.7999999999997" y="239.5" text-anchor="end">bigint</text>
+<rect x="1440.8999999999999" y="246" width="301" height="22" fill="#f5f7fa"/>
+<text class="t" x="1451.8999999999999" y="261.5">donor_user_id</text>
+<text class="b" x="1732.7999999999997" y="261" text-anchor="end">FK NN</text>
+<text class="ty" x="1691.7999999999997" y="261.5" text-anchor="end">bigint</text>
+<text class="t" x="1451.8999999999999" y="283.5">expected_amount</text>
+<text class="b" x="1732.7999999999997" y="283" text-anchor="end">NN</text>
+<text class="ty" x="1710.3999999999996" y="283.5" text-anchor="end">decimal(15,0)</text>
+<rect x="1440.8999999999999" y="290" width="301" height="22" fill="#f5f7fa"/>
+<text class="t" x="1451.8999999999999" y="305.5">is_anonymous</text>
+<text class="b" x="1732.7999999999997" y="305" text-anchor="end">NN</text>
+<text class="ty" x="1710.3999999999996" y="305.5" text-anchor="end">boolean</text>
+<text class="t" x="1451.8999999999999" y="327.5">created_at</text>
+<text class="b" x="1732.7999999999997" y="327" text-anchor="end">NN</text>
+<text class="ty" x="1710.3999999999996" y="327.5" text-anchor="end">datetime</text>
+<rect x="1440.8999999999999" y="334" width="301" height="22" fill="#f5f7fa"/>
+<text class="t" x="1451.8999999999999" y="349.5">expires_at</text>
+<text class="b" x="1732.7999999999997" y="349" text-anchor="end">NN</text>
+<text class="ty" x="1710.3999999999996" y="349.5" text-anchor="end">datetime</text>
+</g>
+<g><rect x="1439.8999999999999" y="408" width="354" height="190" rx="6" fill="#ffffff" stroke="#2e7d5b" stroke-width="1.5"/>
+<path d="M1439.8999999999999,438 V414 a6,6 0 0 1 6,-6 H1787.9 a6,6 0 0 1 6,6 V438 Z" fill="#2e7d5b"/>
+<text class="h" x="1451.8999999999999" y="428">monitored_bank_account</text>
+<text class="t pk" x="1451.8999999999999" y="453.5">account_id</text>
+<text class="b" x="1783.8999999999999" y="453" text-anchor="end">PK</text>
+<text class="ty" x="1761.4999999999998" y="453.5" text-anchor="end">bigint</text>
+<rect x="1440.8999999999999" y="460" width="352" height="22" fill="#f5f7fa"/>
+<text class="t" x="1451.8999999999999" y="475.5">campaign_id</text>
+<text class="b" x="1783.8999999999999" y="475" text-anchor="end">FK UQ NN</text>
+<text class="ty" x="1724.3" y="475.5" text-anchor="end">bigint</text>
+<text class="t" x="1451.8999999999999" y="497.5">bank_bin</text>
+<text class="b" x="1783.8999999999999" y="497" text-anchor="end">FK NN</text>
+<text class="ty" x="1742.8999999999999" y="497.5" text-anchor="end">char(6)</text>
+<rect x="1440.8999999999999" y="504" width="352" height="22" fill="#f5f7fa"/>
+<text class="t" x="1451.8999999999999" y="519.5">account_number</text>
+<text class="b" x="1783.8999999999999" y="519" text-anchor="end">NN</text>
+<text class="ty" x="1761.4999999999998" y="519.5" text-anchor="end">varchar(20)</text>
+<text class="t" x="1451.8999999999999" y="541.5">holder_name</text>
+<text class="b" x="1783.8999999999999" y="541" text-anchor="end">NN</text>
+<text class="ty" x="1761.4999999999998" y="541.5" text-anchor="end">varchar(150)</text>
+<rect x="1440.8999999999999" y="548" width="352" height="22" fill="#f5f7fa"/>
+<text class="t" x="1451.8999999999999" y="563.5">verified_by_user_id</text>
+<text class="b" x="1783.8999999999999" y="563" text-anchor="end"></text>
+<text class="ty" x="1783.8999999999999" y="563.5" text-anchor="end">bigint <tspan class="u">→user</tspan></text>
+<text class="t" x="1451.8999999999999" y="585.5">verified_at</text>
+<text class="b" x="1783.8999999999999" y="585" text-anchor="end"></text>
+<text class="ty" x="1783.8999999999999" y="585.5" text-anchor="end">datetime</text>
+</g>
+<g><rect x="1439.8999999999999" y="644" width="259" height="102" rx="6" fill="#ffffff" stroke="#2e7d5b" stroke-width="1.5"/>
+<path d="M1439.8999999999999,674 V650 a6,6 0 0 1 6,-6 H1693.0 a6,6 0 0 1 6,6 V674 Z" fill="#2e7d5b"/>
+<text class="h" x="1451.8999999999999" y="664">bank</text>
+<text class="t pk" x="1451.8999999999999" y="689.5">bank_bin</text>
+<text class="b" x="1689.0" y="689" text-anchor="end">PK</text>
+<text class="ty" x="1666.6" y="689.5" text-anchor="end">char(6)</text>
+<rect x="1440.8999999999999" y="696" width="257" height="22" fill="#f5f7fa"/>
+<text class="t" x="1451.8999999999999" y="711.5">short_name</text>
+<text class="b" x="1689.0" y="711" text-anchor="end">UQ NN</text>
+<text class="ty" x="1648.0" y="711.5" text-anchor="end">varchar(30)</text>
+<text class="t" x="1451.8999999999999" y="733.5">full_name</text>
+<text class="b" x="1689.0" y="733" text-anchor="end">NN</text>
+<text class="ty" x="1666.6" y="733.5" text-anchor="end">varchar(200)</text>
+</g>
+<g><rect x="1439.8999999999999" y="792" width="310" height="190" rx="6" fill="#ffffff" stroke="#2e7d5b" stroke-width="1.5"/>
+<path d="M1439.8999999999999,822 V798 a6,6 0 0 1 6,-6 H1744.1 a6,6 0 0 1 6,6 V822 Z" fill="#2e7d5b"/>
+<text class="h" x="1451.8999999999999" y="812">project</text>
+<text class="t pk" x="1451.8999999999999" y="837.5">project_id</text>
+<text class="b" x="1740.1" y="837" text-anchor="end">PK</text>
+<text class="ty" x="1717.6999999999998" y="837.5" text-anchor="end">bigint</text>
+<rect x="1440.8999999999999" y="844" width="308" height="22" fill="#f5f7fa"/>
+<text class="t" x="1451.8999999999999" y="859.5">campaign_id</text>
+<text class="b" x="1740.1" y="859" text-anchor="end">FK NN</text>
+<text class="ty" x="1699.1" y="859.5" text-anchor="end">bigint</text>
+<text class="t" x="1451.8999999999999" y="881.5">name</text>
+<text class="b" x="1740.1" y="881" text-anchor="end">NN</text>
+<text class="ty" x="1717.6999999999998" y="881.5" text-anchor="end">varchar(200)</text>
+<rect x="1440.8999999999999" y="888" width="308" height="22" fill="#f5f7fa"/>
+<text class="t" x="1451.8999999999999" y="903.5">description</text>
+<text class="b" x="1740.1" y="903" text-anchor="end"></text>
+<text class="ty" x="1740.1" y="903.5" text-anchor="end">text</text>
+<text class="t" x="1451.8999999999999" y="925.5">original_budget</text>
+<text class="b" x="1740.1" y="925" text-anchor="end">NN</text>
+<text class="ty" x="1717.6999999999998" y="925.5" text-anchor="end">decimal(15,0)</text>
+<rect x="1440.8999999999999" y="932" width="308" height="22" fill="#f5f7fa"/>
+<text class="t" x="1451.8999999999999" y="947.5">status</text>
+<text class="b" x="1740.1" y="947" text-anchor="end">NN</text>
+<text class="ty" x="1717.6999999999998" y="947.5" text-anchor="end">project_status</text>
+<text class="t" x="1451.8999999999999" y="969.5">created_at</text>
+<text class="b" x="1740.1" y="969" text-anchor="end">NN</text>
+<text class="ty" x="1717.6999999999998" y="969.5" text-anchor="end">datetime</text>
+</g>
+<g><rect x="1439.8999999999999" y="1028" width="325" height="190" rx="6" fill="#ffffff" stroke="#2e7d5b" stroke-width="1.5"/>
+<path d="M1439.8999999999999,1058 V1034 a6,6 0 0 1 6,-6 H1758.7 a6,6 0 0 1 6,6 V1058 Z" fill="#2e7d5b"/>
+<text class="h" x="1451.8999999999999" y="1048">budget_revision</text>
+<text class="t pk" x="1451.8999999999999" y="1073.5">revision_id</text>
+<text class="b" x="1754.6999999999998" y="1073" text-anchor="end">PK</text>
+<text class="ty" x="1732.2999999999997" y="1073.5" text-anchor="end">bigint</text>
+<rect x="1440.8999999999999" y="1080" width="323" height="22" fill="#f5f7fa"/>
+<text class="t" x="1451.8999999999999" y="1095.5">project_id</text>
+<text class="b" x="1754.6999999999998" y="1095" text-anchor="end">FK NN</text>
+<text class="ty" x="1713.6999999999998" y="1095.5" text-anchor="end">bigint</text>
+<text class="t" x="1451.8999999999999" y="1117.5">old_budget</text>
+<text class="b" x="1754.6999999999998" y="1117" text-anchor="end">NN</text>
+<text class="ty" x="1732.2999999999997" y="1117.5" text-anchor="end">decimal(15,0)</text>
+<rect x="1440.8999999999999" y="1124" width="323" height="22" fill="#f5f7fa"/>
+<text class="t" x="1451.8999999999999" y="1139.5">new_budget</text>
+<text class="b" x="1754.6999999999998" y="1139" text-anchor="end">NN</text>
+<text class="ty" x="1732.2999999999997" y="1139.5" text-anchor="end">decimal(15,0)</text>
+<text class="t" x="1451.8999999999999" y="1161.5">reason</text>
+<text class="b" x="1754.6999999999998" y="1161" text-anchor="end">NN</text>
+<text class="ty" x="1732.2999999999997" y="1161.5" text-anchor="end">varchar(500)</text>
+<rect x="1440.8999999999999" y="1168" width="323" height="22" fill="#f5f7fa"/>
+<text class="t" x="1451.8999999999999" y="1183.5">revised_by_user_id</text>
+<text class="b" x="1754.6999999999998" y="1183" text-anchor="end">NN</text>
+<text class="ty" x="1732.2999999999997" y="1183.5" text-anchor="end">bigint <tspan class="u">→user</tspan></text>
+<text class="t" x="1451.8999999999999" y="1205.5">revised_at</text>
+<text class="b" x="1754.6999999999998" y="1205" text-anchor="end">NN</text>
+<text class="ty" x="1732.2999999999997" y="1205.5" text-anchor="end">datetime</text>
+</g>
+<g><rect x="1951.8999999999999" y="150" width="369" height="366" rx="6" fill="#ffffff" stroke="#a8571a" stroke-width="1.5"/>
+<path d="M1951.8999999999999,180 V156 a6,6 0 0 1 6,-6 H2314.5 a6,6 0 0 1 6,6 V180 Z" fill="#a8571a"/>
+<text class="h" x="1963.8999999999999" y="170">bank_transaction</text>
+<text class="t pk" x="1963.8999999999999" y="195.5">txn_id</text>
+<text class="b" x="2310.5" y="195" text-anchor="end">PK</text>
+<text class="ty" x="2288.1" y="195.5" text-anchor="end">bigint</text>
+<rect x="1952.8999999999999" y="202" width="367" height="22" fill="#f5f7fa"/>
+<text class="t" x="1963.8999999999999" y="217.5">account_id</text>
+<text class="b" x="2310.5" y="217" text-anchor="end">FK NN</text>
+<text class="ty" x="2269.5" y="217.5" text-anchor="end">bigint</text>
+<text class="t" x="1963.8999999999999" y="239.5">bank_txn_id</text>
+<text class="b" x="2310.5" y="239" text-anchor="end">NN</text>
+<text class="ty" x="2288.1" y="239.5" text-anchor="end">varchar(64)</text>
+<rect x="1952.8999999999999" y="246" width="367" height="22" fill="#f5f7fa"/>
+<text class="t" x="1963.8999999999999" y="261.5">direction</text>
+<text class="b" x="2310.5" y="261" text-anchor="end">NN</text>
+<text class="ty" x="2288.1" y="261.5" text-anchor="end">txn_direction</text>
+<text class="t" x="1963.8999999999999" y="283.5">amount</text>
+<text class="b" x="2310.5" y="283" text-anchor="end">NN</text>
+<text class="ty" x="2288.1" y="283.5" text-anchor="end">decimal(15,0)</text>
+<rect x="1952.8999999999999" y="290" width="367" height="22" fill="#f5f7fa"/>
+<text class="t" x="1963.8999999999999" y="305.5">content</text>
+<text class="b" x="2310.5" y="305" text-anchor="end"></text>
+<text class="ty" x="2310.5" y="305.5" text-anchor="end">varchar(500)</text>
+<text class="t" x="1963.8999999999999" y="327.5">counterparty_bank_bin</text>
+<text class="b" x="2310.5" y="327" text-anchor="end">FK</text>
+<text class="ty" x="2288.1" y="327.5" text-anchor="end">char(6)</text>
+<rect x="1952.8999999999999" y="334" width="367" height="22" fill="#f5f7fa"/>
+<text class="t" x="1963.8999999999999" y="349.5">counterparty_account_enc</text>
+<text class="b" x="2310.5" y="349" text-anchor="end"></text>
+<text class="ty" x="2310.5" y="349.5" text-anchor="end">varbinary(80)</text>
+<text class="t" x="1963.8999999999999" y="371.5">counterparty_name</text>
+<text class="b" x="2310.5" y="371" text-anchor="end"></text>
+<text class="ty" x="2310.5" y="371.5" text-anchor="end">varchar(150)</text>
+<rect x="1952.8999999999999" y="378" width="367" height="22" fill="#f5f7fa"/>
+<text class="t" x="1963.8999999999999" y="393.5">counterparty_account_id</text>
+<text class="b" x="2310.5" y="393" text-anchor="end">FK</text>
+<text class="ty" x="2288.1" y="393.5" text-anchor="end">bigint</text>
+<text class="t" x="1963.8999999999999" y="415.5">occurred_at</text>
+<text class="b" x="2310.5" y="415" text-anchor="end">NN</text>
+<text class="ty" x="2288.1" y="415.5" text-anchor="end">datetime</text>
+<rect x="1952.8999999999999" y="422" width="367" height="22" fill="#f5f7fa"/>
+<text class="t" x="1963.8999999999999" y="437.5">received_at</text>
+<text class="b" x="2310.5" y="437" text-anchor="end">NN</text>
+<text class="ty" x="2288.1" y="437.5" text-anchor="end">datetime</text>
+<text class="t" x="1963.8999999999999" y="459.5">txn_type</text>
+<text class="b" x="2310.5" y="459" text-anchor="end">NN</text>
+<text class="ty" x="2288.1" y="459.5" text-anchor="end">txn_type</text>
+<rect x="1952.8999999999999" y="466" width="367" height="22" fill="#f5f7fa"/>
+<text class="t" x="1963.8999999999999" y="481.5">intent_id</text>
+<text class="b" x="2310.5" y="481" text-anchor="end">FK UQ</text>
+<text class="ty" x="2269.5" y="481.5" text-anchor="end">bigint</text>
+<text class="t" x="1963.8999999999999" y="503.5">paired_txn_id</text>
+<text class="b" x="2310.5" y="503" text-anchor="end">FK UQ</text>
+<text class="ty" x="2269.5" y="503.5" text-anchor="end">bigint</text>
+</g>
+<g><rect x="1951.8999999999999" y="562" width="361" height="234" rx="6" fill="#ffffff" stroke="#a8571a" stroke-width="1.5"/>
+<path d="M1951.8999999999999,592 V568 a6,6 0 0 1 6,-6 H2307.2 a6,6 0 0 1 6,6 V592 Z" fill="#a8571a"/>
+<text class="h" x="1963.8999999999999" y="582">outflow_allocation</text>
+<text class="t pk" x="1963.8999999999999" y="607.5">allocation_id</text>
+<text class="b" x="2303.2" y="607" text-anchor="end">PK</text>
+<text class="ty" x="2280.7999999999997" y="607.5" text-anchor="end">bigint</text>
+<rect x="1952.8999999999999" y="614" width="359" height="22" fill="#f5f7fa"/>
+<text class="t" x="1963.8999999999999" y="629.5">txn_id</text>
+<text class="b" x="2303.2" y="629" text-anchor="end">FK NN</text>
+<text class="ty" x="2262.2" y="629.5" text-anchor="end">bigint</text>
+<text class="t" x="1963.8999999999999" y="651.5">purpose</text>
+<text class="b" x="2303.2" y="651" text-anchor="end">NN</text>
+<text class="ty" x="2280.7999999999997" y="651.5" text-anchor="end">allocation_purpose</text>
+<rect x="1952.8999999999999" y="658" width="359" height="22" fill="#f5f7fa"/>
+<text class="t" x="1963.8999999999999" y="673.5">project_id</text>
+<text class="b" x="2303.2" y="673" text-anchor="end">FK</text>
+<text class="ty" x="2280.7999999999997" y="673.5" text-anchor="end">bigint</text>
+<text class="t" x="1963.8999999999999" y="695.5">refunded_txn_id</text>
+<text class="b" x="2303.2" y="695" text-anchor="end">FK</text>
+<text class="ty" x="2280.7999999999997" y="695.5" text-anchor="end">bigint</text>
+<rect x="1952.8999999999999" y="702" width="359" height="22" fill="#f5f7fa"/>
+<text class="t" x="1963.8999999999999" y="717.5">amount</text>
+<text class="b" x="2303.2" y="717" text-anchor="end">NN</text>
+<text class="ty" x="2280.7999999999997" y="717.5" text-anchor="end">decimal(15,0)</text>
+<text class="t" x="1963.8999999999999" y="739.5">description</text>
+<text class="b" x="2303.2" y="739" text-anchor="end"></text>
+<text class="ty" x="2303.2" y="739.5" text-anchor="end">varchar(500)</text>
+<rect x="1952.8999999999999" y="746" width="359" height="22" fill="#f5f7fa"/>
+<text class="t" x="1963.8999999999999" y="761.5">created_by_user_id</text>
+<text class="b" x="2303.2" y="761" text-anchor="end">NN</text>
+<text class="ty" x="2280.7999999999997" y="761.5" text-anchor="end">bigint <tspan class="u">→user</tspan></text>
+<text class="t" x="1963.8999999999999" y="783.5">created_at</text>
+<text class="b" x="2303.2" y="783" text-anchor="end">NN</text>
+<text class="ty" x="2280.7999999999997" y="783.5" text-anchor="end">datetime</text>
+</g>
+<g><rect x="1951.8999999999999" y="842" width="332" height="212" rx="6" fill="#ffffff" stroke="#a8571a" stroke-width="1.5"/>
+<path d="M1951.8999999999999,872 V848 a6,6 0 0 1 6,-6 H2278.0 a6,6 0 0 1 6,6 V872 Z" fill="#a8571a"/>
+<text class="h" x="1963.8999999999999" y="862">evidence</text>
+<text class="t pk" x="1963.8999999999999" y="887.5">evidence_id</text>
+<text class="b" x="2274.0" y="887" text-anchor="end">PK</text>
+<text class="ty" x="2251.6" y="887.5" text-anchor="end">bigint</text>
+<rect x="1952.8999999999999" y="894" width="330" height="22" fill="#f5f7fa"/>
+<text class="t" x="1963.8999999999999" y="909.5">txn_id</text>
+<text class="b" x="2274.0" y="909" text-anchor="end">FK NN</text>
+<text class="ty" x="2233.0" y="909.5" text-anchor="end">bigint</text>
+<text class="t" x="1963.8999999999999" y="931.5">evidence_type</text>
+<text class="b" x="2274.0" y="931" text-anchor="end">NN</text>
+<text class="ty" x="2251.6" y="931.5" text-anchor="end">evidence_type</text>
+<rect x="1952.8999999999999" y="938" width="330" height="22" fill="#f5f7fa"/>
+<text class="t" x="1963.8999999999999" y="953.5">document_no</text>
+<text class="b" x="2274.0" y="953" text-anchor="end"></text>
+<text class="ty" x="2274.0" y="953.5" text-anchor="end">varchar(64)</text>
+<text class="t" x="1963.8999999999999" y="975.5">url</text>
+<text class="b" x="2274.0" y="975" text-anchor="end">NN</text>
+<text class="ty" x="2251.6" y="975.5" text-anchor="end">varchar(500)</text>
+<rect x="1952.8999999999999" y="982" width="330" height="22" fill="#f5f7fa"/>
+<text class="t" x="1963.8999999999999" y="997.5">description</text>
+<text class="b" x="2274.0" y="997" text-anchor="end"></text>
+<text class="ty" x="2274.0" y="997.5" text-anchor="end">varchar(300)</text>
+<text class="t" x="1963.8999999999999" y="1019.5">uploaded_by_user_id</text>
+<text class="b" x="2274.0" y="1019" text-anchor="end">NN</text>
+<text class="ty" x="2251.6" y="1019.5" text-anchor="end">bigint <tspan class="u">→user</tspan></text>
+<rect x="1952.8999999999999" y="1026" width="330" height="22" fill="#f5f7fa"/>
+<text class="t" x="1963.8999999999999" y="1041.5">uploaded_at</text>
+<text class="b" x="2274.0" y="1041" text-anchor="end">NN</text>
+<text class="ty" x="2251.6" y="1041.5" text-anchor="end">datetime</text>
+</g>
+</svg>
