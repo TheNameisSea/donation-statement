@@ -58,17 +58,20 @@ Template:
 - **Date:** 2026-12-12
 - **Context:** Notification services retry (Casso up to 17 times).
 - **Decision:** `UNIQUE (account_id, bank_txn_id)` on `bank_event`; ingestion procedure ignores duplicates.
+- **Refined by:** D-031 (the table is now `bank_transaction`).
 
 ### D-006 — The ledger is append-only
 - **Status:** Accepted
 - **Date:** 2026-12-12
 - **Decision:** Triggers reject UPDATE/DELETE on `ledger_entry` and `bank_event` for every MySQL user, including admin. Corrections are `REVERSAL` entries.
 - **Consequences:** Also applies to `campaign_period_history`, `budget_revision`, `audit_log`.
+- **Refined by:** D-031. There is no `REVERSAL` any more: bank facts are immutable, and only the interpretation (intent link, transfer pair) can be corrected, by an auditor, with an audit trail.
 
 ### D-007 — Outflows require an explanation
 - **Status:** Accepted
 - **Date:** 2026-12-12
 - **Decision:** Each outgoing entry needs an `outflow_explanation` (project, category, description, invoice no., evidence URL). Missing after N days → flag.
+- **Refined by:** D-032 (explanation = `outflow_allocation` lines + `evidence` items).
 
 ## Domain model
 
@@ -80,25 +83,25 @@ Template:
 ### D-009 — Projects are sub-budgets of a campaign
 - **Status:** Accepted
 - **Date:** 2026-12-12
-- **Decision:** Projects have no bank account; spending is tagged to a project via `outflow_explanation`.
+- **Decision:** Projects have no bank account; spending is tagged to a project via `outflow_explanation` (now `outflow_allocation`, D-032).
 
 ### D-010 — Party supertype with Person / Organization specialization
-- **Status:** Proposed
+- **Status:** Accepted (team, 2026-12-13)
 - **Date:** 2026-12-12
 - **Context:** Campaign owner can be a person or an organization (exclusive arc).
 - **Decision:** `party` supertype table; `person` and `organization` share its PK. `campaign.owner_party_id → party`.
 - **Alternative rejected:** two nullable FKs + CHECK (less clean in 3NF).
 
 ### D-011 — Money type is DECIMAL(15,0), always positive
-- **Status:** Proposed
+- **Status:** Accepted (team, 2026-12-13)
 - **Date:** 2026-12-12
 - **Decision:** All VND amounts `DECIMAL(15,0)` with `CHECK (amount > 0)`; direction is given by entry type, never by sign.
 
 ### D-012 — Partitioning target
-- **Status:** Proposed
+- **Status:** Accepted (team, 2026-12-13)
 - **Date:** 2026-12-12
 - **Context:** MySQL InnoDB partitioned tables **cannot have or be referenced by foreign keys**, and the partition column must be part of every unique key (incl. PK).
-- **Decision:** Do **not** partition FK-linked core tables (`ledger_entry`, `bank_event`). Partition `audit_log` and the reporting summary table by `RANGE (YEAR(...))`. Final choice and evidence by Member A in task A6.
+- **Decision:** Do **not** partition FK-linked core tables (e.g. `bank_transaction`). Partition `audit_log` and the reporting summary table by `RANGE (YEAR(...))`. Final choice and evidence by Member A in task A6.
 
 ## Rules for money movements
 
@@ -117,11 +120,13 @@ Template:
 - **Date:** 2026-12-12
 - **Decision:** `REFUND` entries link to the original donation entry; a trigger enforces total refunds ≤ donation amount. Donor's sending account number (from the bank event) is stored AES-encrypted to allow refunds.
 - **Note:** how a refund is identified in the append-only ledger is refined by D-028 (via the outflow explanation, not the ledger type).
+- **Refined by:** D-032. A refund is an `outflow_allocation` with purpose `REFUND` pointing at a `DONATION` **or `ANONYMOUS_IN`** of the same campaign.
 
 ### D-016 — Inter-campaign transfers are tracked as linked pairs
 - **Status:** Accepted
 - **Date:** 2026-12-12
 - **Decision:** `TRANSFER_OUT` on campaign A is linked to `TRANSFER_IN` on campaign B. Missing IN or amount mismatch → flag. Transfers appear on both public statements; donation trace follows them.
+- **Refined by:** D-031. A transfer is detected when the counterparty is another monitored account (`counterparty_account_id`); the second half to arrive stores `paired_txn_id`.
 
 ### D-017 — Budget increases (e.g. overfunding) are logged
 - **Status:** Accepted
@@ -129,22 +134,22 @@ Template:
 - **Decision:** Append-only `budget_revision` (old, new, reason, who, when). Reports show original budget, current budget and actual spend. Upward revision after spend already exceeded budget → flag.
 
 ### D-018 — Who may receive inter-campaign transfers
-- **Status:** Proposed
+- **Status:** Accepted (team, 2026-12-13)
 - **Date:** 2026-12-12
 - **Decision:** Any **verified** campaign on the platform (not limited to the same owner). Shown publicly on both statements.
 
 ### D-019 — Campaign-level operating costs are allowed
-- **Status:** Proposed
+- **Status:** Accepted (team, 2026-12-13)
 - **Date:** 2026-12-12
 - **Decision:** Outflows may use category `OPERATING_COST` without a project. Overhead % is reported; above Y% → flag.
 
 ### D-020 — Spending is allowed during the collection period
-- **Status:** Proposed
+- **Status:** Accepted (team, 2026-12-13)
 - **Date:** 2026-12-12
 - **Context:** Emergency relief must spend before collection ends.
 
 ### D-021 — Partial payments are recorded at the actual amount
-- **Status:** Proposed
+- **Status:** Accepted (team, 2026-12-13)
 - **Date:** 2026-12-12
 - **Decision:** If a donor pays less/more than the intent, the intent is still matched and the donation is the bank amount (follows D-004).
 
@@ -159,15 +164,15 @@ Template:
 - **Status:** Accepted
 - **Date:** 2026-12-12
 - **Decision:** Only persons with `kyc_status = APPROVED` (and organizations) can open campaigns. National ID and phone are AES-encrypted.
+- **Refined by:** D-033 (KYC is a `kyc_request` history; organizations must also be verified).
 
 ## Tooling
 
 ### D-024 — Web stack: Python Flask + raw parameterized SQL
-- **Status:** Proposed
+- **Status:** Accepted (team, 2026-12-13)
 - **Date:** 2026-12-12
 - **Context:** The grade is about our SQL; an ORM hides it.
 - **Decision:** Flask + `mysql-connector-python`, Jinja templates, Bootstrap, Chart.js. All DB writes go through stored procedures; all queries parameterized. No ORM.
-- **Open:** switch to Node.js/Express if most of the team prefers JS.
 
 ### D-025 — Repository rules
 - **Status:** Accepted
@@ -177,32 +182,81 @@ Template:
 ## Added during guide review (2026-12-13)
 
 ### D-026 — The web app connects with a different MySQL user per role
-- **Status:** Proposed
+- **Status:** Accepted (team, 2026-12-13)
 - **Date:** 2026-12-13
 - **Context:** With a single all-powerful app user, the MySQL roles required by the course would exist but never be used by the system.
 - **Decision:** Users `web_public`, `web_user`, `web_auditor`, `web_admin`, `web_webhook` (+ `analyst` for humans). The app picks the pool by the logged-in role. App users get only `EXECUTE` on procedures and `SELECT` on views (definer rights), never direct table writes. Row-level ownership is checked inside procedures via `p_actor_user_id`.
 - **Consequences:** Every write must be a procedure; every read a view or read procedure. The app sets `@app_user_id` per request for audit logging.
 
 ### D-027 — Only system roles are stored; "authorized person" and "org manager" are derived
-- **Status:** Proposed
+- **Status:** Accepted (team, 2026-12-13)
 - **Date:** 2026-12-13
 - **Context:** A person can be a donor, an authorized person and an org manager at once; storing that in one role column is redundant with `person.kyc_status` and `org_member` (breaks 3NF).
-- **Decision:** `user_account.role ∈ {USER, AUDITOR, ADMIN}`. Authorized = `person.kyc_status = 'APPROVED'`; org manager = has an `org_member` row.
+- **Decision:** `user_account.role ∈ {USER, AUDITOR, ADMIN}`. Authorized = latest decided `kyc_request` is `APPROVED` (D-033); org manager = has an `org_member` row with `member_role = 'MANAGER'`.
 
 ### D-028 — Outflow purpose lives in the explanation, not the ledger type
-- **Status:** Proposed
+- **Status:** Accepted (team, 2026-12-13)
 - **Date:** 2026-12-13
 - **Context:** When a bank OUT event arrives we can't know yet whether it's spending, a refund or an operating cost; the ledger is append-only (D-006), so its type can't be filled in later.
 - **Decision:** Ledger types: `DONATION`, `ANONYMOUS_IN`, `TRANSFER_IN`, `OUTFLOW`, `TRANSFER_OUT`, `REVERSAL`. `outflow_explanation.purpose ∈ {PROJECT_SPEND, OPERATING_COST, REFUND}`; refunds reference the donation via `refunded_entry_id`. Transfers are detected automatically (counterparty is another monitored account).
 - **Refines:** D-007, D-015, D-019.
+- **Refined by:** D-031 (table `bank_transaction`; `REVERSAL` removed) and D-032 (`outflow_explanation` becomes `outflow_allocation` + `evidence`; refunds use `refunded_txn_id`).
 
 ### D-029 — Encrypted identifiers get a keyed hash for uniqueness
-- **Status:** Proposed
+- **Status:** Accepted (team, 2026-12-13)
 - **Date:** 2026-12-13
 - **Context:** AES with a random IV per value (`aes-256-cbc`) makes equal values encrypt differently, so UNIQUE can't detect a duplicate national ID.
 - **Decision:** Store `national_id_enc` (IV + ciphertext) and `national_id_hash = SHA2(pepper + normalized value)` with UNIQUE. Key and pepper come from `.env` via session variables, never from committed files.
 
 ### D-030 — Guests may donate without an account
-- **Status:** Proposed
+- **Status:** Accepted (team, 2026-12-13)
 - **Date:** 2026-12-13
 - **Decision:** Each campaign shows a static VietQR (no amount, no ref code). Money from it is recorded as `ANONYMOUS_IN`. Only logged-in donors get ref-code tracking and can use their donations in the flex checker.
+
+## Added during A1 — requirements & ERD (2026-12-13)
+
+Full rules: [`docs/design/requirements.md`](docs/design/requirements.md) §4 · ERD: [`docs/design/erd.md`](docs/design/erd.md)
+
+### D-031 — One `bank_transaction` table holds bank facts and our classification
+- **Status:** Accepted (team, 2026-12-13)
+- **Date:** 2026-12-13
+- **Context:** Separate `bank_event` and `ledger_entry` tables duplicated amount and campaign (a 3NF problem), and existed only so a `REVERSAL` could have no bank event. But bank facts are never wrong; only our interpretation can be, and a real bank reversal arrives as a new bank event.
+- **Decision:** Merge them into `bank_transaction`. Facts (account, bank txn id, direction, amount, content, counterparty, time) are immutable and rows are never deleted. Interpretation (`txn_type` DONATION ↔ ANONYMOUS_IN with `intent_id`; `paired_txn_id`) can be corrected only by an auditor via a procedure, and every correction is audited. `REVERSAL` is removed. Types: `DONATION`, `ANONYMOUS_IN`, `TRANSFER_IN`, `OUTFLOW`, `TRANSFER_OUT`. A transfer is detected when the counterparty is another monitored account (`counterparty_account_id`); the counterparty account number itself is stored encrypted.
+- **Refines:** D-005, D-006, D-016, D-028.
+
+### D-032 — Outflows are explained by allocation lines plus evidence items
+- **Status:** Accepted (team, 2026-12-13)
+- **Date:** 2026-12-13
+- **Decision:** `outflow_allocation` (purpose, project or refunded txn, amount) splits one outflow across projects, operating cost and refunds; allocations total ≤ the outflow amount. `evidence` (type, document no., URL) is a 1:N child of the outflow. Fully explained = allocations equal the amount and ≥ 1 evidence item. Refunds may point at `DONATION` or `ANONYMOUS_IN`.
+- **Refines:** D-007, D-015, D-028.
+
+### D-033 — KYC is a request history; admin verifies people, organizations and bank accounts
+- **Status:** Accepted (team, 2026-12-13)
+- **Date:** 2026-12-13
+- **Decision:** `kyc_request` (PENDING / APPROVED / REJECTED / REVOKED), at most one pending per person; authorized = latest decided request is APPROVED. An admin cannot decide their own request. Organizations and campaign bank accounts are verified by an admin; a campaign becomes ACTIVE only after its account is verified.
+- **Refines:** D-023, D-027.
+
+### D-034 — A bank account is never reused by another campaign
+- **Status:** Accepted (team, 2026-12-13)
+- **Date:** 2026-12-13
+- **Decision:** `UNIQUE (bank_bin, account_number)` across all campaigns, forever, so one account's statement always belongs to one campaign.
+
+### D-035 — Statuses that can be derived are not stored
+- **Status:** Accepted (team, 2026-12-13)
+- **Date:** 2026-12-13
+- **Decision:** `payment_intent` has no status (matched = referenced by a transaction; expired = `expires_at < now`). The campaign phase is derived from dates; `campaign.status` stores only DRAFT / ACTIVE / CLOSED / CANCELLED, moving forward only.
+
+### D-036 — Flags can target an owner as well as a campaign
+- **Status:** Accepted (team, 2026-12-13)
+- **Date:** 2026-12-13
+- **Decision:** `flag` has `campaign_id` or `party_id` (exactly one). Owner-level retention is flag `OWNER_HIGH_RETENTION`. At most one open flag per target and type (generated-column UNIQUE).
+
+### D-037 — Person and user account are separate 1:1 tables
+- **Status:** Accepted (team, 2026-12-13)
+- **Date:** 2026-12-13
+- **Decision:** `person` holds identity and KYC data; `user_account` holds credentials and system role (separation of concerns; sensitive identity data stays apart from login data).
+
+### D-038 — Closing rules
+- **Status:** Accepted (team, 2026-12-13)
+- **Date:** 2026-12-13
+- **Decision:** A campaign can be CLOSED only when its held balance is 0. Money that still arrives at a CLOSED or CANCELLED campaign is recorded (it is a bank fact) and raises flag `MONEY_AFTER_CLOSE`.
