@@ -1,0 +1,77 @@
+# Sample data (DEMO ONLY)
+
+Everything in this folder is **fictional demo data** for development, tests and the presentation. The people,
+organizations, ID numbers, phone numbers and bank accounts are made up. The demo password is published below on
+purpose. **Never load this into a real deployment.**
+
+| File | What | Loaded by `db/build.sql` |
+|---|---|---|
+| `01_reference.sql` | Banks (NAPAS BIN) and `system_config` thresholds | yes |
+| `02_sample_entities.sql` | People, organizations, KYC, campaigns, accounts, projects, revisions, extensions (A4 part 1) | yes |
+| `03_sample_money.sql` | Donations, outflows, allocations, transfers through B's procedures (A4 part 2, after B1) | yes, once added |
+| `generate_bulk.py` + `bulk_load.sql` | ~1M transactions for performance tests (A6) | **no**, run separately |
+
+## Building with encrypted sample IDs
+
+National IDs and phones are encrypted with the key from your `.env` (D-029); the key is never committed. Pass the
+same values as `AES_KEY` and `ID_HASH_PEPPER` in your `.env`, so the web app can decrypt them in the admin KYC page:
+
+```bash
+mysql -u root -p --init-command="SET @aes_key = UNHEX(SHA2('<AES_KEY>', 256)), @hash_pepper = '<ID_HASH_PEPPER>'" < db/build.sql
+```
+
+PowerShell (it has no `<` redirection):
+
+```powershell
+mysql -u root -p --init-command="SET @aes_key = UNHEX(SHA2('<AES_KEY>', 256)), @hash_pepper = '<ID_HASH_PEPPER>'" -e "source db/build.sql"
+```
+
+Without `--init-command` the build still works; persons just have no encrypted ID/phone, and the build prints a `NOTE`.
+
+## Demo accounts
+
+Password for **every** account: `Demo@2026`
+
+| user_id | Email | Role | Who |
+|---|---|---|---|
+| 1 | admin@example.com | ADMIN | Trần Quốc Bảo, verifies KYC / organizations / accounts |
+| 2 | auditor@example.com | AUDITOR | Lê Thị Thu Hà, resolves flags, corrects transactions |
+| 3 | tuan.travel@example.com | USER, authorized | KOL "Tuấn Travel": campaigns 2, 3, 13 |
+| 4 | lananh.vlog@example.com | USER, authorized | KOL "Lan Anh Vlog": campaigns 4, 7, 14; manager of unverified org 28 |
+| 5 | khanh.thiennguyen@example.com | USER, authorized | KOL "Khánh Thiện Nguyện": campaigns 8, 9, 10. KYC rejected once, then approved |
+| 6 | mai.vo@example.com | USER, authorized | Manager of org 25 (campaigns 1, 12), member of org 26 |
+| 7 | long.hoang@example.com | USER, authorized | Manager of orgs 26 (campaigns 5, 11) and 27 (campaign 6) |
+| 8, 9 | tam.bui@, trang.dang@example.com | USER, KYC pending | For the admin KYC review demo |
+| 10-23 | an.nguyen@ ... yen.cao@example.com | USER | Donors |
+| 24 | huy.ta@example.com | USER, **LOCKED** | For the admin user page |
+
+## Organizations
+
+| party_id | Name | State |
+|---|---|---|
+| 25 | Quỹ Từ thiện Ánh Dương | verified; manager 6 |
+| 26 | Quỹ Vì Trẻ Em Vùng Cao | verified; manager 7, member 6 |
+| 27 | Nhóm Thiện Nguyện Mái Ấm | verified; manager 7 |
+| 28 | CLB Thiện Nguyện Hướng Dương | **not verified** (admin verification demo) |
+
+## Campaigns and the scenario each one carries
+
+Dates are relative to the day you build. `account_id` = `campaign_id`. Part 2 adds the money; A5 raises the flags.
+
+| # | Campaign | Owner | Dates | Status | Scenario (part 2 money → expected result) |
+|---|---|---|---|---|---|
+| 1 | Lũ miền Trung 2026 | org 25 | collecting | ACTIVE | Healthy: donations, a 50M outflow split over projects 1 and 2 with invoice + photo, a partial refund; transfer **to campaign 11** completed (both halves paired) → no flags, fully explained |
+| 2 | Áo ấm cho em vùng cao 2026 | KOL 3 | deadline 60 days ago | ACTIVE | Still holds ~90% → `HIGH_RETENTION` |
+| 3 | Xây cầu dân sinh bản Nà Ngần | KOL 3 | extended 4× (in this file) | ACTIVE | → `REPEATED_EXTENSION` |
+| 4 | Bữa cơm 0 đồng Sài Gòn | KOL 4 | collecting | ACTIVE | Outflows never explained → `UNEXPLAINED_OUTFLOW` |
+| 5 | Trường học cho em Hà Giang | org 26 | collecting | ACTIVE | Transfer out to campaign 11 that never arrives → `TRANSFER_MISMATCH` |
+| 6 | Tủ sách cộng đồng | org 27 | disbursing | ACTIVE | Project 12 overspent, then its budget raised → `BUDGET_PATCHED` (revision made in part 2, after the spend) |
+| 7 | Hỗ trợ bệnh nhi ung thư | KOL 4 | collecting | ACTIVE | 40% of outflow is operating cost → `HIGH_OVERHEAD` |
+| 8, 9, 10 | Mùa đông ấm 2026 - Đợt 1/2/3 | KOL 5 | 8, 9 past deadline; 10 open | ACTIVE | Money moved 8 → 9 → 10 by transfers, so 8 and 9 look spent while 85% of what the owner received is still held → `OWNER_HIGH_RETENTION` on party 5 |
+| 11 | Quỹ học bổng Ươm Mầm | org 26 | collecting, extended once | ACTIVE | Receives the completed transfer from 1; target of 5's missing transfer |
+| 12 | Nước sạch cho bản Phìn Hồ | org 25 | deadline 20 days ago | ACTIVE | Fully spent, then **closed in part 2**, then a donation arrives → `MONEY_AFTER_CLOSE` |
+| 13 | Tết ấm 2027 | KOL 3 | starts in 20 days | DRAFT | Account not verified yet (activation demo, can be deleted) |
+| 14 | Mổ tim cho bé Na | KOL 4 | | CANCELLED | Cancelled before activation, no money |
+
+Also for part 2: a donation with the wrong amount (recorded at the bank amount), one with a missing ref code
+(`ANONYMOUS_IN`), and a refund of an anonymous transfer.

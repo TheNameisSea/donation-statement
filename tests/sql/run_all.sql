@@ -5,4 +5,5 @@ SET NAMES utf8mb4;
 SET time_zone = '+07:00';
 SOURCE tests/sql/00_helpers.sql;
 SOURCE tests/sql/test_constraints.sql;
+SOURCE tests/sql/test_seed.sql;
 -- [B] SOURCE tests/sql/test_procedures.sql; test_triggers.sql; ...

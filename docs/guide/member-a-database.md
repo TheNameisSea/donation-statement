@@ -222,7 +222,7 @@
   | Org fund 2 | Transfer to another campaign that never arrives | `TRANSFER_MISMATCH` |
   | Org fund 3 | Budget increased after overspending | `BUDGET_PATCHED` |
   | KOL campaign 4 | 40% spent as operating cost | `HIGH_OVERHEAD` |
-  | KOL with 3 campaigns | Each just under the campaign threshold, but 85% held overall | `OWNER_HIGH_RETENTION` on the owner |
+  | KOL with 3 campaigns | Money moved between the owner's own campaigns (8 → 9 → 10) by transfers, so each past-deadline campaign looks spent, but 85% of what the owner received from donors is still held | `OWNER_HIGH_RETENTION` on the owner (A5: transfers between campaigns of the **same owner** don't count as disbursed) |
   | Closed campaign | A donation arrives after it was closed | `MONEY_AFTER_CLOSE` |
   | Healthy campaign | One 50M outflow split over two projects, with invoice + photo | Fully explained |
   | Two org funds | Completed transfer A → B, both halves paired | No flag; appears on both statements |
