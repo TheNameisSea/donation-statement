@@ -1,0 +1,8 @@
+-- tests/sql/run_all.sql : run after a fresh db/build.sql, from the repo root:
+--   mysql -u root -p donation_statement < tests/sql/run_all.sql
+-- Any line starting with FAIL means the PR is not ready.
+SET NAMES utf8mb4;
+SET time_zone = '+07:00';
+SOURCE tests/sql/00_helpers.sql;
+SOURCE tests/sql/test_constraints.sql;
+-- [B] SOURCE tests/sql/test_procedures.sql; test_triggers.sql; ...
