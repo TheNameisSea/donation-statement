@@ -260,3 +260,21 @@ Full rules: [`docs/design/requirements.md`](docs/design/requirements.md) §4 · 
 - **Status:** Accepted (team, 2026-12-13)
 - **Date:** 2026-12-13
 - **Decision:** A campaign can be CLOSED only when its held balance is 0. Money that still arrives at a CLOSED or CANCELLED campaign is recorded (it is a bank fact) and raises flag `MONEY_AFTER_CLOSE`.
+
+## Added during A3: DDL & concurrency (2026-12-21)
+
+### D-039: Concurrency control with a per-campaign money lock
+- **Status:** Proposed
+- **Date:** 2026-12-21
+- **Context:** The course requires concurrency management, with the situations that need locks named explicitly. The webhook, several managers, admins, auditors and scheduled events write at the same time. Two-session tests on MySQL 8.0.46 showed real races: two concurrent allocations explained 4,000,000 of a 3,000,000 outflow (BR-30 broken), and locking two accounts in opposite order deadlocks.
+- **Decision:** Keep InnoDB's REPEATABLE READ. Readers use plain snapshot reads and never lock. Every write procedure follows the lock rules L1-L6 in [docs/design/concurrency.md](docs/design/concurrency.md):
+  - **money lock:** money operations first `SELECT ... FOR UPDATE` the campaign's `monitored_bank_account` row;
+  - rules are checked on values read with locking reads;
+  - lock order is fixed: account (ascending id) → campaign → bank_transaction → project → organization → kyc_request;
+  - uniqueness races are settled by UNIQUE constraints with a 1062 handler;
+  - events use `GET_LOCK`;
+  - on deadlock (1213) or lock timeout (1205), the procedure rolls back and the web layer retries up to 3 times.
+
+  The 17 situations C-01 to C-17 are listed there with their control.
+- **Consequences:** Money operations of one campaign are serialized, while different campaigns stay parallel. B1/B2 must follow the rules, and each procedure names its C-xx cases. C adds retry and `innodb_lock_wait_timeout = 5`. The demo scripts are in `tests/concurrency/`.
+

@@ -116,6 +116,18 @@ This works because a `UNIQUE` index allows any number of NULLs.
 ### 3.9 Partitioning constraint
 InnoDB partitioned tables cannot have or be referenced by foreign keys, and the partition column must be in every unique key. Only `audit_log` (no FKs; PK `(log_id, changed_at)`) is designed for partitioning by year; the core money tables keep their FKs (D-012).
 
+### 3.10 Ternary relationships: checked and resolved
+The model has **no unresolved ternary relationship**. Every place where three entities meet was checked. In each case, functional dependencies split it into binary relationships, or an associative entity resolves it. A three-key table would only store something twice and could then contradict itself.
+
+| Where three entities meet | Resolved as | Why it is not a true ternary |
+|---|---|---|
+| Donor · Campaign · Bank transaction (a donation) | `payment_intent` (donor M:N campaign, with ref code and expiry) + `bank_transaction.intent_id` (1:1) | `txn → account → campaign` and `intent → donor, campaign`. A `(donor, campaign, txn)` table would repeat the campaign, and the copy could disagree with the account's campaign. |
+| Outflow · Project · Refunded donation | associative entity `outflow_allocation` with an **exclusive arc** (project *or* refunded txn, CHECK BR-31) | Two binary M:N relationships share one table; a row never links all three. |
+| Person · Organization · Role | junction `org_member`, role as an attribute | One role per person per organization: `{org, person} → role`. This would only be ternary if a person could hold several roles in one organization. |
+| Campaign A · Campaign B · Transaction (a transfer) | `account_id` + `counterparty_account_id` FKs, and the `paired_txn_id` self-reference | Each row has one account and one counterparty; the pair links two rows. |
+
+Full FD argument: [normalization.md §6](normalization.md).
+
 ## 4. Scenario walkthroughs
 
 Each scenario must be storable with the tables above. ✓ = where the data lands.

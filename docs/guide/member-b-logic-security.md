@@ -75,6 +75,14 @@ Review the README and the Proposed decisions in DECISION.md, especially the ones
 
 **Write every procedure from the template in [conventions.md §3](conventions.md):** actor first, validate, check permission, then a transaction.
 
+**Concurrency (D-039, required by the course):** every write procedure follows the lock rules in [concurrency.md](../design/concurrency.md) §2:
+- money operations first lock the campaign's `monitored_bank_account` row `FOR UPDATE`;
+- check rules on values read with locking reads;
+- follow the fixed lock order;
+- handle 1062 for uniqueness races.
+
+Put the C-xx situations a procedure handles in its header comment (e.g. `-- Concurrency: C-01, C-02, C-03`). The BR-30/BR-33 triggers in B2 also lock the parent row.
+
 **Helpers first** (`db/procedures/fn_helpers.sql`): `fn_can_manage_campaign(user, campaign)`, `fn_is_authorized(user)`, `fn_config_int(key)`, `fn_config_decimal(key)`. All declared `READS SQL DATA`.
 
 **Procedure groups**
