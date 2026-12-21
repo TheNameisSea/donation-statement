@@ -91,7 +91,7 @@ Examples: `feat/B1-sp-ingest-bank-event`, `docs/A7-design-document`, `decision/D
 `<type>(<task-id>): <what changed, imperative>`
 
 ```
-feat(B2): add trigger blocking UPDATE/DELETE on ledger_entry
+feat(B2): add trigger blocking changes to bank_transaction facts
 fix(C3): handle duplicate webhook delivery
 docs(A2): add data dictionary for campaign tables
 ```

@@ -38,13 +38,13 @@ In MySQL Workbench: File → Open SQL Script → `db/build.sql`. The editor's wo
 
 | Object | Rule | Example |
 |---|---|---|
-| Table | singular, `snake_case` | `ledger_entry`, `campaign` |
+| Table | singular, `snake_case` | `bank_transaction`, `campaign` |
 | Primary key | `<table>_id`, `BIGINT UNSIGNED AUTO_INCREMENT` | `campaign_id` |
 | Foreign key column | same name as the referenced PK | `campaign.owner_party_id → party.party_id` (prefix allowed when a role needs naming) |
-| Constraint | `pk_`, `fk_<table>_<ref>`, `uq_<table>_<cols>`, `chk_<table>_<rule>` | `fk_project_campaign`, `chk_ledger_entry_amount` |
-| Index | `idx_<table>_<cols>` | `idx_ledger_entry_campaign_created` |
+| Constraint | `pk_`, `fk_<table>_<ref>`, `uq_<table>_<cols>`, `chk_<table>_<rule>` | `fk_project_campaign`, `chk_bank_transaction_amount` |
+| Index | `idx_<table>_<cols>` | `idx_bank_transaction_account_occurred` |
 | Procedure / function | `sp_<verb>_<noun>` / `fn_<noun>` | `sp_ingest_bank_event`, `fn_can_manage_campaign` |
-| Trigger | `trg_<table>_<before/after>_<event>` | `trg_ledger_entry_before_update` |
+| Trigger | `trg_<table>_<before/after>_<event>` | `trg_bank_transaction_before_update` |
 | View | `v_<purpose>` | `v_public_statement` |
 | Event | `ev_<purpose>` | `ev_detect_flags` |
 | Procedure parameters | `p_` prefix; local variables `v_` prefix | `p_campaign_id`, `v_balance` |
@@ -138,8 +138,8 @@ DELIMITER ;
 Usage in a test file:
 ```sql
 -- tests/sql/test_constraints.sql
-CALL t_expect_error('amount must be positive',
-  'INSERT INTO ledger_entry (event_id, campaign_id, entry_type, amount) VALUES (1, 1, ''DONATION'', -5)');
+CALL t_expect_error('evidence must reference an existing transaction',
+  'INSERT INTO evidence (txn_id, evidence_type, url, uploaded_by_user_id) VALUES (999999, ''INVOICE'', ''x'', 1)');
 
 CALL t_assert('refund total never exceeds donation',
   (SELECT COUNT(*) FROM v_refund_check WHERE refunded > donated) = 0);

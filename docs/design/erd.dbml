@@ -1,0 +1,415 @@
+// Donation Statement: conceptual/logical ERD (task A1)
+// Render: python docs/design/render_erd.py -> erd.svg (screenshot to erd.png); also opens in dbdiagram.io
+// Types are MySQL 8. CHECK constraints and generated columns are listed in table notes
+// (DBML can't express them); the DDL in A3 implements them.
+// User-reference columns (created_by, reviewed_by, ...) are real FKs to user_account.
+
+Project donation_statement {
+  database_type: 'MySQL'
+  Note: 'Charity cash-flow transparency platform. See docs/design/erd.md for explanations.'
+}
+
+// ───────────────────────── Enums ─────────────────────────
+
+Enum party_type {
+  PERSON
+  ORGANIZATION
+}
+Enum user_role {
+  USER
+  AUDITOR
+  ADMIN
+}
+Enum user_status {
+  ACTIVE
+  LOCKED
+  DEACTIVATED
+}
+Enum kyc_status {
+  PENDING
+  APPROVED
+  REJECTED
+  REVOKED
+}
+Enum member_role {
+  MANAGER
+  MEMBER
+}
+Enum campaign_status {
+  DRAFT
+  ACTIVE
+  CLOSED
+  CANCELLED
+}
+Enum project_status {
+  PLANNED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+Enum txn_direction {
+  "IN"
+  "OUT"
+}
+Enum txn_type {
+  DONATION
+  ANONYMOUS_IN
+  TRANSFER_IN
+  OUTFLOW
+  TRANSFER_OUT
+}
+Enum allocation_purpose {
+  PROJECT_SPEND
+  OPERATING_COST
+  REFUND
+}
+Enum evidence_type {
+  INVOICE
+  RECEIPT
+  PHOTO
+  CONTRACT
+  OTHER
+}
+Enum flag_type {
+  HIGH_RETENTION
+  OWNER_HIGH_RETENTION
+  REPEATED_EXTENSION
+  UNEXPLAINED_OUTFLOW
+  TRANSFER_MISMATCH
+  BUDGET_PATCHED
+  HIGH_OVERHEAD
+  MONEY_AFTER_CLOSE
+}
+Enum flag_severity {
+  LOW
+  MEDIUM
+  HIGH
+}
+Enum flag_status {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+Enum audit_action {
+  INSERT
+  UPDATE
+  DELETE
+}
+Enum config_value_type {
+  INT
+  DECIMAL
+  STRING
+}
+
+// ───────────────────── Parties & identity ─────────────────────
+
+Table party {
+  party_id bigint [pk, increment]
+  party_type party_type [not null]
+  display_name varchar(150) [not null, note: 'Public name']
+  created_at datetime [not null, default: `CURRENT_TIMESTAMP`]
+  indexes {
+    (party_id, party_type) [unique, name: 'uq_party_id_type', note: 'Target of subtype composite FKs (BR-44)']
+  }
+  Note: 'Supertype of person and organization: anyone who can own a campaign (D-010).'
+}
+
+Table person {
+  party_id bigint [pk]
+  party_type party_type [not null, default: 'PERSON', note: 'CHECK (party_type = PERSON)']
+  full_name varchar(150) [not null]
+  date_of_birth date
+  phone_enc varbinary(80) [note: 'IV + AES-256-CBC ciphertext (D-029)']
+  national_id_enc varbinary(80) [note: 'IV + AES-256-CBC ciphertext']
+  national_id_hash char(64) [unique, note: 'SHA-256(pepper + normalized ID), BR-03']
+  Note: 'Subtype of party. National ID and phone are set when the person submits KYC.'
+}
+
+Table organization {
+  party_id bigint [pk]
+  party_type party_type [not null, default: 'ORGANIZATION', note: 'CHECK (party_type = ORGANIZATION)']
+  legal_name varchar(200) [not null]
+  registration_no varchar(50) [not null, unique]
+  address varchar(300)
+  contact_email varchar(254)
+  created_by_user_id bigint [not null]
+  verified_by_user_id bigint [note: 'NULL = not verified yet (BR-05)']
+  verified_at datetime
+  Note: 'Subtype of party. CHECK ((verified_by_user_id IS NULL) = (verified_at IS NULL)).'
+}
+
+Table user_account {
+  user_id bigint [pk, increment]
+  person_party_id bigint [not null, unique, note: 'BR-01']
+  email varchar(254) [not null, unique, note: 'BR-02']
+  password_salt char(32) [not null]
+  password_hash char(64) [not null, note: 'SHA2(salt + password, 256)']
+  role user_role [not null, default: 'USER', note: 'Only system roles (D-027)']
+  status user_status [not null, default: 'ACTIVE']
+  created_at datetime [not null, default: `CURRENT_TIMESTAMP`]
+  last_login_at datetime
+}
+
+Table kyc_request {
+  request_id bigint [pk, increment]
+  person_party_id bigint [not null]
+  document_url varchar(500) [not null, note: 'Link to ID document images']
+  submitted_at datetime [not null, default: `CURRENT_TIMESTAMP`]
+  status kyc_status [not null, default: 'PENDING']
+  reviewed_by_user_id bigint
+  reviewed_at datetime
+  review_note varchar(500)
+  pending_person_id bigint [unique, note: 'Generated column: person_party_id when status = PENDING, else NULL (STORED). UNIQUE allows many NULLs, so at most one pending request per person (BR-04)']
+  indexes {
+    (person_party_id, submitted_at)
+  }
+  Note: 'CHECK ((status = PENDING) = (reviewed_at IS NULL)). Authorized = latest decided request is APPROVED (BR-06).'
+}
+
+Table org_member {
+  org_party_id bigint [not null]
+  person_party_id bigint [not null]
+  member_role member_role [not null, default: 'MEMBER']
+  added_at datetime [not null, default: `CURRENT_TIMESTAMP`]
+  indexes {
+    (org_party_id, person_party_id) [pk]
+  }
+  Note: 'Resolves person M:N organization. At least one MANAGER per organization (BR-07).'
+}
+
+// ───────────────────── Campaigns & budgets ─────────────────────
+
+Table campaign {
+  campaign_id bigint [pk, increment]
+  owner_party_id bigint [not null, note: 'Person or organization (BR-08)']
+  title varchar(200) [not null]
+  description text
+  target_amount decimal(15,0) [note: 'CHECK > 0; NULL = no target']
+  collect_start date [not null]
+  collect_end date [not null]
+  disburse_deadline date [not null]
+  status campaign_status [not null, default: 'DRAFT', note: 'Forward-only transitions (BR-12)']
+  created_by_user_id bigint [not null]
+  created_at datetime [not null, default: `CURRENT_TIMESTAMP`]
+  activated_at datetime
+  closed_at datetime
+  Note: 'CHECK (collect_start <= collect_end AND collect_end <= disburse_deadline) (BR-09). Phase (collecting / disbursing / overdue) is derived from dates, not stored.'
+}
+
+Table campaign_period_history {
+  history_id bigint [pk, increment]
+  campaign_id bigint [not null]
+  old_collect_end date [not null]
+  new_collect_end date [not null]
+  old_disburse_deadline date [not null]
+  new_disburse_deadline date [not null]
+  reason varchar(500) [not null]
+  changed_by_user_id bigint [not null]
+  changed_at datetime [not null, default: `CURRENT_TIMESTAMP`]
+  Note: 'Append-only (D-014, BR-13). Current dates live in campaign; this is the change log.'
+}
+
+Table bank {
+  bank_bin char(6) [pk, note: 'NAPAS BIN, e.g. 970422']
+  short_name varchar(30) [not null, unique, note: 'e.g. MBBank']
+  full_name varchar(200) [not null]
+  Note: 'Lookup table: bank name depends only on BIN (3NF).'
+}
+
+Table monitored_bank_account {
+  account_id bigint [pk, increment]
+  campaign_id bigint [not null, unique, note: '1:1 with campaign (BR-10)']
+  bank_bin char(6) [not null]
+  account_number varchar(20) [not null]
+  holder_name varchar(150) [not null]
+  verified_by_user_id bigint
+  verified_at datetime
+  indexes {
+    (bank_bin, account_number) [unique, name: 'uq_account_never_reused', note: 'BR-10']
+  }
+  Note: 'The dedicated, public campaign account (D-001). Verified by admin before activation (BR-11).'
+}
+
+Table project {
+  project_id bigint [pk, increment]
+  campaign_id bigint [not null]
+  name varchar(200) [not null]
+  description text
+  original_budget decimal(15,0) [not null, note: 'CHECK > 0']
+  status project_status [not null, default: 'PLANNED']
+  created_at datetime [not null, default: `CURRENT_TIMESTAMP`]
+  indexes {
+    (campaign_id, name) [unique]
+  }
+  Note: 'Sub-budget of a campaign (D-009). Current budget = latest budget_revision.new_budget, else original_budget (derived).'
+}
+
+Table budget_revision {
+  revision_id bigint [pk, increment]
+  project_id bigint [not null]
+  old_budget decimal(15,0) [not null]
+  new_budget decimal(15,0) [not null, note: 'CHECK > 0 AND <> old_budget']
+  reason varchar(500) [not null]
+  revised_by_user_id bigint [not null]
+  revised_at datetime [not null, default: `CURRENT_TIMESTAMP`]
+  Note: 'Append-only (D-017, BR-17).'
+}
+
+// ───────────────────── Money ─────────────────────
+
+Table payment_intent {
+  intent_id bigint [pk, increment]
+  ref_code char(10) [not null, unique, note: 'DN + 8 uppercase hex chars, e.g. DN8F3K2A9C (BR-20)']
+  campaign_id bigint [not null]
+  donor_user_id bigint [not null]
+  expected_amount decimal(15,0) [not null, note: 'CHECK > 0; informational only (D-004)']
+  is_anonymous boolean [not null, default: false]
+  created_at datetime [not null, default: `CURRENT_TIMESTAMP`]
+  expires_at datetime [not null, note: 'CHECK > created_at']
+  Note: 'No status column: matched = a transaction references it; expired = expires_at < now (derived).'
+}
+
+Table bank_transaction {
+  txn_id bigint [pk, increment]
+  account_id bigint [not null, note: 'Monitored account = campaign']
+  bank_txn_id varchar(64) [not null]
+  direction txn_direction [not null]
+  amount decimal(15,0) [not null, note: 'CHECK > 0, bank-reported (D-004)']
+  content varchar(500) [note: 'Transfer message as received']
+  counterparty_bank_bin char(6)
+  counterparty_account_enc varbinary(80) [note: 'Encrypted; plaintext used only during ingestion']
+  counterparty_name varchar(150)
+  counterparty_account_id bigint [note: 'Set iff the counterparty is another monitored account']
+  occurred_at datetime [not null]
+  received_at datetime [not null, default: `CURRENT_TIMESTAMP`]
+  txn_type txn_type [not null]
+  intent_id bigint [unique, note: 'BR-20, BR-26']
+  paired_txn_id bigint [unique, note: 'Other half of a transfer (BR-27)']
+  indexes {
+    (account_id, bank_txn_id) [unique, name: 'uq_txn_idempotent', note: 'BR-23']
+    (account_id, occurred_at)
+  }
+  Note: '''
+  Bank facts + our classification in one row (D-031). Facts are immutable; only intent_id/txn_type
+  (DONATION <-> ANONYMOUS_IN) and paired_txn_id are correctable by an auditor (BR-24).
+  CHECKs: type matches direction (BR-25); (txn_type = DONATION) = (intent_id IS NOT NULL) (BR-26);
+  (txn_type IN (TRANSFER_IN, TRANSFER_OUT)) = (counterparty_account_id IS NOT NULL);
+  counterparty_account_id <> account_id; paired_txn_id only on transfers.
+  '''
+}
+
+Table outflow_allocation {
+  allocation_id bigint [pk, increment]
+  txn_id bigint [not null, note: 'Must be an OUTFLOW (BR-29)']
+  purpose allocation_purpose [not null]
+  project_id bigint [note: 'Required iff PROJECT_SPEND']
+  refunded_txn_id bigint [note: 'Required iff REFUND; a DONATION or ANONYMOUS_IN (BR-33)']
+  amount decimal(15,0) [not null, note: 'CHECK > 0; SUM per txn <= outflow amount (BR-30)']
+  description varchar(500)
+  created_by_user_id bigint [not null]
+  created_at datetime [not null, default: `CURRENT_TIMESTAMP`]
+  Note: 'Splits one outflow across projects / operating cost / refunds (D-032). Purpose-field CHECK (BR-31).'
+}
+
+Table evidence {
+  evidence_id bigint [pk, increment]
+  txn_id bigint [not null, note: 'The outflow this supports (BR-34)']
+  evidence_type evidence_type [not null]
+  document_no varchar(64) [note: 'Invoice / receipt number']
+  url varchar(500) [not null]
+  description varchar(300)
+  uploaded_by_user_id bigint [not null]
+  uploaded_at datetime [not null, default: `CURRENT_TIMESTAMP`]
+}
+
+// ───────────────────── Oversight ─────────────────────
+
+Table flag {
+  flag_id bigint [pk, increment]
+  campaign_id bigint
+  party_id bigint [note: 'Owner-level flags']
+  flag_type flag_type [not null]
+  severity flag_severity [not null]
+  details varchar(1000) [not null]
+  status flag_status [not null, default: 'OPEN']
+  created_at datetime [not null, default: `CURRENT_TIMESTAMP`]
+  resolved_by_user_id bigint
+  resolved_at datetime
+  resolution_note varchar(500)
+  open_key varchar(80) [unique, note: 'Generated column: flag_type + target (C<campaign_id> or P<party_id>) when status = OPEN, else NULL (STORED). At most one open flag per target and type (BR-37)']
+  Note: 'CHECK ((campaign_id IS NULL) <> (party_id IS NULL)) (BR-36).'
+}
+
+Table audit_log {
+  log_id bigint [increment]
+  table_name varchar(64) [not null]
+  row_pk varchar(100) [not null]
+  action audit_action [not null]
+  old_data json
+  new_data json
+  db_user varchar(100) [not null, note: 'CURRENT_USER()']
+  app_user_id bigint [note: '@app_user_id; no FK (table is partitioned, D-012)']
+  changed_at datetime(3) [not null]
+  indexes {
+    (log_id, changed_at) [pk, note: 'Partition column must be in the PK']
+    (table_name, row_pk)
+  }
+  Note: 'Append-only. PARTITION BY RANGE (YEAR(changed_at)). No foreign keys.'
+}
+
+Table system_config {
+  config_key varchar(64) [pk]
+  config_value varchar(255) [not null]
+  value_type config_value_type [not null]
+  description varchar(300)
+  updated_by_user_id bigint
+  updated_at datetime
+}
+
+// ───────────────────── Relationships ─────────────────────
+
+// Specialization (disjoint, total): composite FK makes the subtype match party_type (BR-44)
+Ref: person.(party_id, party_type) - party.(party_id, party_type)
+Ref: organization.(party_id, party_type) - party.(party_id, party_type)
+
+Ref: user_account.person_party_id - person.party_id
+Ref: kyc_request.person_party_id > person.party_id
+Ref: org_member.org_party_id > organization.party_id
+Ref: org_member.person_party_id > person.party_id
+
+Ref: campaign.owner_party_id > party.party_id
+Ref: campaign_period_history.campaign_id > campaign.campaign_id
+Ref: monitored_bank_account.campaign_id - campaign.campaign_id
+Ref: monitored_bank_account.bank_bin > bank.bank_bin
+Ref: project.campaign_id > campaign.campaign_id
+Ref: budget_revision.project_id > project.project_id
+
+Ref: payment_intent.campaign_id > campaign.campaign_id
+Ref: payment_intent.donor_user_id > user_account.user_id
+
+Ref: bank_transaction.account_id > monitored_bank_account.account_id
+Ref: bank_transaction.counterparty_account_id > monitored_bank_account.account_id
+Ref: bank_transaction.counterparty_bank_bin > bank.bank_bin
+Ref: bank_transaction.intent_id - payment_intent.intent_id
+Ref: bank_transaction.paired_txn_id - bank_transaction.txn_id
+
+Ref: outflow_allocation.txn_id > bank_transaction.txn_id
+Ref: outflow_allocation.project_id > project.project_id
+Ref: outflow_allocation.refunded_txn_id > bank_transaction.txn_id
+Ref: evidence.txn_id > bank_transaction.txn_id
+
+Ref: flag.campaign_id > campaign.campaign_id
+Ref: flag.party_id > party.party_id
+
+// Who did it (all → user_account)
+Ref: organization.created_by_user_id > user_account.user_id
+Ref: organization.verified_by_user_id > user_account.user_id
+Ref: kyc_request.reviewed_by_user_id > user_account.user_id
+Ref: campaign.created_by_user_id > user_account.user_id
+Ref: campaign_period_history.changed_by_user_id > user_account.user_id
+Ref: monitored_bank_account.verified_by_user_id > user_account.user_id
+Ref: budget_revision.revised_by_user_id > user_account.user_id
+Ref: outflow_allocation.created_by_user_id > user_account.user_id
+Ref: evidence.uploaded_by_user_id > user_account.user_id
+Ref: flag.resolved_by_user_id > user_account.user_id
+Ref: system_config.updated_by_user_id > user_account.user_id
