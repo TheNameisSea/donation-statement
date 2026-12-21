@@ -8,7 +8,7 @@ purpose. **Never load this into a real deployment.**
 |---|---|---|
 | `01_reference.sql` | Banks (NAPAS BIN) and `system_config` thresholds | yes |
 | `02_sample_entities.sql` | People, organizations, KYC, campaigns, accounts, projects, revisions, extensions (A4 part 1) | yes |
-| `03_sample_money.sql` | Donations, outflows, allocations, transfers through B's procedures (A4 part 2, after B1) | yes, once added |
+| `03_sample_money.sql` | 275 bank transactions, 245 payment intents, allocations, evidence, a budget revision and a campaign close (A4 part 2). **Generated** by `tools/gen_sample_money.py` | yes |
 | `generate_bulk.py` + `bulk_load.sql` | ~1M transactions for performance tests (A6) | **no**, run separately |
 
 ## Building with encrypted sample IDs
@@ -67,7 +67,7 @@ Dates are relative to the day you build. `account_id` = `campaign_id`. Part 2 ad
 | 5 | Trường học cho em Hà Giang | org 26 | collecting | ACTIVE | Transfer out to campaign 11 that never arrives → `TRANSFER_MISMATCH` |
 | 6 | Tủ sách cộng đồng | org 27 | disbursing | ACTIVE | Project 12 overspent, then its budget raised → `BUDGET_PATCHED` (revision made in part 2, after the spend) |
 | 7 | Hỗ trợ bệnh nhi ung thư | KOL 4 | collecting | ACTIVE | 40% of outflow is operating cost → `HIGH_OVERHEAD` |
-| 8, 9, 10 | Mùa đông ấm 2026 - Đợt 1/2/3 | KOL 5 | 8, 9 past deadline; 10 open | ACTIVE | Money moved 8 → 9 → 10 by transfers, so 8 and 9 look spent while 85% of what the owner received is still held → `OWNER_HIGH_RETENTION` on party 5 |
+| 8, 9, 10 | Mùa đông ấm 2026 - Đợt 1/2/3 | KOL 5 | 8, 9 past deadline; 10 open | ACTIVE | Money moved 8 → 9 → 10 by transfers, so 8 and 9 look spent while ~90% of what the owner received from donors is still held → `OWNER_HIGH_RETENTION` on party 5 |
 | 11 | Quỹ học bổng Ươm Mầm | org 26 | collecting, extended once | ACTIVE | Receives the completed transfer from 1; target of 5's missing transfer |
 | 12 | Nước sạch cho bản Phìn Hồ | org 25 | deadline 20 days ago | ACTIVE | Fully spent, then **closed in part 2**, then a donation arrives → `MONEY_AFTER_CLOSE` |
 | 13 | Tết ấm 2027 | KOL 3 | starts in 20 days | DRAFT | Account not verified yet (activation demo, can be deleted) |
@@ -75,3 +75,34 @@ Dates are relative to the day you build. `account_id` = `campaign_id`. Part 2 ad
 
 Also for part 2: a donation with the wrong amount (recorded at the bank amount), one with a missing ref code
 (`ANONYMOUS_IN`), and a refund of an anonymous transfer.
+
+## Sample money (A4 part 2)
+
+`03_sample_money.sql` is **generated**: edit `tools/gen_sample_money.py` and run `python db/seed/tools/gen_sample_money.py`.
+The generator uses a fixed random seed, so the output is identical on every run. Before writing, it checks that:
+- no balance ever goes negative;
+- allocations stay within their outflow, and refunds within the refunded transaction (same campaign);
+- transfer pairs are consistent;
+- campaign 12 is at 0 when it closes.
+
+It also writes `tests/sql/test_sample_money.sql`, the expected outcome:
+- the type, intent match and transfer pair of every bank transaction, compared by `bank_txn_id`;
+- one check per scenario above.
+
+The file has two parts:
+1. **Scenario data**: what the bank reports (the webhook payload fields), the donors' payment intents, the managers'
+   allocations and evidence, a budget revision and a campaign close.
+2. **Loader**: currently an **interim direct loader**, because B1's procedures aren't merged yet. It inserts the rows
+   already classified the way `sp_ingest_bank_event` must classify them. When B1 lands, this part becomes a replay of
+   the same events through `sp_create_payment_intent`, `sp_ingest_bank_event`, `sp_allocate_outflow`,
+   `sp_add_evidence`, `sp_revise_budget` and `sp_close_campaign`, with `SET TIMESTAMP` set to each event's time.
+   `test_sample_money.sql` must still pass, so it doubles as B1's acceptance test.
+
+Edge cases included:
+- an anonymous donor;
+- a donation paid with less than promised (recorded at the bank amount);
+- a payment without its ref code (`ANONYMOUS_IN`);
+- a payment made after its intent expired (`ANONYMOUS_IN`, intent left unmatched);
+- a money transfer sent by mistake and refunded in full;
+- a partial refund of a donation;
+- one outflow split over two projects plus operating cost.
