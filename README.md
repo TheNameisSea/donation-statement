@@ -22,7 +22,7 @@ Anyone can open a campaign's statement, look up whether a claimed donation reall
 - **Accounts & roles:** register/login; roles Public, Donor, Authorized Person (KYC-approved), Organization Manager, Auditor, Admin.
 - **Entity management:** create/edit/delete/search with filtering and sorting for organizations, campaigns, projects (sub-budgets), users and KYC requests.
 - **Donation:** create a payment intent and show a VietQR code with a unique ref code; confirm automatically through the bank webhook (mocked for the demo); support anonymous donations.
-- **Ledger:** record incoming/outgoing transactions from the bank feed: donations, anonymous income, spending, inter-campaign transfers, refunds, reversals.
+- **Ledger:** record incoming/outgoing transactions from the bank feed: donations, anonymous income, spending, inter-campaign transfers and refunds. Bank facts are immutable; an auditor can only correct how a transaction was interpreted.
 - **Accountability:** outflow explanations with evidence; budget revisions and campaign period extensions kept as public history.
 - **Transparency:** public campaign statement, donation lookup ("flex checker"), donation trace, budget vs. actual.
 - **Analytics & reporting:** daily/monthly/yearly in/out statistics, running balances and rankings (GROUP BY + window functions), dashboards.
