@@ -59,6 +59,10 @@ The repo is at <https://github.com/TheNameisSea/donation-statement>. The owner (
    - On each checkout, run `SET time_zone = '+07:00'`, `SET @app_user_id = %s` (for B's audit trigger) and `SET @aes_key = …`, `@hash_pepper = …` (for B's encryption functions).
    - **Until B3 is merged (Dec 21)**, point all five `.env` entries at your local dev user. No code changes are needed when the real users arrive.
    - `call_proc(name, args)` wraps `cursor.callproc`, commits, and returns the OUT values. MySQL errors with SQLSTATE `45000` become a `BusinessError(message)` that pages show as a friendly alert; anything else is logged and shown as "Something went wrong".
+   - **Concurrency (D-039, [concurrency.md](../design/concurrency.md) L4-L5):**
+     - On checkout, also run `SET SESSION innodb_lock_wait_timeout = 5`.
+     - If a call fails with error **1213** (deadlock) or **1205** (lock wait timeout), `call_proc` retries the whole call up to 3 times after a short random delay (50-200 ms). Only then does it show "The system is busy, please try again".
+     - Never keep a transaction open across a request or while waiting for the user.
 3. **Auth**
    - Register and login call `sp_register_user` / `sp_login`. Password hashing happens in the DB (B3); never log passwords.
    - After login, load the user's context (role, is_authorized, managed organizations) from B's procedure into the session, and clear the old session first (prevents session fixation).

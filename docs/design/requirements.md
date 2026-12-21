@@ -124,6 +124,7 @@ A single person can be a donor, an authorized person and an org manager at the s
 | NFR-12 | Reproducibility | One script (`db/build.sql`) rebuilds schema, logic, security and sample data on an empty MySQL 8.0.16+ server; running it twice gives the same result. |
 | NFR-13 | Usability | Amounts are shown in VND format (`500.000 ₫`), dates as `dd/mm/yyyy` in UTC+7; Vietnamese text is stored and searched correctly (accent-insensitive search). |
 | NFR-14 | Usability | Every business-rule violation shows the user a readable message, not a database error. |
+| NFR-15 | Concurrency | Concurrent requests never break a business rule: each race in [concurrency.md](concurrency.md) (C-01 to C-17) is prevented by a named lock or constraint. Readers never block the webhook. A deadlock or lock timeout is retried, not shown as a failure (D-039). |
 
 ---
 

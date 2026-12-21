@@ -44,6 +44,7 @@ web/                      Flask app (see web/README.md)
 tests/
   sql/                    00_helpers.sql, test_*.sql, run_all.sql
   security/               privilege tests (connect as each MySQL user)
+  concurrency/            two-session lock demos (run_demo.sh, see design/concurrency.md)
   web/                    pytest: routes, RBAC, webhook, scenarios
 ```
 

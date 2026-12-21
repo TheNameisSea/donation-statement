@@ -162,6 +162,7 @@ Money type: `DECIMAL(15,0)` (VND has no minor unit). Every amount has `CHECK (am
 | Performance evidence | ~1M generated bank transactions; EXPLAIN / timings before vs after |
 | Security | Least-privilege MySQL users per role; AES for national ID / phone / counterparty account; password hashing; prepared statements only |
 | GROUP BY + window functions | Section 6.3 |
+| Concurrency management | Per-campaign money lock (`SELECT ... FOR UPDATE`), fixed lock order, UNIQUE-based idempotency, deadlock retry; 17 named situations ([`design/concurrency.md`](design/concurrency.md), D-039) |
 | Web CRUD + reports | Flask app: entity management, donation flow, dashboards |
 
 ## 9. Out of scope (said honestly in Q&A)
