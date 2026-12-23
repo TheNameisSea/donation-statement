@@ -8,6 +8,7 @@ docs/COMP3030_Final_Group_Project_Fall2026.pdf
 
 # Secrets / local config
 .env
+.mysql-demo/
 *.pem
 *.key
 
