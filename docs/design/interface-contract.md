@@ -400,24 +400,31 @@ Loosely modelled on SePay/Casso, using our own schema. Authenticated via `X-Webh
 
 ---
 
-## 6. Planned Views & Read Procedures (B4 — Upcoming)
+## 6. Views, Summary Table & Read Procedures (B3/B4 — Implemented)
 
 | Object | Kind | Public? | Key Columns / Purpose |
 |---|---|---|---|
-| `v_campaign_balance` | View | Yes | `campaign_id`, `owner_party_id`, `title`, `status`, `target_amount`, `collect_start`, `collect_end`, `disburse_deadline`, `received`, `total_out`, `refunded`, `disbursed`, `held` |
-| `v_public_statement` | View | Yes | `txn_id`, `campaign_id`, `occurred_at`, `direction`, `txn_type`, `amount`, `donor_display` (`"Anonymous"` if anonymous/unmatched), `allocated_amount`, `evidence_count`, `paired_txn_id` |
-| `v_outflow_status` | View | Yes | `txn_id`, `campaign_id`, `amount`, `allocated_amount`, `evidence_count`, `is_fully_explained` |
-| `v_flex_lookup` | View | Yes | `ref_code`, `donor_display`, `campaign_id`, `campaign_title`, `amount`, `occurred_at` |
-| `v_budget_vs_actual` | View | Yes | `project_id`, `campaign_id`, `name`, `original_budget`, `current_budget`, `spent`, `pct_used`, `revision_count` |
+| `v_campaign_balance` | View | Yes | `campaign_id`, `owner_party_id`, `owner_name`, `owner_type`, `title`, `description`, `status`, `target_amount`, `collect_start`, `collect_end`, `disburse_deadline`, `received`, `total_out`, `refunded`, `disbursed`, `held`, `extension_count`, `open_flag_count` |
+| `v_public_statement` | View | Yes | `txn_id`, `campaign_id`, `occurred_at`, `direction`, `txn_type`, `amount`, `content`, `donor_display` (`"Anonymous"` if anonymous/unmatched), `ref_code`, `counterparty_campaign_id`, `paired_txn_id`, `allocated_amount`, `evidence_count`, `is_fully_explained` |
+| `v_outflow_status` | View | Yes | `txn_id`, `campaign_id`, `occurred_at`, `content`, `amount`, `allocated_amount`, `unallocated_amount`, `evidence_count`, `is_fully_explained` |
+| `v_flex_lookup` | View | Yes | `txn_id`, `ref_code`, `donor_display`, `is_anonymous`, `campaign_id`, `campaign_title`, `amount`, `occurred_at` |
+| `v_budget_vs_actual` | View | Yes | `project_id`, `campaign_id`, `name`, `description`, `status`, `original_budget`, `current_budget`, `spent`, `remaining_budget`, `pct_used`, `revision_count` |
 | `v_campaign_history` | View | Yes | Unified timeline of `campaign_period_history` and `budget_revision` |
-| `v_owner_retention` | View | Yes | Owner-level retention aggregated across campaigns (D-013) |
-| `v_flags_open` | View | Summary public / details auditor | Open flags on campaigns and owners |
-| `sp_get_intent_status` | Read proc | Donor / owner | Returns intent metadata + derived status (`MATCHED`/`PENDING`/`EXPIRED`) + `txn_id` if matched |
-| `sp_my_donations` | Read proc | Donor | Lists caller's donations including anonymous ones (D-022) |
-| `sp_trace_donation` | Read proc | Public | Recursive CTE walking `TRANSFER_OUT` graph (depth ≤ 5) to destination campaigns & projects |
-| `sp_report_totals` | Read proc | Public | Daily/monthly/yearly totals (`GROUP BY ... WITH ROLLUP`) |
-| `sp_campaign_running_balance` | Read proc | Public | `SUM() OVER` running balance for a campaign |
-| `sp_rankings` | Read proc | Public | Campaign & owner rankings (`RANK`, `DENSE_RANK`, `ROW_NUMBER`, `LAG`) |
+| `v_owner_retention` | View | Yes | Owner-level retention aggregated across campaigns (D-013), excluding internal transfers |
+| `v_flags_open_public` | View | Yes | Public summary of open flags (no internal detail strings) |
+| `v_flags_open` | View | Auditor / Admin / Analyst | Open flags with full `details` |
+| `v_organization_list` | View | Yes | Public organization list with verification state and member count |
+| `v_audit_log` | View | Auditor / Admin / Analyst | `audit_log` joined with actor display name |
+| `report_daily_campaign` | Summary table | Analyst | `(campaign_id, day, total_in, total_out, n_donations)`, no FKs (D-012), refreshed by `ev_refresh_reports` / `sp_refresh_reports` |
+| `sp_get_kyc_detail` | Read proc | `web_admin` only | `(p_actor_user_id, p_request_id)` — sole decryption boundary (BR-41) |
+| `sp_update_config` | Write proc | `web_admin` only | `(p_actor_user_id, p_config_key, p_config_value)` — validates `INT`/`DECIMAL`/`STRING` |
+| `sp_get_intent_status` | Read proc | Donor / owner / auditor / admin | Returns intent metadata + derived status (`MATCHED`/`PENDING`/`EXPIRED`) + `txn_id` if matched |
+| `sp_my_donations` | Read proc | `web_user` | Lists caller's donations including anonymous ones (D-022) |
+| `sp_trace_donation` | Read proc | `web_public` | Recursive CTE walking `TRANSFER_OUT` graph (depth ≤ 5) to destination campaigns & projects |
+| `sp_report_totals` | Read proc | `web_public` | Daily/monthly/yearly totals (`GROUP BY ... WITH ROLLUP` + `LAG()` MoM change) |
+| `sp_campaign_running_balance` | Read proc | `web_public` | `SUM() OVER` chronological running balance |
+| `sp_rankings` | Read proc | `web_public` | Campaign & non-anonymous donor rankings (`RANK`, `DENSE_RANK`, `ROW_NUMBER`) |
+| `sp_refresh_reports` | Maintenance proc | Event / root | `(p_days_back INT)` guarded by `GET_LOCK('ev_refresh_reports', 0)` (C-17) |
 
 ---
 
@@ -553,3 +560,12 @@ Loosely modelled on SePay/Casso, using our own schema. Authenticated via `X-Webh
 | Money | `Paired transaction not found` |
 | Money | `Transfer pair must be opposite directions, swapped accounts, and same amount` |
 | Money | `Transfer transaction is already paired with another transaction` |
+| Admin / B3 | `Only an active admin can view decrypted KYC details` |
+| Admin / B3 | `Only an active admin can update system config` |
+| Admin / B3 | `Config value is required` |
+| Admin / B3 | `System config value must be an integer` |
+| Admin / B3 | `System config value must be a decimal number` |
+| Read / B4 | `Payment intent not found` |
+| Read / B4 | `You are not allowed to view this payment intent` |
+| Read / B4 | `Only an active user can view their donations` |
+| Read / B4 | `Granularity must be DAILY, MONTHLY, or YEARLY` |
