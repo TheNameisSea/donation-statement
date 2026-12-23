@@ -15,7 +15,41 @@ SOURCE db/schema/01_tables.sql;
 SOURCE db/schema/02_indexes.sql;
 
 -- [B] functions (fn_*.sql)
+SOURCE db/procedures/fn_crypto.sql;
+SOURCE db/procedures/fn_helpers.sql;
+
 -- [B] procedures (sp_*.sql)
+SOURCE db/procedures/sp_register_user.sql;
+SOURCE db/procedures/sp_login.sql;
+SOURCE db/procedures/sp_update_user.sql;
+SOURCE db/procedures/sp_submit_kyc.sql;
+SOURCE db/procedures/sp_review_kyc.sql;
+SOURCE db/procedures/sp_revoke_kyc.sql;
+SOURCE db/procedures/sp_create_organization.sql;
+SOURCE db/procedures/sp_verify_organization.sql;
+SOURCE db/procedures/sp_add_org_member.sql;
+SOURCE db/procedures/sp_remove_org_member.sql;
+SOURCE db/procedures/sp_create_campaign.sql;
+SOURCE db/procedures/sp_update_campaign.sql;
+SOURCE db/procedures/sp_verify_bank_account.sql;
+SOURCE db/procedures/sp_activate_campaign.sql;
+SOURCE db/procedures/sp_extend_period.sql;
+SOURCE db/procedures/sp_close_campaign.sql;
+SOURCE db/procedures/sp_cancel_campaign.sql;
+SOURCE db/procedures/sp_delete_campaign.sql;
+SOURCE db/procedures/sp_create_project.sql;
+SOURCE db/procedures/sp_update_project.sql;
+SOURCE db/procedures/sp_delete_project.sql;
+SOURCE db/procedures/sp_revise_budget.sql;
+SOURCE db/procedures/sp_create_payment_intent.sql;
+SOURCE db/procedures/sp_ingest_bank_event.sql;
+SOURCE db/procedures/sp_allocate_outflow.sql;
+SOURCE db/procedures/sp_update_allocation.sql;
+SOURCE db/procedures/sp_delete_allocation.sql;
+SOURCE db/procedures/sp_add_evidence.sql;
+SOURCE db/procedures/sp_delete_evidence.sql;
+SOURCE db/procedures/sp_correct_transaction.sql;
+
 -- [B] triggers (trg_*.sql)
 -- [B] views (v_*.sql)
 -- [B] events (ev_*.sql)
