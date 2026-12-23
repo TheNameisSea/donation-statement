@@ -1,0 +1,168 @@
+import os
+import re
+from functools import wraps
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from dotenv import load_dotenv
+from flask import Flask, jsonify, request, send_from_directory, session
+from flask_wtf.csrf import CSRFError, CSRFProtect, generate_csrf
+from mysql.connector import Error
+
+from .data import accounts, campaigns
+
+
+BUSINESS_ERRORS = {
+    "EMAIL_TAKEN": "Địa chỉ email này đã được đăng ký.",
+    "LOGIN_FAILED": "Email hoặc mật khẩu không đúng, hoặc tài khoản đã bị khóa.",
+    "DONOR_REQUIRED": "Vui lòng dùng tài khoản người ủng hộ để thực hiện giao dịch.",
+    "REQUEST_PENDING": "Bạn đã có yêu cầu đang chờ duyệt với tên chiến dịch này.",
+    "This campaign is currently closed to donations.": "Chiến dịch này hiện không nhận ủng hộ.",
+    "Donation requests are temporarily unavailable.": "Tạm thời không thể tạo yêu cầu ủng hộ.",
+}
+
+
+def current_user():
+    if "user_id" not in session:
+        return None
+    user = accounts.profile(session["user_id"])
+    if not user:
+        session.clear()
+    return user
+
+
+def login_required(view):
+    @wraps(view)
+    def protected(*args, **kwargs):
+        user = current_user()
+        if not user:
+            return jsonify(error="Vui lòng đăng nhập để tiếp tục."), 401
+        return view(user, *args, **kwargs)
+
+    return protected
+
+
+def session_response(user):
+    session.clear()
+    if user:
+        session["user_id"] = user["id"]
+        session.permanent = "remember" in request.form
+    return jsonify(user=user, csrf=generate_csrf())
+
+
+def create_app():
+    load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+    app = Flask(__name__)
+    app.config.update(SECRET_KEY=os.environ["FLASK_SECRET_KEY"], SESSION_COOKIE_SAMESITE="Lax")
+    CSRFProtect(app)
+
+    @app.after_request
+    def private_api(response):
+        if request.path.startswith("/api/"):
+            response.cache_control.no_store = True
+        return response
+
+    @app.get("/")
+    def index():
+        return send_from_directory(app.root_path, "index.html")
+
+    @app.get("/api/campaigns")
+    def campaign_list():
+        return jsonify(campaigns=campaigns.list_campaigns(), user=current_user(), csrf=generate_csrf())
+
+    @app.post("/api/register")
+    def register():
+        name = request.form.get("name", "").strip()
+        email = request.form.get("email", "").strip().lower()
+        password = request.form.get("password", "")
+        if not 1 <= len(name) <= 150:
+            return jsonify(error="Vui lòng nhập họ và tên, tối đa 150 ký tự."), 400
+        if len(email) > 254 or not re.fullmatch(r"[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+", email):
+            return jsonify(error="Vui lòng nhập địa chỉ email hợp lệ."), 400
+        if not 8 <= len(password) <= 255 or not password.strip():
+            return jsonify(error="Mật khẩu cần có từ 8 đến 255 ký tự."), 400
+        if password != request.form.get("confirm"):
+            return jsonify(error="Mật khẩu xác nhận không khớp."), 400
+        return session_response(accounts.register(name, email, password)), 201
+
+    @app.post("/api/login")
+    def login():
+        email = request.form.get("email", "").strip().lower()
+        password = request.form.get("password", "")
+        if not 1 <= len(email) <= 254 or not 1 <= len(password) <= 255:
+            return jsonify(error="Vui lòng nhập địa chỉ email và mật khẩu."), 400
+        user = accounts.login(email, password)
+        if not user:
+            return jsonify(error=BUSINESS_ERRORS["LOGIN_FAILED"]), 400
+        return session_response(user)
+
+    @app.post("/api/logout")
+    def logout():
+        return session_response(None)
+
+    @app.get("/api/campaign-requests")
+    @login_required
+    def my_requests(user):
+        return jsonify(requests=campaigns.my_requests(user["id"]))
+
+    @app.post("/api/campaign-requests")
+    @login_required
+    def request_campaign(user):
+        title = request.form.get("title", "").strip()
+        description = request.form.get("description", "").strip()
+        target = request.form.get("target", type=int)
+        organization = request.form.get("organization", "").strip()
+        registration = request.form.get("registration", "").strip()
+        document = request.form.get("document", "").strip()
+        if not 1 <= len(title) <= 200 or not 1 <= len(description) <= 5000:
+            return jsonify(error="Vui lòng nhập tên và mô tả chiến dịch hợp lệ."), 400
+        if not target or not 1 <= target < 10**15:
+            return jsonify(error="Mục tiêu phải là số nguyên dương, tối đa 15 chữ số."), 400
+        if len(organization) > 200 or len(registration) > 50 or bool(organization) != bool(registration):
+            return jsonify(error="Vui lòng nhập cả tên và số đăng ký của tổ chức."), 400
+        if document:
+            try:
+                url = urlsplit(document)
+                if len(document) > 500 or url.scheme not in ("http", "https") or not url.hostname:
+                    raise ValueError
+            except ValueError:
+                return jsonify(error="Liên kết tài liệu không hợp lệ."), 400
+        proposal = campaigns.request_campaign(
+            user["id"], title, description, target, organization or None,
+            registration or None, document or None,
+        )
+        return jsonify(proposal), 201
+
+    @app.get("/api/campaigns/<int:campaign_id>/statement")
+    def campaign_statement(campaign_id):
+        page = request.args.get("page", 1, type=int)
+        if not 1 <= page <= 1_000_000 or campaign_id > 2**64 - 1:
+            return jsonify(error="Trang sao kê không hợp lệ."), 400
+        return campaigns.statement(campaign_id, page)
+
+    @app.post("/api/campaigns/<int:campaign_id>/intents")
+    @login_required
+    def create_intent(user, campaign_id):
+        amount = request.form.get("amount", type=int)
+        if not 0 < campaign_id < 2**64 or not amount or not 1 <= amount < 10**15:
+            return jsonify(error="Vui lòng nhập số tiền ủng hộ là số nguyên dương (VNĐ)."), 400
+        intent = campaigns.create_intent(user["id"], campaign_id, amount, "anonymous" in request.form)
+        return jsonify(intent), 201
+
+    @app.errorhandler(CSRFError)
+    def expired_form(error):
+        return jsonify(error="Phiên đã hết hạn. Vui lòng tải lại trang."), 400
+
+    @app.errorhandler(Error)
+    def database_error(error):
+        if error.msg == "SESSION_EXPIRED":
+            session.clear()
+            return jsonify(error="Vui lòng đăng nhập lại."), 401
+        if error.sqlstate == "45000":
+            return jsonify(error=BUSINESS_ERRORS.get(
+                error.msg, "Yêu cầu không đáp ứng điều kiện của chiến dịch."
+            )), 400
+        app.logger.error("MySQL error %s on %s", error.errno, request.path)
+        return jsonify(error="Tạm thời không thể tải dữ liệu chiến dịch. Vui lòng thử lại."), 503
+
+    return app

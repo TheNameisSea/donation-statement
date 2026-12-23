@@ -56,22 +56,26 @@ Password for **every** account: `Demo@2026`
 
 ## Campaigns and the scenario each one carries
 
-Dates are relative to the day you build. `account_id` = `campaign_id`. Part 2 adds the money; A5 raises the flags.
+The collection window runs from `collect_start` through `collect_end`, inclusive. Both dates use the build day (`D = @d0`) as their reference. For a build on 22/12/2026, D−60 is 23/10/2026 and D+20 is 11/01/2027. The disbursement deadline and the final accounting closure (`closed_at`) are separate milestones. Draft and cancelled campaigns show their scheduled dates.
 
-| # | Campaign | Owner | Dates | Status | Scenario (part 2 money → expected result) |
-|---|---|---|---|---|---|
-| 1 | Lũ miền Trung 2026 | org 25 | collecting | ACTIVE | Healthy: donations, a 50M outflow split over projects 1 and 2 with invoice + photo, a partial refund; transfer **to campaign 11** completed (both halves paired) → no flags, fully explained |
-| 2 | Áo ấm cho em vùng cao 2026 | KOL 3 | deadline 60 days ago | ACTIVE | Still holds ~90% → `HIGH_RETENTION` |
-| 3 | Xây cầu dân sinh bản Nà Ngần | KOL 3 | extended 4× (in this file) | ACTIVE | → `REPEATED_EXTENSION` |
-| 4 | Bữa cơm 0 đồng Sài Gòn | KOL 4 | collecting | ACTIVE | Outflows never explained → `UNEXPLAINED_OUTFLOW` |
-| 5 | Trường học cho em Hà Giang | org 26 | collecting | ACTIVE | Transfer out to campaign 11 that never arrives → `TRANSFER_MISMATCH` |
-| 6 | Tủ sách cộng đồng | org 27 | disbursing | ACTIVE | Project 12 overspent, then its budget raised → `BUDGET_PATCHED` (revision made in part 2, after the spend) |
-| 7 | Hỗ trợ bệnh nhi ung thư | KOL 4 | collecting | ACTIVE | 40% of outflow is operating cost → `HIGH_OVERHEAD` |
-| 8, 9, 10 | Mùa đông ấm 2026 - Đợt 1/2/3 | KOL 5 | 8, 9 past deadline; 10 open | ACTIVE | Money moved 8 → 9 → 10 by transfers, so 8 and 9 look spent while ~90% of what the owner received from donors is still held → `OWNER_HIGH_RETENTION` on party 5 |
-| 11 | Quỹ học bổng Ươm Mầm | org 26 | collecting, extended once | ACTIVE | Receives the completed transfer from 1; target of 5's missing transfer |
-| 12 | Nước sạch cho bản Phìn Hồ | org 25 | deadline 20 days ago | ACTIVE | Fully spent, then **closed in part 2**, then a donation arrives → `MONEY_AFTER_CLOSE` |
-| 13 | Tết ấm 2027 | KOL 3 | starts in 20 days | DRAFT | Account not verified yet (activation demo, can be deleted) |
-| 14 | Mổ tim cho bé Na | KOL 4 | | CANCELLED | Cancelled before activation, no money |
+`account_id` = `campaign_id`. Part 2 adds the money and A5 raises the flags.
+
+| # | Campaign | Owner | Opens (collect_start) | Closes (collect_end) | Status | Scenario (part 2 money → expected result) |
+|---|---|---|---|---|---|---|
+| 1 | Lũ miền Trung 2026 | org 25 | D−60 | D+20 | ACTIVE | Healthy: donations, a 50M outflow split over projects 1 and 2 with invoice + photo, a partial refund; transfer **to campaign 11** completed (both halves paired) → no flags, fully explained |
+| 2 | Áo ấm cho em vùng cao 2026 | KOL 3 | D−200 | D−120 | ACTIVE | Still holds ~90% → `HIGH_RETENTION` |
+| 3 | Xây cầu dân sinh bản Nà Ngần | KOL 3 | D−160 | D+20 | ACTIVE | Extended four times → `REPEATED_EXTENSION` |
+| 4 | Bữa cơm 0 đồng Sài Gòn | KOL 4 | D−90 | D+30 | ACTIVE | Outflows never explained → `UNEXPLAINED_OUTFLOW` |
+| 5 | Trường học cho em Hà Giang | org 26 | D−100 | D+15 | ACTIVE | Transfer out to campaign 11 that never arrives → `TRANSFER_MISMATCH` |
+| 6 | Tủ sách cộng đồng | org 27 | D−80 | D−20 | ACTIVE | Project 12 overspent, then its budget raised → `BUDGET_PATCHED` (revision made in part 2, after the spend) |
+| 7 | Hỗ trợ bệnh nhi ung thư | KOL 4 | D−70 | D+30 | ACTIVE | 40% of outflow is operating cost → `HIGH_OVERHEAD` |
+| 8 | Mùa đông ấm 2026 - Đợt 1 | KOL 5 | D−180 | D−120 | ACTIVE | Money moved 8 → 9 → 10 by transfers, so 8 and 9 look spent while ~90% of what the owner received from donors is still held → `OWNER_HIGH_RETENTION` on party 5 |
+| 9 | Mùa đông ấm 2026 - Đợt 2 | KOL 5 | D−150 | D−100 | ACTIVE | Money moved 8 → 9 → 10 by transfers, so 8 and 9 look spent while ~90% of what the owner received from donors is still held → `OWNER_HIGH_RETENTION` on party 5 |
+| 10 | Mùa đông ấm 2026 - Đợt 3 | KOL 5 | D−60 | D+60 | ACTIVE | Money moved 8 → 9 → 10 by transfers, so 8 and 9 look spent while ~90% of what the owner received from donors is still held → `OWNER_HIGH_RETENTION` on party 5 |
+| 11 | Quỹ học bổng Ươm Mầm | org 26 | D−120 | D+45 | ACTIVE | Extended once. Receives the completed transfer from 1; target of 5's missing transfer |
+| 12 | Nước sạch cho bản Phìn Hồ | org 25 | D−120 | D−60 | CLOSED | Fully spent, then **closed in part 2**, then a donation arrives → `MONEY_AFTER_CLOSE` |
+| 13 | Tết ấm 2027 | KOL 3 | D+20 | D+60 | DRAFT | Account not verified yet (activation demo, can be deleted) |
+| 14 | Mổ tim cho bé Na | KOL 4 | D−40 | D+20 | CANCELLED | Cancelled before activation, no money |
 
 Also for part 2: a donation with the wrong amount (recorded at the bank amount), one with a missing ref code
 (`ANONYMOUS_IN`), and a refund of an anonymous transfer.

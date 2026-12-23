@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sao kê thiện nguyện</title>
+    <link rel="stylesheet" href="static/site.css" />
+    <script defer src="static/photos.js"></script>
+    <script defer src="static/account.js"></script>
+    <script defer src="static/site.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="bar">
+        <div class="wrap row">
+          <a href="#contact" aria-label="Liên hệ"
+            ><span class="mail" aria-hidden="true"></span
+            ><span class="mail-address">saoketuthien@gmail.com</span></a
+          >
+          <div class="social">
+            <a href="https://www.facebook.com/" aria-label="Facebook"
+              ><img src="static/images/social0.png" alt=""
+            /></a>
+            <a href="https://www.youtube.com/" aria-label="YouTube"
+              ><img src="static/images/social1.png" alt=""
+            /></a>
+            <a href="https://twitter.com/" aria-label="Twitter"
+              ><img src="static/images/social2.png" alt=""
+            /></a>
+            <a href="https://www.instagram.com/" aria-label="Instagram"
+              ><img src="static/images/social3.png" alt=""
+            /></a>
+          </div>
+          <div id="account"></div>
+        </div>
+      </div>
+      <nav class="wrap row" aria-label="Điều hướng chính">
+        <button id="menu" aria-controls="links" aria-expanded="false">
+          ☰ Danh mục
+        </button>
+        <div class="row" id="links">
+          <a href="#home">Trang chủ</a><a href="#about">Giới thiệu</a
+          ><a href="#causes">Chiến dịch</a><a href="#blog">Tin tức</a>
+        </div>
+        <a class="button" href="#donate">Ủng hộ</a
+        ><a class="open-campaign" href="#request">Mở chiến dịch</a>
+      </nav>
+    </header>
+    <main></main>
+    <section class="wrap contact" id="contact">
+      <small>LIÊN HỆ</small>
+      <h2>Liên hệ với chúng tôi</h2>
+      <p>Bạn có thắc mắc về một chiến dịch hoặc ý tưởng cho chiến dịch mới?</p>
+      <form class="fields" id="message">
+        <input required placeholder="Họ và tên" aria-label="Họ và tên" />
+        <input
+          required
+          type="email"
+          placeholder="Địa chỉ email"
+          aria-label="Địa chỉ email"
+        />
+        <input
+          required
+          class="wide"
+          placeholder="Tiêu đề"
+          aria-label="Tiêu đề"
+        />
+        <textarea
+          required
+          class="wide"
+          placeholder="Nội dung tin nhắn"
+          aria-label="Nội dung tin nhắn"
+          rows="6"
+        ></textarea>
+        <button class="button wide">Gửi tin nhắn</button>
+        <output class="wide"></output>
+      </form>
+    </section>
+    <footer>
+      <div class="wrap grid">
+        <div>
+          <h3>Liên kết nhanh</h3>
+          <a href="#home">Trang chủ</a><a href="#about">Giới thiệu</a
+          ><a href="#request">Mở chiến dịch</a><a href="#causes">Chiến dịch</a
+          ><a href="#blog">Tin tức</a>
+        </div>
+        <div>
+          <h3>Liên hệ</h3>
+          <p>Hà Nội, Việt Nam</p>
+          <a href="#contact">saoketuthien@gmail.com</a>
+        </div>
+        <div>
+          <h3>Đang quyên góp</h3>
+          <div id="urgent"></div>
+        </div>
+      </div>
+      <div class="bottom">
+        <div class="wrap row">
+          <a href="#privacy">Chính sách quyền riêng tư</a
+          ><span>© 2026 Sao kê thiện nguyện</span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

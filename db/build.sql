@@ -18,6 +18,7 @@ SOURCE db/schema/02_indexes.sql;
 -- [B] procedures (sp_*.sql)
 -- [B] triggers (trg_*.sql)
 -- [B] views (v_*.sql)
+SOURCE db/web.sql;
 -- [B] events (ev_*.sql)
 -- [B] security (roles, users, grants)
 
