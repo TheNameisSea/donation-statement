@@ -24,6 +24,19 @@ Trang [Tin tức](http://127.0.0.1:5000/#blog) hiển thị 5 chiến dịch cô
 
 Biểu mẫu liên hệ chỉ được xử lý trong trình duyệt.
 
+## Giả lập ngân hàng (webhook)
+
+Ngân hàng báo giao dịch qua `POST /webhook/bank`. Mỗi lời gọi phải được ký bằng HMAC-SHA256 với `WEBHOOK_SECRET` trong `.env` (D-041, xem [interface-contract.md §5](../docs/design/interface-contract.md)). Chữ ký sai, nội dung bị sửa hoặc dấu thời gian quá 5 phút đều bị từ chối với mã `401`; khi `WEBHOOK_SECRET` vẫn là `change-me`, mọi lời gọi bị từ chối. Webhook kết nối bằng người dùng MySQL `web_webhook`, chỉ được chạy `sp_ingest_bank_event`.
+
+Khi Flask đang chạy, gửi một giao dịch đã ký từ thư mục gốc của dự án. Ghi mã tham chiếu `DN…` của lượt ủng hộ vào `--content` để giao dịch khớp với lượt ủng hộ đó.
+
+```powershell
+python -m web.mock_bank --bin 970436 --account 1031000001 --amount 500000 --content "DN453E4C6C ung ho"
+python -m web.mock_bank --bin 970436 --account 1031000001 --direction OUT --amount 300000 --counterparty-bin 970422 --counterparty-account 5550001111 --counterparty-name "CONG TY VAT TU"
+```
+
+Gửi lại cùng `--txn-id` sẽ nhận `DUPLICATE`: giao dịch chỉ được ghi một lần (D-005).
+
 ## Kiểm tra cơ sở dữ liệu bằng terminal
 
 Khi MySQL đang chạy, mở một terminal khác tại thư mục gốc của dự án và kết nối bằng lệnh sau. Lệnh dùng được trong cả PowerShell và Command Prompt (CMD).

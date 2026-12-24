@@ -287,3 +287,10 @@ Full rules: [`docs/design/requirements.md`](docs/design/requirements.md) §4 · 
 - **Decision (proposed):** Keep proposals in a separate table `campaign_request` (`db/schema/03_campaign_request.sql`), written only by `sp_request_campaign` and read by `sp_my_campaign_requests`, granted to `r_user`. A proposal is not a campaign: nothing public reads it, and it never holds money. An admin review flow (approve → the user completes KYC and creates the campaign with `sp_create_campaign`) is future work.
 - **Consequences:** One extra entity outside the A1 ERD; the ERD, data dictionary and normalization doc must add it if accepted. If rejected, delete the table file, the procedure file and their grants, and remove the "Mở chiến dịch" form from the web app.
 
+### D-041: The bank webhook is authenticated with an HMAC signature
+- **Status:** Proposed
+- **Date:** 2026-12-24
+- **Context:** The peer review noted the webhook had no protection: anyone who can reach `POST /webhook/bank` could invent donations. The interface contract planned a plain `X-Webhook-Secret` header, but a secret sent with every request can be read from logs or proxies and reused, and it does not stop the body from being changed.
+- **Decision (proposed):** The bank sends `X-Webhook-Timestamp` (Unix seconds) and `X-Webhook-Signature: sha256=<HMAC-SHA256(WEBHOOK_SECRET, "<timestamp>." + raw body)>`. The app recomputes it with `hmac.compare_digest`, rejects a timestamp more than 300 s off, and refuses everything while the secret is unset (`change-me`). Only then does it call `sp_ingest_bank_event` as `web_webhook` (BR-22). Replays inside the window are absorbed by idempotency (D-005). This is the scheme real notification services use (for example GitHub and Stripe webhooks).
+- **Consequences:** The mock bank (`python -m web.mock_bank`) signs with the same secret. `interface-contract.md` §5 is updated. The database side is unchanged: grants still allow only `web_webhook` to ingest.
+

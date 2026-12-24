@@ -28,6 +28,17 @@ Anyone can open a campaign's statement, look up whether a claimed donation reall
 - **Analytics & reporting:** daily/monthly/yearly in/out statistics, running balances and rankings (GROUP BY + window functions), dashboards.
 - **Red flags:** high retention after the disbursement deadline, unexplained outflows, repeated extensions, transfer mismatches, overspend patched by budget increases, high overhead.
 
+### Scope: must-have vs. stretch
+
+| Must-have (the graded MVP) | Stretch (only if time allows) |
+|---|---|
+| Schema with full constraints, triggers, procedures, views, roles, encryption, concurrency control | Real bank integration (today: signed mock webhook, D-003) |
+| Donation flow: payment intent → bank webhook → ledger, with idempotent ingestion | Admin and auditor web screens for every entity (the procedures exist; some screens may be SQL-only in the demo) |
+| Public statement, flex checker, donation trace, budget vs. actual | Charts on dashboards (the report queries exist) |
+| Outflow explanations, budget and period history | Organization proposal review flow (D-040) |
+| Red flags (scheduled event) and analytics with GROUP BY + window functions | Monthly/yearly partition maintenance automation |
+| Performance evidence on ≥ 1M transactions | |
+
 ### Non-functional
 - **Integrity:** append-only ledger enforced by triggers; full constraint set (PK/FK/UNIQUE/CHECK); idempotent webhook ingestion.
 - **Security:** least-privilege MySQL roles; AES-encrypted sensitive fields (national ID, phone, bank account numbers); hashed passwords; prepared statements only.
@@ -51,7 +62,7 @@ Only the **system role** is stored (`user_account.role`, one value per account).
 
 The web app connects to MySQL as a different least-privilege user per system role (D-026); campaign ownership and org management are checked inside each stored procedure.
 
-## 🧱 Planned Core Entities
+## 🧱 Core Entities
 
 | Entity | Purpose |
 |---|---|
@@ -72,7 +83,37 @@ The web app connects to MySQL as a different least-privilege user per system rol
 | `audit_log` | Change history |
 | `system_config` | Thresholds for red flags |
 
-Full requirements and ERD: [`docs/design/requirements.md`](docs/design/requirements.md), [`docs/design/erd.md`](docs/design/erd.md).
+### Schema
+
+![ERD](docs/design/erd.png)
+
+- ERD with every relationship and the reasoning: [`docs/design/erd.md`](docs/design/erd.md) (source: [`erd.dbml`](docs/design/erd.dbml))
+- DDL: [`db/schema/01_tables.sql`](db/schema/01_tables.sql) (19 tables, named PK/FK/UNIQUE/CHECK constraints) and [`02_indexes.sql`](db/schema/02_indexes.sql)
+- Every column, type and constraint: [`docs/design/data-dictionary.md`](docs/design/data-dictionary.md); 3NF argument: [`normalization.md`](docs/design/normalization.md)
+- Requirements and business rules: [`docs/design/requirements.md`](docs/design/requirements.md); design document: [`docs/design/design-document.pdf`](docs/design/design-document.pdf)
+
+## 🔐 Security Details
+
+| What | How |
+|---|---|
+| National ID, phone, counterparty account | `AES_ENCRYPT` in `aes-256-cbc` mode with a **random 16-byte IV per value**, stored as IV + ciphertext (`fn_encrypt` / `fn_decrypt`). The key is derived from `AES_KEY` in `.env` and passed per session as `@aes_key`; it is never stored in the database or the repository. Only the admin's KYC review (`sp_get_kyc_detail`) decrypts; public views never expose these fields. |
+| Duplicate national IDs | A random IV makes equal values encrypt differently, so a **keyed hash** `SHA2(pepper + normalized ID)` with `UNIQUE` detects duplicates without revealing the ID (D-029). |
+| Passwords | Salted SHA-256 (random 16-byte salt per account), checked only inside `sp_login`, which gives the same error for a wrong email or password and refuses `LOCKED` or `DEACTIVATED` accounts. |
+| Database access | One MySQL user per system role (D-026). Application users have only `EXECUTE` on their procedures and `SELECT` on views, never direct table writes. |
+| Bank webhook | Each call is signed with **HMAC-SHA256** over a timestamp and the raw body using `WEBHOOK_SECRET`; a wrong signature, changed body or timestamp older than 5 minutes is rejected before the database is touched (D-041). Only `web_webhook` may run `sp_ingest_bank_event`. |
+| Audit | Triggers write every change of mutable data to `audit_log` with old/new values as JSON, the MySQL user **and the logged-in person** (`app_user_id`), plus the auditor's reason for corrections. |
+
+## 🔄 Campaign Lifecycle and Closing
+
+`DRAFT` → `ACTIVE` → `CLOSED`, or `DRAFT`/`ACTIVE` → `CANCELLED`.
+
+- Only a KYC-approved person, or a manager of a verified organization, can create a campaign. It is activated only after an admin verifies its dedicated bank account.
+- The collection period can be extended; every extension, with its reason, is kept in `campaign_period_history`, and too many extensions raise `REPEATED_EXTENSION`.
+- **Closing requires a held balance of 0** (D-038). Leftover money must first leave the account in a way that is explained: spent on a project, refunded to the donor (a `REFUND` allocation), or transferred to another campaign (a paired transfer). Money still held after the disbursement deadline raises `HIGH_RETENTION`.
+- Money that arrives after closing or cancellation is still recorded, because it is a bank fact, and raises `MONEY_AFTER_CLOSE`.
+- A closed campaign's statement, history and flags stay public.
+
+> The `HIGH_RETENTION` and `REPEATED_EXTENSION` checks run in the scheduled red-flag job, which is still being built (task A5); `MONEY_AFTER_CLOSE` and `HIGH_OVERHEAD` already work.
 
 ## 🔧 Tech Stack
 
@@ -80,7 +121,7 @@ Full requirements and ERD: [`docs/design/requirements.md`](docs/design/requireme
 |---|---|
 | Database | **MySQL 8** (stored procedures, triggers, views, events, partitioning, roles) |
 | Backend | Python **Flask** with raw parameterized SQL (no ORM) |
-| Frontend | Jinja2 templates, HTML/CSS, **Chart.js** |
+| Frontend | Single HTML page with vanilla JavaScript, calling the Flask JSON API |
 | Payments | **VietQR** image generation; mock bank webhook (Casso/SePay-style payload) |
 | Testing | SQL test scripts, pytest + Flask test client |
 | Tools | MySQL Workbench, Git/GitHub |
@@ -113,4 +154,11 @@ Detailed task division: [`docs/guide/`](docs/guide/README.md)
 
 ## 🚀 Getting Started
 
-_Coming with the first implementation milestone:_ `db/build.sql` rebuilds the database; `web/README.md` explains how to run the app.
+1. Copy `.env.example` to `.env` and fill in real secrets (never commit `.env`).
+2. Rebuild the database, schema and sample data from an empty MySQL 8 server (passwords and keys are passed as session variables; see [`db/security/README.md`](db/security/README.md) for the full command):
+
+   ```bash
+   mysql -u root -p --init-command="SET @aes_key = UNHEX(SHA2('<AES_KEY>', 256)), @hash_pepper = '<ID_HASH_PEPPER>', @pw_web_public = '...', ..." < db/build.sql
+   ```
+3. Run the SQL tests: `mysql -u root -p donation_statement < tests/sql/run_all.sql` (every test prints PASS or FAIL).
+4. Run the web app and the mock bank: see [`web/README.md`](web/README.md) (in Vietnamese; it is the run guide for the demo, this file is the project overview). Demo accounts are listed in [`db/seed/README.md`](db/seed/README.md).

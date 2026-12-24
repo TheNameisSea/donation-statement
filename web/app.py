@@ -1,5 +1,6 @@
 import os
 import re
+import time
 from functools import wraps
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -9,6 +10,7 @@ from flask import Flask, jsonify, request, send_from_directory, session
 from flask_wtf.csrf import CSRFError, CSRFProtect, generate_csrf
 from mysql.connector import Error
 
+from . import webhook
 from .data import accounts, campaigns
 
 
@@ -60,7 +62,7 @@ def create_app():
     load_dotenv(Path(__file__).resolve().parents[1] / ".env")
     app = Flask(__name__)
     app.config.update(SECRET_KEY=os.environ["FLASK_SECRET_KEY"], SESSION_COOKIE_SAMESITE="Lax")
-    CSRFProtect(app)
+    csrf = CSRFProtect(app)
 
     @app.after_request
     def private_api(response):
@@ -154,6 +156,26 @@ def create_app():
             return jsonify(error="Vui lòng nhập số tiền ủng hộ là số nguyên dương (VNĐ)."), 400
         intent = campaigns.create_intent(user["id"], campaign_id, amount, "anonymous" in request.form)
         return jsonify(intent), 201
+
+    @app.post("/webhook/bank")
+    @csrf.exempt  # server-to-server: the HMAC signature replaces the CSRF token
+    def bank_webhook():
+        body = request.get_data(cache=False)
+        try:
+            webhook.verify(os.getenv("WEBHOOK_SECRET", ""), request.headers.get("X-Webhook-Timestamp"),
+                           request.headers.get("X-Webhook-Signature"), body, int(time.time()))
+            args = webhook.parse(body)
+        except webhook.Rejected as rejected:
+            if rejected.status != 400:
+                app.logger.warning("Webhook rejected from %s: %s", request.remote_addr, rejected.message)
+            return jsonify(error=rejected.message), rejected.status
+        try:
+            return jsonify(campaigns.ingest_bank_event(args))
+        except Error as error:
+            if error.sqlstate == "45000":  # e.g. 'Unknown monitored bank account': retrying will not help
+                return jsonify(error=error.msg), 400
+            app.logger.error("MySQL error %s on webhook", error.errno)
+            return jsonify(error="Database error; please retry"), 500
 
     @app.errorhandler(CSRFError)
     def expired_form(error):

@@ -242,6 +242,7 @@ delivery and then failed with 1062, leaving one row.
 | Row-level ownership | "A KOL edits only their own campaign" can't be a grant; each procedure checks `p_actor_user_id` (e.g. `fn_can_manage_campaign`). |
 | Sensitive data (D-029) | National ID, phone and counterparty account numbers are stored as `IV + AES_ENCRYPT(...)` in `aes-256-cbc` with a random IV; the key comes from `.env` via a session variable and is never committed. A keyed SHA-256 hash of the national ID carries the `UNIQUE` constraint. Only the admin KYC-review procedure decrypts. |
 | Passwords | Random 16-byte salt + `SHA2(salt + password, 256)`. Application-side bcrypt/argon2 would be stronger; documented as a limitation. |
+| Bank webhook (D-041) | `POST /webhook/bank` accepts only calls signed with HMAC-SHA256(`WEBHOOK_SECRET`, timestamp + raw body) and a timestamp within 5 minutes; a forged, altered or stale call gets `401` before any SQL runs. Replays inside the window are absorbed by `UNIQUE (account_id, bank_txn_id)` (D-005), and only `web_webhook` may run `sp_ingest_bank_event` (BR-22). |
 | SQL injection | Parameterized calls only (`cursor.callproc` / placeholders), no SQL built by string concatenation; sort columns from a whitelist. |
 | Immutability | Triggers block changing bank facts and history rows even for root's normal statements; no app account can drop triggers. |
 | Audit | Trigger-based `audit_log` with the MySQL user and the web user (`@app_user_id`), partitioned by year. |
