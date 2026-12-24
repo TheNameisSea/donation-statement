@@ -1,37 +1,29 @@
-import hashlib
-import secrets
+"""Accounts: registration, login and profile through B's procedures.
 
+Passwords are sent to the database, which salts and hashes them (B3: sp_register_user / sp_login,
+SHA2(salt + password, 256)). They are never logged or stored by the app.
+"""
 from .campaigns import call_procedure
 
 
-def new_salt():
-    # The prefix distinguishes scrypt from the 32 hexadecimal characters in the seed.
-    return "s1$" + secrets.token_hex(14)
-
-
-def password_hash(password, salt):
-    if salt.startswith("s1$"):
-        return hashlib.scrypt(
-            password.encode(), salt=salt.encode(), n=32768, r=8, p=3,
-            maxmem=64 * 1024 * 1024, dklen=32,
-        ).hex()
-    return hashlib.sha256((salt + password).encode()).hexdigest()
-
-
 def register(name, email, password):
-    salt = new_salt()
-    args = (name, email, salt, password_hash(password, salt))
-    return call_procedure("sp_web_register", args, "PUBLIC")[0]
+    # full name and public display name start out the same; the user can change the display name later
+    out = call_procedure("sp_register_user", (name, name, email, password, None, None), "PUBLIC", out=True)
+    return profile(out[4])
 
 
 def login(email, password):
-    rows = call_procedure("sp_web_login_salt", (email,), "PUBLIC")
-    salt = rows[0]["salt"] if rows else new_salt()
-    args = (email, password_hash(password, salt))
-    users = call_procedure("sp_web_login", args, "PUBLIC")
-    return users[0] if users else None
+    """The logged-in user's profile, or None when the email/password is wrong or the account is not active."""
+    from mysql.connector import Error
+    try:
+        out = call_procedure("sp_login", (email, password, None, None, None, None), "PUBLIC", out=True)
+    except Error as error:
+        if error.sqlstate == "45000":
+            return None
+        raise
+    return profile(out[2])
 
 
 def profile(user_id):
-    users = call_procedure("sp_web_profile", (user_id,))
-    return users[0] if users else None
+    rows = call_procedure("sp_get_my_profile", (user_id,))
+    return rows[0] if rows else None

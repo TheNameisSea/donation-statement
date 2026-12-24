@@ -278,3 +278,12 @@ Full rules: [`docs/design/requirements.md`](docs/design/requirements.md) §4 · 
   The 17 situations C-01 to C-17 are listed there with their control.
 - **Consequences:** Money operations of one campaign are serialized, while different campaigns stay parallel. B1/B2 must follow the rules, and each procedure names its C-xx cases. C adds retry and `innodb_lock_wait_timeout = 5`. The demo scripts are in `tests/concurrency/`.
 
+## Added during web integration (2026-12-24)
+
+### D-040: Campaign proposals from users who are not yet verified
+- **Status:** Proposed
+- **Date:** 2026-12-24
+- **Context:** The web app (C) lets any logged-in user propose a campaign (title, description, target, optional organization and document) before they have passed KYC or registered a bank account. The A1 design has no place for this: `sp_create_campaign` requires an authorized person or verified organization, campaign dates and the monitored account, and creates a `DRAFT` campaign.
+- **Decision (proposed):** Keep proposals in a separate table `campaign_request` (`db/schema/03_campaign_request.sql`), written only by `sp_request_campaign` and read by `sp_my_campaign_requests`, granted to `r_user`. A proposal is not a campaign: nothing public reads it, and it never holds money. An admin review flow (approve → the user completes KYC and creates the campaign with `sp_create_campaign`) is future work.
+- **Consequences:** One extra entity outside the A1 ERD; the ERD, data dictionary and normalization doc must add it if accepted. If rejected, delete the table file, the procedure file and their grants, and remove the "Mở chiến dịch" form from the web app.
+

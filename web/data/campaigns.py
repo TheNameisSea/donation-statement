@@ -1,11 +1,19 @@
+"""Database access for the web app. No ORM; every value is a bound parameter (conventions.md §5).
+
+Reads use B's public views (v_campaign_balance, v_public_statement); writes call B's procedures.
+One pool per MySQL user (D-026): PUBLIC = web_public for guests, USER = web_user for logged-in users.
+"""
 import os
 import random
 import time
 from contextlib import contextmanager
+from datetime import datetime
 from functools import lru_cache
 
 from mysql.connector import Error
 from mysql.connector.pooling import MySQLConnectionPool
+
+RETRYABLE = (1205, 1213)  # lock wait timeout, deadlock: retry the whole call (D-039 L5)
 
 
 @lru_cache(maxsize=2)
@@ -25,26 +33,55 @@ def pool(role):
 
 
 @contextmanager
-def cursor(role="PUBLIC"):
+def cursor(role="PUBLIC", actor=None):
     connection = pool(role).get_connection()
     try:
         with connection.cursor(dictionary=True) as cur:
-            cur.execute("SET time_zone = '+07:00', innodb_lock_wait_timeout = 5")
+            # @app_user_id lets B's audit triggers record which person made the change (B2)
+            cur.execute("SET time_zone = '+07:00', innodb_lock_wait_timeout = 5, @app_user_id = %s", (actor,))
             yield cur
     finally:
         connection.close()
 
 
+def call_procedure(name, args, role="USER", out=False):
+    """CALL a procedure. Returns its first result set, or with out=True the arguments with OUT values filled in.
+    The actor (first argument of every write procedure) is also set as @app_user_id."""
+    actor = args[0] if role == "USER" and args else None
+    for attempt in range(4):
+        try:
+            with cursor(role, actor) as cur:
+                result = cur.callproc(name, args)
+                if out:
+                    for extra in cur.stored_results():
+                        extra.fetchall()
+                    # a dictionary cursor returns {'sp_x_arg1': ...}; give callers a plain list, in argument order
+                    return list(result.values()) if isinstance(result, dict) else list(result)
+                sets = list(cur.stored_results())
+                return sets[0].fetchall() if sets else []
+        except Error as error:
+            if error.errno not in RETRYABLE or attempt == 3:
+                raise
+            time.sleep(random.uniform(0.05, 0.2))
+
+
 def list_campaigns():
     with cursor() as cur:
         cur.execute("""
-            SELECT campaign_id AS id, title, description, owner, status, collecting,
-                   has_opened, DATE_FORMAT(collect_start, '%Y-%m-%d') AS start_date,
-                   DATE_FORMAT(collect_end, '%d/%m/%Y') AS deadline,
-                   target_amount AS target, donations, incoming, outgoing,
-                   incoming - outgoing AS balance
-            FROM v_web_campaigns
-            ORDER BY collecting DESC, campaign_id
+            SELECT b.campaign_id AS id, b.title, b.description, b.owner_name AS owner, b.status,
+                   (b.status = 'ACTIVE' AND CURDATE() BETWEEN b.collect_start AND b.collect_end) AS collecting,
+                   (b.status IN ('ACTIVE', 'CLOSED') AND b.collect_start <= CURDATE()) AS has_opened,
+                   DATE_FORMAT(b.collect_start, '%Y-%m-%d') AS start_date,
+                   DATE_FORMAT(b.collect_end, '%d/%m/%Y') AS deadline,
+                   b.target_amount AS target, COALESCE(d.donations, 0) AS donations,
+                   b.received AS incoming, b.total_out AS outgoing, b.held AS balance
+            FROM v_campaign_balance b
+            LEFT JOIN (SELECT campaign_id, SUM(amount) AS donations
+                       FROM v_public_statement
+                       WHERE txn_type IN ('DONATION', 'ANONYMOUS_IN')
+                       GROUP BY campaign_id) d ON d.campaign_id = b.campaign_id
+            WHERE b.status <> 'DRAFT' AND b.is_account_verified
+            ORDER BY collecting DESC, b.campaign_id
         """)
         return cur.fetchall()
 
@@ -53,39 +90,33 @@ def statement(campaign_id, page):
     limit = 20
     with cursor() as cur:
         cur.execute("""
-            SELECT DATE_FORMAT(occurred_at, '%d/%m/%Y %H:%i') AS occurred,
-                   txn_type, direction, amount, donor
-            FROM v_web_statement
-            WHERE campaign_id = %s
-            ORDER BY occurred_at DESC, txn_id DESC
+            SELECT DATE_FORMAT(s.occurred_at, '%d/%m/%Y %H:%i') AS occurred,
+                   s.txn_type, s.direction, s.amount, s.donor_display AS donor
+            FROM v_public_statement s
+            JOIN v_campaign_balance b ON b.campaign_id = s.campaign_id
+            WHERE s.campaign_id = %s AND b.status <> 'DRAFT' AND b.is_account_verified
+            ORDER BY s.occurred_at DESC, s.txn_id DESC
             LIMIT %s OFFSET %s
         """, (campaign_id, limit + 1, (page - 1) * limit))
         rows = cur.fetchall()
     return {"entries": rows[:limit], "more": len(rows) > limit}
 
 
-def call_procedure(name, args, role="USER"):
-    for attempt in range(4):
-        try:
-            with cursor(role) as cur:
-                cur.callproc(name, args)
-                result = next(cur.stored_results())
-                return result.fetchall()
-        except Error as error:
-            if error.errno not in (1205, 1213) or attempt == 3:
-                raise
-            time.sleep(random.uniform(0.05, 0.2))
-
-
 def create_intent(user_id, campaign_id, amount, anonymous):
-    return call_procedure("sp_web_create_intent", (user_id, campaign_id, amount, anonymous))[0]
+    out = call_procedure("sp_create_payment_intent", (user_id, campaign_id, amount, anonymous, None, None, None),
+                         out=True)
+    expires = out[6]
+    if isinstance(expires, str):  # the connector may return an OUT DATETIME as text
+        expires = datetime.fromisoformat(expires)
+    return {"ref_code": out[5], "expires_at": expires.strftime("%d/%m/%Y %H:%M:%S")}
 
 
+# Campaign proposals (D-040, proposed)
 def request_campaign(user_id, title, description, target, organization, registration, document):
-    return call_procedure("sp_web_request_campaign", (
+    return call_procedure("sp_request_campaign", (
         user_id, title, description, target, organization, registration, document
     ))[0]
 
 
 def my_requests(user_id):
-    return call_procedure("sp_web_my_requests", (user_id,))
+    return call_procedure("sp_my_campaign_requests", (user_id,))

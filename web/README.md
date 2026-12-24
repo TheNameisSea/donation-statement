@@ -29,12 +29,6 @@ Biểu mẫu liên hệ chỉ được xử lý trong trình duyệt.
 Khi MySQL đang chạy, mở một terminal khác tại thư mục gốc của dự án và kết nối bằng lệnh sau. Lệnh dùng được trong cả PowerShell và Command Prompt (CMD).
 
 ```bat
-mysql --defaults-file="D:\All Python Project\database-project\.mysql-demo\local.ini" donation_statement
-```
-
-Nếu dự án nằm ở thư mục khác, dùng đường dẫn tương đối từ thư mục gốc.
-
-```bat
 mysql --defaults-file=".\.mysql-demo\local.ini" donation_statement
 ```
 
@@ -72,16 +66,15 @@ ORDER BY collect_start DESC, campaign_id DESC;
 SELECT * FROM campaign WHERE campaign_id = 1;
 
 -- Tổng số tiền ủng hộ, tiền nhận, tiền chi và số dư của các chiến dịch công khai
-SELECT campaign_id, title, donations, incoming, outgoing,
-       incoming - outgoing AS balance
-FROM v_web_campaigns;
+SELECT campaign_id, title, received, total_out, refunded, held
+FROM v_campaign_balance;
 ```
 
 ### Xem các khoản ủng hộ đã được ngân hàng ghi nhận
 
 ```sql
-SELECT campaign_id, txn_id, donor, amount, occurred_at
-FROM v_web_statement
+SELECT campaign_id, txn_id, donor_display, amount, occurred_at
+FROM v_public_statement
 WHERE txn_type IN ('DONATION', 'ANONYMOUS_IN')
 ORDER BY occurred_at DESC, txn_id DESC
 LIMIT 20;
@@ -104,8 +97,8 @@ LIMIT 20;
 ### Xem sao kê của một chiến dịch
 
 ```sql
-SELECT txn_id, occurred_at, txn_type, direction, amount, donor
-FROM v_web_statement
+SELECT txn_id, occurred_at, txn_type, direction, amount, donor_display
+FROM v_public_statement
 WHERE campaign_id = 1
 ORDER BY occurred_at DESC, txn_id DESC
 LIMIT 50;
@@ -135,26 +128,17 @@ python -m venv .venv
 Copy-Item .env.example .env
 ```
 
-Cấu hình địa chỉ máy chủ MySQL, cổng, tên cơ sở dữ liệu, thông tin tài khoản truy cập công khai và người dùng, cùng khóa `FLASK_SECRET_KEY` ngẫu nhiên trong tệp `.env` mới. Với cơ sở dữ liệu dự án đã có sẵn, sử dụng lệnh sau để cài đặt các view và thủ tục phục vụ trang web.
+Cấu hình địa chỉ máy chủ MySQL, cổng, tên cơ sở dữ liệu, mật khẩu của các tài khoản `web_public` và `web_user`, cùng khóa `FLASK_SECRET_KEY` ngẫu nhiên trong tệp `.env` mới.
+
+Trang web chỉ gọi các view và thủ tục của phần cơ sở dữ liệu (B): `v_campaign_balance`, `v_public_statement`, `sp_register_user`, `sp_login`, `sp_get_my_profile`, `sp_create_payment_intent`, cùng `sp_request_campaign` và `sp_my_campaign_requests` cho đề xuất chiến dịch (D-040, đang đề xuất). Mật khẩu được băm trong MySQL (B3), ứng dụng không băm hay lưu mật khẩu.
+
+Lệnh sau xóa và tạo lại toàn bộ `donation_statement` (bảng, thủ tục, trigger, view, quyền và dữ liệu mẫu), đồng thời tạo các tài khoản MySQL với mật khẩu giống trong `.env`. Không cần chạy thêm tệp cấp quyền nào khác: quyền được cấp qua các role trong `db/security/01_roles.sql`.
 
 ```powershell
-mysql -u root -p donation_statement -e "source db/web.sql"
+mysql -u root -p --init-command="SET @pw_web_public='<DB_PUBLIC_PASSWORD>', @pw_web_user='<DB_USER_PASSWORD>', @aes_key=UNHEX(SHA2('<AES_KEY>', 256)), @hash_pepper='<ID_HASH_PEPPER>'" -e "source db/build.sql"
 ```
 
-Để tạo cơ sở dữ liệu thử nghiệm mới, lệnh `mysql -u root -p -e "source db/build.sql"` sẽ xóa và tạo lại `donation_statement`, bao gồm các đối tượng phục vụ web và dữ liệu mẫu giả định.
-
-Tạo các tài khoản cục bộ với mật khẩu đã chọn trong `.env`. Cấp quyền sau khi cài đặt hoặc tạo lại cơ sở dữ liệu.
-
-```sql
-CREATE USER IF NOT EXISTS 'web_public'@'localhost' IDENTIFIED BY '<DB_PUBLIC_PASSWORD>';
-CREATE USER IF NOT EXISTS 'web_user'@'localhost' IDENTIFIED BY '<DB_USER_PASSWORD>';
-```
-
-Chạy lệnh cấp quyền sau mỗi lần cài đặt lại các thủ tục. Nếu bạn đã thay đổi tên tài khoản MySQL, hãy điều chỉnh tên tương ứng trong `db/web_grants.sql`.
-
-```powershell
-mysql -u root -p donation_statement -e "source db/web_grants.sql"
-```
+Xem thêm `db/security/README.md` (các tài khoản khác) và `db/seed/README.md` (tài khoản mẫu, kịch bản dữ liệu).
 
 Khi MySQL đang chạy, khởi động Flask bằng lệnh `.\.venv\Scripts\python.exe -m flask --app web.app run`.
 

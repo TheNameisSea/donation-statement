@@ -12,13 +12,19 @@ from mysql.connector import Error
 from .data import accounts, campaigns
 
 
+# SIGNAL messages from B's procedures (docs/design/interface-contract.md, error catalog) -> Vietnamese UI text.
 BUSINESS_ERRORS = {
-    "EMAIL_TAKEN": "Địa chỉ email này đã được đăng ký.",
+    "Email is already registered": "Địa chỉ email này đã được đăng ký.",
     "LOGIN_FAILED": "Email hoặc mật khẩu không đúng, hoặc tài khoản đã bị khóa.",
-    "DONOR_REQUIRED": "Vui lòng dùng tài khoản người ủng hộ để thực hiện giao dịch.",
+    "Only an active user can create a payment intent": "Vui lòng dùng tài khoản đang hoạt động để ủng hộ.",
+    "Campaign is not accepting donations": "Chiến dịch này hiện không nhận ủng hộ.",
+    "Campaign collection period is not open": "Chiến dịch này hiện không nhận ủng hộ.",
+    "Campaign not found": "Không tìm thấy chiến dịch.",
+    "Amount must be positive": "Vui lòng nhập số tiền ủng hộ là số nguyên dương (VNĐ).",
+    "Could not generate a unique reference code; please try again": "Tạm thời không thể tạo mã ủng hộ. Vui lòng thử lại.",
+    "Password must be at least 8 characters": "Mật khẩu cần có từ 8 đến 255 ký tự.",
+    "Valid email address is required": "Vui lòng nhập địa chỉ email hợp lệ.",
     "REQUEST_PENDING": "Bạn đã có yêu cầu đang chờ duyệt với tên chiến dịch này.",
-    "This campaign is currently closed to donations.": "Chiến dịch này hiện không nhận ủng hộ.",
-    "Donation requests are temporarily unavailable.": "Tạm thời không thể tạo yêu cầu ủng hộ.",
 }
 
 
