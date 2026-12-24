@@ -11,6 +11,7 @@ CREATE TRIGGER trg_outflow_allocation_before_insert
 BEFORE INSERT ON outflow_allocation
 FOR EACH ROW
 BEGIN
+    DECLARE v_locked INT DEFAULT 0;  -- target of row-lock reads (so no result set is returned)
     DECLARE v_account_id       BIGINT UNSIGNED DEFAULT NULL;
     DECLARE v_campaign_id      BIGINT UNSIGNED DEFAULT NULL;
     DECLARE v_txn_type         VARCHAR(16) DEFAULT NULL;
@@ -25,13 +26,12 @@ BEGIN
 
     -- Lock bank_transaction row(s) in ascending txn_id order (L3, L6)
     IF NEW.purpose = 'REFUND' AND NEW.refunded_txn_id IS NOT NULL THEN
-        SELECT txn_id
+        SELECT COUNT(*) INTO v_locked
         FROM bank_transaction
         WHERE txn_id IN (NEW.txn_id, NEW.refunded_txn_id)
-        ORDER BY txn_id ASC
         FOR UPDATE;
     ELSE
-        SELECT txn_id
+        SELECT COUNT(*) INTO v_locked
         FROM bank_transaction
         WHERE txn_id = NEW.txn_id
         FOR UPDATE;
@@ -55,8 +55,7 @@ BEGIN
         IF NEW.amount > 0 THEN
             SELECT COALESCE(SUM(amount), 0) INTO v_existing_alloc
             FROM outflow_allocation
-            WHERE txn_id = NEW.txn_id
-            FOR UPDATE;
+            WHERE txn_id = NEW.txn_id;  -- own table: no FOR UPDATE (1442); the parent row lock above serializes writers
 
             IF v_existing_alloc + NEW.amount > v_txn_amount THEN
                 SIGNAL SQLSTATE '45000'
@@ -91,8 +90,7 @@ BEGIN
                 IF NEW.amount > 0 THEN
                     SELECT COALESCE(SUM(amount), 0) INTO v_existing_refund
                     FROM outflow_allocation
-                    WHERE refunded_txn_id = NEW.refunded_txn_id
-                    FOR UPDATE;
+                    WHERE refunded_txn_id = NEW.refunded_txn_id;  -- own table: no FOR UPDATE (1442); the parent row lock above serializes writers
 
                     IF v_existing_refund + NEW.amount > v_ref_amount THEN
                         SIGNAL SQLSTATE '45000'
@@ -108,6 +106,7 @@ CREATE TRIGGER trg_outflow_allocation_before_update
 BEFORE UPDATE ON outflow_allocation
 FOR EACH ROW
 BEGIN
+    DECLARE v_locked INT DEFAULT 0;  -- target of row-lock reads (so no result set is returned)
     DECLARE v_account_id       BIGINT UNSIGNED DEFAULT NULL;
     DECLARE v_campaign_id      BIGINT UNSIGNED DEFAULT NULL;
     DECLARE v_txn_type         VARCHAR(16) DEFAULT NULL;
@@ -122,13 +121,12 @@ BEGIN
 
     -- Lock bank_transaction row(s) in ascending txn_id order (L3, L6)
     IF NEW.purpose = 'REFUND' AND NEW.refunded_txn_id IS NOT NULL THEN
-        SELECT txn_id
+        SELECT COUNT(*) INTO v_locked
         FROM bank_transaction
         WHERE txn_id IN (NEW.txn_id, NEW.refunded_txn_id)
-        ORDER BY txn_id ASC
         FOR UPDATE;
     ELSE
-        SELECT txn_id
+        SELECT COUNT(*) INTO v_locked
         FROM bank_transaction
         WHERE txn_id = NEW.txn_id
         FOR UPDATE;
@@ -151,8 +149,7 @@ BEGIN
             SELECT COALESCE(SUM(amount), 0) INTO v_existing_alloc
             FROM outflow_allocation
             WHERE txn_id = NEW.txn_id
-              AND allocation_id <> OLD.allocation_id
-            FOR UPDATE;
+              AND allocation_id <> OLD.allocation_id;  -- own table: no FOR UPDATE (1442); the parent row lock above serializes writers
 
             IF v_existing_alloc + NEW.amount > v_txn_amount THEN
                 SIGNAL SQLSTATE '45000'
@@ -188,8 +185,7 @@ BEGIN
                     SELECT COALESCE(SUM(amount), 0) INTO v_existing_refund
                     FROM outflow_allocation
                     WHERE refunded_txn_id = NEW.refunded_txn_id
-                      AND allocation_id <> OLD.allocation_id
-                    FOR UPDATE;
+                      AND allocation_id <> OLD.allocation_id;  -- own table: no FOR UPDATE (1442); the parent row lock above serializes writers
 
                     IF v_existing_refund + NEW.amount > v_ref_amount THEN
                         SIGNAL SQLSTATE '45000'

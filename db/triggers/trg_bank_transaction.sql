@@ -21,8 +21,9 @@ BEGIN
         SELECT account_id, counterparty_account_id, txn_type, amount
           INTO v_pair_acct, v_pair_cp_acct, v_pair_type, v_pair_amount
         FROM bank_transaction
-        WHERE txn_id = NEW.paired_txn_id
-        FOR UPDATE;
+        WHERE txn_id = NEW.paired_txn_id;
+        -- No FOR UPDATE here: a trigger may not take locking reads on its own table (error 1442).
+        -- The calling procedure already holds the money lock on both accounts (D-039 L1, L3).
 
         IF v_pair_type IS NULL
            OR v_pair_acct = NEW.account_id
@@ -73,8 +74,9 @@ BEGIN
         SELECT account_id, counterparty_account_id, txn_type, amount
           INTO v_pair_acct, v_pair_cp_acct, v_pair_type, v_pair_amount
         FROM bank_transaction
-        WHERE txn_id = NEW.paired_txn_id
-        FOR UPDATE;
+        WHERE txn_id = NEW.paired_txn_id;
+        -- No FOR UPDATE here: a trigger may not take locking reads on its own table (error 1442).
+        -- The calling procedure already holds the money lock on both accounts (D-039 L1, L3).
 
         IF v_pair_type IS NULL
            OR v_pair_acct = NEW.account_id
