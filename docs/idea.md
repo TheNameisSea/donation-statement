@@ -139,16 +139,18 @@ Money type: `DECIMAL(15,0)` (VND has no minor unit). Every amount has `CHECK (am
 - Rank campaigns/owners by retention, disbursement speed, explained-spend ratio (window functions).
 - Reporting summary table refreshed by MySQL Event Scheduler (materialized view substitute).
 
-## 7. Roles (application + MySQL level)
+## 7. Access levels (application + MySQL level)
 
-| Role | Can do |
-|---|---|
-| Public (not logged in) | Read public views only |
-| Donor | Donate, see own donation history (incl. anonymous ones) |
-| Authorized person | Everything a donor can + manage own campaigns, projects, explanations |
-| Org manager | Manage the organization's members and campaigns |
-| Auditor | Read everything (incl. flags, audit log), resolve flags, correct a wrong intent match or transfer pair (audited); never changes bank facts |
-| Admin | Approve KYC, verify organizations and bank accounts, manage users/config; still cannot UPDATE/DELETE bank transactions |
+Only the system role (`USER`, `AUDITOR`, `ADMIN`) is stored, one per account (D-027). "Authorized person" is a status (latest decided `kyc_request` is `APPROVED`) and "org manager" a membership (`org_member.member_role = MANAGER`), so both are derived, and one person can hold several access levels at once.
+
+| Access level | Determined by | Can do |
+|---|---|---|
+| Public (not logged in) | — | Read public views only |
+| Donor | `role = USER` | Donate, see own donation history (incl. anonymous ones) |
+| Authorized person | derived from `kyc_request` | Everything a donor can + manage own campaigns, projects, explanations |
+| Org manager | derived from `org_member` | Manage the organization's members and campaigns |
+| Auditor | `role = AUDITOR` | Read everything (incl. flags, audit log), resolve flags, correct a wrong intent match or transfer pair (audited); never changes bank facts |
+| Admin | `role = ADMIN` | Approve KYC, verify organizations and bank accounts, manage users/config; still cannot UPDATE/DELETE bank transactions |
 
 ## 8. Mapping to the course rubric
 
