@@ -36,6 +36,8 @@ SET @hash_pepper = %s;          -- from .env ID_HASH_PEPPER (required for KYC na
 | Register / Login / Logout | `sp_register_user`, `sp_login` |
 | Donate page: create QR, poll status | `sp_create_payment_intent`, `sp_get_intent_status` *(B4)* |
 | My donations | `sp_my_donations` *(B4)* |
+| Session profile | `sp_get_my_profile` |
+| Propose a campaign / my proposals | `sp_request_campaign`, `sp_my_campaign_requests` *(D-040, proposed)* |
 | Submit KYC | `sp_submit_kyc` |
 | Admin: review / revoke KYC | `sp_get_kyc_detail` *(B3/B4)*, `sp_review_kyc`, `sp_revoke_kyc` |
 | Organizations: list/search, create, edit, members, verify | `v_organization_list` *(B4)*, `sp_create_organization`, `sp_verify_organization`, `sp_add_org_member`, `sp_remove_org_member` |
@@ -420,6 +422,9 @@ Loosely modelled on SePay/Casso, using our own schema. Authenticated via `X-Webh
 | `sp_update_config` | Write proc | `web_admin` only | `(p_actor_user_id, p_config_key, p_config_value)` — validates `INT`/`DECIMAL`/`STRING` |
 | `sp_get_intent_status` | Read proc | Donor / owner / auditor / admin | Returns intent metadata + derived status (`MATCHED`/`PENDING`/`EXPIRED`) + `txn_id` if matched |
 | `sp_my_donations` | Read proc | `web_user` | Lists caller's donations including anonymous ones (D-022) |
+| `sp_get_my_profile(p_actor_user_id)` | Read proc | `web_user` | One row `id, name, email, role, is_authorized` for an ACTIVE account, else none (the app logs out) |
+| `sp_request_campaign(p_actor_user_id, p_title, p_description, p_target, p_organization, p_registration, p_document)` | Write proc | `web_user` | Stores a PENDING proposal; returns `id`. Errors: `REQUEST_PENDING` (same title already pending), `SESSION_EXPIRED` (D-040, proposed) |
+| `sp_my_campaign_requests(p_actor_user_id)` | Read proc | `web_user` | Caller's proposals: `id, title, target, status, submitted` (D-040, proposed) |
 | `sp_trace_donation` | Read proc | `web_public` | Recursive CTE walking `TRANSFER_OUT` graph (depth ≤ 5) to destination campaigns & projects |
 | `sp_report_totals` | Read proc | `web_public` | Daily/monthly/yearly totals (`GROUP BY ... WITH ROLLUP` + `LAG()` MoM change) |
 | `sp_campaign_running_balance` | Read proc | `web_public` | `SUM() OVER` chronological running balance |

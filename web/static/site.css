@@ -1,0 +1,273 @@
+:root {
+  --gold: #ffaa00;
+  --brown: #47332c;
+  --cream: #f6f4ee;
+  --shadow: 0 4px 5px #0003;
+  font: 16px/1.5 Arial, sans-serif;
+  color: #272321;
+}
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body, h1, h2, h3, fieldset { margin: 0 }
+a { text-decoration: none; color: inherit }
+button, input, select, textarea { font: inherit; color: inherit; border: 0 }
+button { padding: 0; background: none }
+button, select { cursor: pointer }
+img { width: 100%; display: block; object-fit: cover }
+.wrap { width: min(1080px, 88%); margin-inline: auto }
+.row, .social, .actions, .steps { display: flex; align-items: center; justify-content: space-between }
+header { color: var(--cream); background: var(--brown) }
+.bar { background: #594741; letter-spacing: .4px }
+.bar .row { height: 42px }
+.mail { display: inline-block; width: 18px; height: 14px; border: 2px solid; border-radius: 3px; margin-right: 20px; vertical-align: -2px }
+.mail::before { content: ''; display: block; width: 8px; height: 8px; border: solid; border-width: 0 2px 2px 0; transform: translate(2px,-4px) rotate(45deg) }
+.social { gap: 15px; margin-left: auto }
+.social img { width: 25px; border-radius: 50%; box-shadow: var(--shadow) }
+#account { display: flex; align-items: center; gap: 16px; margin-left: 28px; font-size: 14px; font-weight: bold }
+#account a:hover, #account button:hover { text-decoration: underline }
+.signup { padding: 3px 14px; border: 1px solid var(--gold); color: var(--gold); border-radius: 8px }
+#account details { position: relative }
+#account summary { cursor: pointer; display: flex; align-items: center; gap: 8px; list-style: none }
+#account summary::after { content: '▾'; color: var(--gold) }
+.avatar {
+  display: grid; place-items: center; width: 28px; height: 28px;
+  background: var(--gold); color: var(--brown); border-radius: 50%;
+}
+.username { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.account-menu {
+  position: absolute; top: calc(100% + 7px); right: 0; z-index: 4;
+  background: white; color: var(--brown); box-shadow: 0 8px 32px #24150f33;
+  border-radius: 0 0 12px 12px; padding: 20px; width: min(290px, 90vw);
+  overflow-wrap: anywhere;
+}
+.account-menu > * { display: block }
+.account-menu span { font-weight: 400; color: #675f5b; margin: 4px 0 12px }
+.account-menu a, .account-menu button { padding-top: 12px }
+.account-menu a { border-top: 1px solid #e9dfda }
+nav, #links { gap: clamp(18px, 2.5vw, 32px); font-size: 19px; font-weight: 700 }
+nav { height: 70px; position: relative }
+nav a { white-space: nowrap }
+nav .button { margin-left: auto; padding-block: 4px }
+.open-campaign { border: 1px solid var(--gold); padding: 4px 14px; border-radius: 10px }
+#menu { display: none }
+.current:not(.button), nav a:not(.button):hover, footer a:hover, .hero h1 span { color: var(--gold) }
+.button {
+  display: inline-block; padding: 8px 24px; border: 1px solid var(--gold);
+  font-weight: bold; background: var(--gold); color: #070604;
+  border-radius: 10px; box-shadow: var(--shadow); text-align: center;
+}
+.outline { background: transparent }
+.button:hover, .amounts button:hover { background: #ffc044 }
+.hero, .banner {
+  background-image: linear-gradient(#0006,#0006), var(--photo), var(--fallback);
+  background-size: cover;
+  background-position: center;
+  text-align: center; color: var(--cream); box-shadow: var(--shadow);
+}
+.hero {
+  min-height: 580px;
+  padding: 72px 0 70px;
+}
+h1 { font-size: 40px; line-height: 1.5; font-weight: 700; letter-spacing: -.5px }
+.finder { width: min(760px,90%); margin: 25px auto 0; text-align: left }
+#filters { display: grid; grid-template-columns: repeat(3,1fr) .62fr; gap: 20px }
+#filters > * {
+  min-width: 0; height: 34px; border-radius: 24px; padding: 0 16px;
+  font-size: 14px; background-color: var(--cream); color: #787570;
+}
+#filters select {
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 49%, #999 50%), linear-gradient(135deg, #999 49%, transparent 50%);
+  background-position: right 21px center, right 16px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  padding-right: 30px;
+}
+.results { margin: 30px 0 8px; font-size: 19px; text-decoration: underline; text-underline-offset: 4px }
+#tiles { display: grid; grid-template-columns: repeat(4,1fr); gap: 20px }
+#tiles p { grid-column: 1/-1 }
+#tiles a { position: relative; overflow: hidden; border-radius: 10px; box-shadow: var(--shadow); aspect-ratio: 1.33 }
+#tiles img { height: 100%; transition: transform .25s }
+#tiles a:hover img { transform: scale(1.05) }
+#tiles span { position: absolute; inset: auto 0 0; padding: 20px 9px 7px; background: linear-gradient(transparent,#000a); font-size: 13px }
+#more { margin-top: 46px; font-size: 20px; color: var(--gold); text-shadow: 0 1px 3px #000 }
+#more::after { content: '⟶'; margin-left: 20px; display: inline-block; transform: scaleX(1.9); transform-origin: left; margin-right: 20px }
+section, #donation { margin-block: 120px }
+.actions { max-width: 714px; font-size: 28px; line-height: 1.27; text-align: center }
+.actions div { width: 50%; background: #fff8eb; border-radius: 10px; min-height: 285px; padding: 20px; display: grid; justify-items: center; align-content: center; gap: 32px; box-shadow: var(--shadow) }
+.actions div + div { background: #fffafa }
+.actions a { font-size: 20px }
+.heading, .contact { text-align: center }
+.heading { margin-bottom: 76px }
+h2 { font-size: 36px; line-height: 1.2; margin-block: 14px }
+.heading h2::after, .contact h2::after { display: block; content: ''; width: 145px; height: 2px; background: var(--gold); margin: 0 auto }
+h3 { font-size: 23px; margin-top: 24px }
+p { line-height: 1.65; color: #555 }
+.grid, .split, .columns, .fields, .story { display: grid; gap: 64px 24px; grid-template-columns: repeat(3,minmax(0,1fr)) }
+article { display: flex; flex-direction: column }
+article img, .split img, .columns > div > img { border-radius: 10px; box-shadow: var(--shadow); aspect-ratio: 1.1 }
+article p { flex: 1; margin-top: 6px }
+article .row { margin-top: 10px; font-size: 14px }
+article .button { padding: 6px 20px; border-radius: 6px }
+progress { width: 100%; height: 6px; accent-color: var(--gold) }
+small, .story h3 { color: #aa6200; font-weight: bold }
+.photo-credit { display: block; margin-top: 7px; color: #675f5b; font-weight: normal; font-size: 12px }
+.photo-credit a { text-decoration: underline }
+.story, .split, .fields { grid-template-columns: repeat(2,minmax(0,1fr)) }
+.story { text-align: center; gap: 0; background: #fff8eb }
+.story img { height: 100%; max-height: 400px }
+.story div { padding: 55px 20%; align-content: center }
+.story div:nth-child(2), footer { background: #321e17; color: white }
+.story div:nth-child(2) p, footer p { color: inherit }
+.story div:nth-child(2) h3 { color: var(--gold) }
+.split { align-items: center; gap: 10%; max-width: 960px }
+.split h3 { font-size: 18px }
+.banner { min-height: 430px; display: grid; align-content: center }
+.columns > div, .split > *, article, #tiles a { min-width: 0; overflow-wrap: anywhere }
+.entry b { text-align: right }
+#transactions .row:last-child { margin-top: 20px }
+#donation output { color: #993b17 }
+#donation button:disabled { opacity: .65; cursor: wait }
+article .row { flex-wrap: wrap; gap: 6px }
+article a > img { width: 100% }
+article a > h3 { line-height: 1.25 }
+article .row:last-child { margin-top: 18px }
+.columns { grid-template-columns: 2.5fr 1fr; gap: 60px; align-items: start }
+.columns > div > img { aspect-ratio: 1.9 }
+.columns h2 { margin-top: 32px }
+.campaign-dates {
+  display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 12px 0 16px;
+  color: #675f5b; font-size: 14px;
+}
+.campaign-dates time { color: var(--brown); font-weight: bold; white-space: nowrap }
+.news { max-width: 960px; margin-block: 56px 80px }
+.news article {
+  display: grid; grid-template-columns: 32% 1fr; gap: 36px; align-items: center;
+  padding-block: 28px; border-bottom: 1px solid #e9dfda;
+}
+.news article img, .news-preview img { aspect-ratio: 1.5 }
+.news article h3 { margin: 0 }
+.news h3 a:hover, .news-preview h3 a:hover { color: #965500 }
+.news > .button { display: block; width: fit-content; margin: 36px auto 0 }
+.news-preview article > div { display: flex; flex-direction: column; align-items: start; flex: 1 }
+aside { padding: 28px; background: var(--cream); border-radius: 8px }
+aside h3 { margin: 0 0 20px }
+aside a, .entry { display: flex; align-items: center; gap: 12px; background: white; padding: 12px; margin-top: 10px; border-bottom: 1px solid #ddd }
+aside a:hover { color: #ac5500 }
+#urgent img { width: 58px; aspect-ratio: 1 }
+.contact { max-width: 848px }
+.fields { border: 0; gap: 16px; padding: 0; margin: 40px 0 }
+.wide { grid-column: 1/-1 }
+input:not([type=checkbox]), textarea, select { width: 100%; padding: 12px 16px; background: #f5f5f5; border-radius: 6px }
+textarea { resize: vertical }
+label, output { display: block; margin: 16px 0 }
+output { font-size: 14px }
+aside input:not([type=checkbox]), aside select { background: white }
+.amounts { display: flex; flex-wrap: wrap; gap: 6px }
+.amounts button { background: white; border: 1px solid #ddd; padding: 8px }
+.auth-page, .request-page {
+  display: grid; grid-template-columns: 1fr 1fr; margin-block: 64px;
+  color: var(--brown); overflow-wrap: anywhere;
+}
+.auth-page {
+  max-width: 980px; border-radius: 18px; overflow: hidden;
+  box-shadow: 0 6px 32px #47332c1a; border: 1px solid #eee6df;
+}
+.auth-photo { position: relative; min-height: 510px; display: flex; align-items: end }
+.auth-photo img { position: absolute; inset: 0; height: 100% }
+.auth-photo div {
+  position: relative; width: 100%; padding: 100px 9% 48px;
+  color: white; font-size: clamp(25px, 2.7vw, 34px); line-height: 1.25; font-weight: 700;
+  background: linear-gradient(transparent, #21120deb);
+}
+.auth-photo em { color: var(--gold); font-style: normal }
+#auth-form { align-self: center; padding: 38px 10% }
+.auth-page h1, .request-page h1 { font-size: 34px; line-height: 1.25 }
+.auth-page h1::after, .request-page h1::after {
+  content: ''; display: block; width: 64px; height: 3px; margin-top: 10px; background: var(--gold);
+}
+.auth-page p, .request-page p { margin: 12px 0 24px }
+.auth-page label, .request-page label { font-weight: bold; font-size: 15px }
+input[type=checkbox] { accent-color: var(--brown) }
+form label input:not([type=checkbox]), form label textarea { margin-top: 6px; font-weight: normal }
+form :is(input, textarea, select):focus-visible { outline: 2px solid #b26e00; outline-offset: 1px }
+.auth-options { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 18px }
+.auth-options label { font-weight: normal; font-size: 14px; margin: 0; cursor: pointer }
+.auth-page .button, .request-form .button { width: 100%; padding: 11px }
+.auth-page .switch-auth { text-align: center; margin: 20px 0 0 }
+.switch-auth a { font-weight: bold; color: #965500; text-decoration: underline; text-underline-offset: 3px }
+output:empty { display: none }
+output[role=alert] { color: #993b17 }
+button:disabled { opacity: .65; cursor: wait }
+.request-page { gap: 7%; grid-template-columns: minmax(0, 1.5fr) minmax(0,1fr); align-items: start }
+.request-form fieldset { min-width: 0; margin-block: 12px }
+.request-form fieldset label { min-width: 0; margin: 0 }
+.request-history { padding: 0 28px 28px; border-radius: 14px; overflow: hidden; overflow-wrap: anywhere }
+.request-history img { width: calc(100% + 56px); margin: 0 -28px 24px; aspect-ratio: 2 }
+.request-history h2 { font-size: 24px }
+#requests { font-size: 14px }
+#requests > div { border-top: 1px solid #d8cdc6; padding: 16px 0 }
+#requests strong { display: block; margin: 4px 0; font-size: 16px }
+footer .grid { padding-block: 58px }
+footer a { display: block; margin-top: 12px }
+#urgent a { display: flex; align-items: center; gap: 12px }
+.bottom { background: var(--cream); color: var(--brown); padding: 18px 0; font-size: 14px }
+.bottom a { margin: 0 }
+.bottom .row { gap: 12px; flex-wrap: wrap }
+@media(max-width: 1100px) {
+  nav, #links { gap: 22px; font-size: 16px }
+  .grid { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .columns { gap: 24px; grid-template-columns: 2fr 1fr }
+}
+@media(max-width: 900px) {
+  .social { display: none }
+  .auth-page, .request-page { grid-template-columns: minmax(0,1fr); max-width: 600px; gap: 0; margin-block: 36px }
+  .auth-photo { min-height: 0 }
+  .auth-photo div { font-size: 23px; padding: 64px 8% 22px }
+  #auth-form { padding: 28px 8% }
+  .request-page { gap: 32px }
+  #menu { display: block }
+  #links { position: absolute; z-index: 2; top: 100%; left: -7%; right: -7%; background: var(--brown); flex-direction: column; padding: 16px 0 30px }
+  #menu[aria-expanded=false] + #links { display: none }
+  .split, .columns { grid-template-columns: 1fr; gap: 32px }
+  .story div { padding: 28px }
+  #tiles, #filters { gap: 12px }
+  .actions { font-size: 22px }
+  .actions a { font-size: 16px; padding-inline: 12px }
+  section, #donation { margin-block: 70px }
+}
+@media(max-width: 640px) {
+  .news { margin-block: 16px 48px }
+  .news article { grid-template-columns: 1fr; gap: 18px }
+  .bar, nav, #links { font-size: clamp(12px,3.7vw,14px) }
+  nav { gap: 12px; height: 60px }
+  nav .button { padding: 6px 12px }
+  #account { margin: 0; gap: 10px; font-size: inherit }
+  .signup { padding: 3px 8px }
+  .username { max-width: 27vw }
+  .open-campaign { padding-inline: 8px }
+  .auth-page h1, .request-page h1 { font-size: 28px }
+  .mail { margin-right: 8px }
+  .hero { padding: 45px 0; min-height: 0 }
+  h1 { font-size: clamp(23px,6.8vw,34px) }
+  h2 { font-size: 29px }
+  .banner { min-height: 260px }
+  #filters, #tiles { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .results { margin-top: 20px }
+  #more { margin-top: 26px }
+  .actions { font-size: 18px }
+  .actions div { min-height: 205px; padding: 12px; gap: 18px }
+  .actions a { font-size: 14px }
+  .grid, .fields, .story { grid-template-columns: minmax(0,1fr); gap: 24px }
+  .story { gap: 0 }
+  .story div:nth-child(3) { order: 1 }
+  .heading { margin-bottom: 32px }
+  .bottom { font-size: 12px }
+}
+@media(max-width: 410px) {
+  .mail-address { display: none }
+  .bar .row > a { padding-block: 10px }
+  #account { gap: 18px; font-size: 14px }
+  .username { max-width: 48vw }
+  .auth-photo div { font-size: 6vw }
+}

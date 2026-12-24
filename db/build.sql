@@ -13,6 +13,7 @@ SET time_zone = '+07:00';
 -- [A] schema
 SOURCE db/schema/01_tables.sql;
 SOURCE db/schema/02_indexes.sql;
+SOURCE db/schema/03_campaign_request.sql;   -- D-040 (proposed)
 
 -- [B] functions (fn_*.sql)
 SOURCE db/procedures/fn_crypto.sql;
@@ -57,6 +58,8 @@ SOURCE db/procedures/sp_trace_donation.sql;
 SOURCE db/procedures/sp_report_totals.sql;
 SOURCE db/procedures/sp_campaign_running_balance.sql;
 SOURCE db/procedures/sp_rankings.sql;
+SOURCE db/procedures/sp_get_my_profile.sql;
+SOURCE db/procedures/sp_campaign_request.sql;  -- D-040 (proposed)
 
 -- [B] triggers (trg_*.sql)
 SOURCE db/triggers/trg_bank_transaction.sql;
