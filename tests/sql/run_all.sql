@@ -8,3 +8,6 @@ SOURCE tests/sql/test_constraints.sql;
 SOURCE tests/sql/test_seed.sql;
 SOURCE tests/sql/test_sample_money.sql;
 -- [B] SOURCE tests/sql/test_procedures.sql; test_triggers.sql; ...
+SOURCE tests/sql/test_procedures.sql;
+SOURCE tests/sql/test_triggers.sql;
+SOURCE tests/sql/test_views_analytics.sql;
