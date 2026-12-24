@@ -313,11 +313,12 @@ sql = [f"""-- db/seed/03_sample_money.sql : sample money, task A4 part 2. DEMO D
 -- managers' allocations and evidence, and two actions (a budget revision, a campaign close). Times are offsets in
 -- seconds from the build day @d0. Section 2 loads that data.
 --
--- INTERIM LOADER (until B1 is merged): section 2 inserts the rows directly, classified exactly as
--- sp_ingest_bank_event must classify them (expected_type, intent, pair). When B1 lands, section 2 is replaced by
--- replaying the same events through sp_create_payment_intent / sp_ingest_bank_event / sp_allocate_outflow /
--- sp_add_evidence / sp_revise_budget / sp_close_campaign (with SET TIMESTAMP to each event's time), and
--- tests/sql/test_sample_money.sql must still pass. Those tests are then B1's acceptance tests.
+-- Section 2 REPLAYS that data through the real procedures, exactly as the mock bank and the web app will:
+-- sp_create_payment_intent, sp_ingest_bank_event, sp_allocate_outflow, sp_add_evidence, sp_revise_budget and
+-- sp_close_campaign, in time order, with SET TIMESTAMP at each step's time (so NOW() inside the procedures is the
+-- historical time). Nothing is inserted directly, so the sample data can never break a business rule.
+-- Any failed step stops the build. tests/sql/test_sample_money.sql checks the result (B1's acceptance tests).
+-- Ref codes come from sp_create_payment_intent, so they differ between builds; everything else is identical.
 --
 -- {len(events)} bank transactions, {len(intents)} payment intents, {len(allocs)} allocations, {len(evidence)} evidence items.
 
@@ -361,55 +362,118 @@ INSERT INTO seed_action VALUES
 """]
 
 sql.append("""
--- ───────────────────── 2. Interim loader (direct inserts; see header) ─────────────────────
--- Ref codes: deterministic 'DN' + 8 hex chars per intent (the procedure will generate random ones).
-INSERT INTO payment_intent (intent_id, ref_code, campaign_id, donor_user_id, expected_amount, is_anonymous, created_at, expires_at)
-SELECT k, CONCAT('DN', UPPER(LPAD(HEX((k * 2654435761) % 4294967296), 8, '0'))), campaign_id, donor_user_id,
-       expected_amount, is_anonymous,
-       TIMESTAMP(@d0) + INTERVAL created_off SECOND, TIMESTAMP(@d0) + INTERVAL expires_off SECOND
-FROM seed_intent;
+-- ───────────────────── 2. Replay through the procedures ─────────────────────
+DROP TABLE IF EXISTS tmp_replay_log, tmp_seq_map, tmp_intent_map;
+CREATE TABLE tmp_replay_log (step INT AUTO_INCREMENT PRIMARY KEY, kind VARCHAR(20), ref INT, errno INT, msg TEXT);
+CREATE TABLE tmp_seq_map (seq INT PRIMARY KEY, txn_id BIGINT UNSIGNED, result VARCHAR(16));
+CREATE TABLE tmp_intent_map (k INT PRIMARY KEY, intent_id BIGINT UNSIGNED, ref_code CHAR(10));
 
-UPDATE seed_event e JOIN payment_intent i ON e.content LIKE CONCAT('{REF:', i.intent_id, '}%')
-SET e.content = REPLACE(e.content, CONCAT('{REF:', i.intent_id, '}'), i.ref_code);
+-- One timeline; at equal times: intent, bank event, allocation, evidence, action.
+DROP TEMPORARY TABLE IF EXISTS seed_timeline;
+CREATE TEMPORARY TABLE seed_timeline (off INT, prio INT, kind VARCHAR(20), ref INT, KEY (off, prio, ref));
+ALTER TABLE seed_alloc ADD COLUMN id INT AUTO_INCREMENT PRIMARY KEY;
+ALTER TABLE seed_evidence ADD COLUMN id INT AUTO_INCREMENT PRIMARY KEY;
+ALTER TABLE seed_action ADD COLUMN id INT AUTO_INCREMENT PRIMARY KEY;
+INSERT INTO seed_timeline SELECT created_off,  1, 'INTENT',   k   FROM seed_intent;
+INSERT INTO seed_timeline SELECT occurred_off, 2, 'EVENT',    seq FROM seed_event;
+INSERT INTO seed_timeline SELECT created_off,  3, 'ALLOC',    id  FROM seed_alloc;
+INSERT INTO seed_timeline SELECT uploaded_off, 4, 'EVIDENCE', id  FROM seed_evidence;
+INSERT INTO seed_timeline SELECT action_off,   5, 'ACTION',   id  FROM seed_action;
 
--- txn_id = seq (events are in time order). The counterparty account number is encrypted with a per-row IV,
--- exactly as ingestion does (D-029); without @aes_key it stays NULL.
-ALTER TABLE seed_event ADD COLUMN iv VARBINARY(16);
-UPDATE seed_event SET iv = RANDOM_BYTES(16);
-INSERT INTO bank_transaction (txn_id, account_id, bank_txn_id, direction, amount, content, counterparty_bank_bin,
-                              counterparty_account_enc, counterparty_name, counterparty_account_id, occurred_at, received_at,
-                              txn_type, intent_id, paired_txn_id)
-SELECT seq, account_id, bank_txn_id, direction, amount, content, cp_bank_bin,
-       IF(@aes_key IS NULL, NULL, CONCAT(iv, AES_ENCRYPT(cp_account, @aes_key, iv))),
-       cp_name, expected_cp_account_id,
-       TIMESTAMP(@d0) + INTERVAL occurred_off SECOND, TIMESTAMP(@d0) + INTERVAL (occurred_off + 2) SECOND,
-       expected_type, expected_intent_k, expected_pair_seq
-FROM seed_event ORDER BY seq;
+DROP PROCEDURE IF EXISTS tmp_replay_money;
+DELIMITER //
+CREATE PROCEDURE tmp_replay_money()
+BEGIN
+    DECLARE done BOOLEAN DEFAULT FALSE;
+    DECLARE v_off, v_ref INT;
+    DECLARE v_kind VARCHAR(20);
+    DECLARE cur CURSOR FOR SELECT off, kind, ref FROM seed_timeline ORDER BY off, prio, ref;
+    DECLARE CONTINUE HANDLER FOR NOT FOUND SET done = TRUE;
+    OPEN cur;
+    steps: LOOP
+        FETCH cur INTO v_off, v_kind, v_ref;
+        IF done THEN LEAVE steps; END IF;
+        SET SESSION timestamp = UNIX_TIMESTAMP(TIMESTAMP(@d0) + INTERVAL v_off SECOND);
+        BEGIN
+            DECLARE v_errno INT DEFAULT 0;
+            DECLARE v_msg TEXT;
+            DECLARE CONTINUE HANDLER FOR SQLEXCEPTION
+                GET DIAGNOSTICS CONDITION 1 v_errno = MYSQL_ERRNO, v_msg = MESSAGE_TEXT;
+            IF v_kind = 'INTENT' THEN
+                -- the donor scans the QR: the procedure generates the ref code
+                SELECT donor_user_id, campaign_id, expected_amount, is_anonymous INTO @app_user_id, @c, @a, @an
+                FROM seed_intent WHERE k = v_ref;
+                CALL sp_create_payment_intent(@app_user_id, @c, @a, @an, @iid, @ref, @exp);
+                IF v_errno = 0 THEN INSERT INTO tmp_intent_map VALUES (v_ref, @iid, @ref); END IF;
+            ELSEIF v_kind = 'EVENT' THEN
+                -- the bank's webhook: the payload fields of D-005 / interface-contract.md
+                SET @app_user_id = NULL;
+                SELECT e.bank_txn_id, a.bank_bin, a.account_number, e.direction, e.amount,
+                       IF(m.k IS NULL, e.content, REPLACE(e.content, CONCAT('{REF:', m.k, '}'), m.ref_code)),
+                       e.cp_bank_bin, e.cp_account, e.cp_name, TIMESTAMP(@d0) + INTERVAL e.occurred_off SECOND
+                  INTO @b, @bin, @acc, @dir, @amt, @content, @cpbin, @cpacc, @cpname, @occ
+                FROM seed_event e
+                JOIN monitored_bank_account a ON a.account_id = e.account_id
+                LEFT JOIN tmp_intent_map m ON e.content LIKE CONCAT('{REF:', m.k, '}%')
+                WHERE e.seq = v_ref;
+                CALL sp_ingest_bank_event(@b, @bin, @acc, @dir, @amt, @content, @cpbin, @cpacc, @cpname, @occ, @res, @tid);
+                IF v_errno = 0 THEN INSERT INTO tmp_seq_map VALUES (v_ref, @tid, @res); END IF;
+            ELSEIF v_kind = 'ALLOC' THEN
+                SELECT s.actor_user_id, m.txn_id, s.purpose, s.project_id, r.txn_id, s.amount, s.description
+                  INTO @app_user_id, @tid, @pur, @pid, @rid, @amt, @d
+                FROM seed_alloc s
+                JOIN tmp_seq_map m ON m.seq = s.txn_seq
+                LEFT JOIN tmp_seq_map r ON r.seq = s.refunded_seq
+                WHERE s.id = v_ref;
+                CALL sp_allocate_outflow(@app_user_id, @tid, @pur, @pid, @rid, @amt, @d, @aid);
+            ELSEIF v_kind = 'EVIDENCE' THEN
+                SELECT s.actor_user_id, m.txn_id, s.evidence_type, s.document_no, s.url, s.description
+                  INTO @app_user_id, @tid, @et, @doc, @url, @d
+                FROM seed_evidence s JOIN tmp_seq_map m ON m.seq = s.txn_seq
+                WHERE s.id = v_ref;
+                CALL sp_add_evidence(@app_user_id, @tid, @et, @doc, @url, @d, @vid);
+            ELSE
+                SELECT kind, actor_user_id, campaign_id, project_id, new_budget, reason
+                  INTO @k, @app_user_id, @c, @pid, @nb, @r
+                FROM seed_action WHERE id = v_ref;
+                IF @k = 'REVISE_BUDGET' THEN
+                    CALL sp_revise_budget(@app_user_id, @pid, @nb, @r, @rev);
+                ELSE
+                    CALL sp_close_campaign(@app_user_id, @c);
+                END IF;
+            END IF;
+            IF v_errno <> 0 THEN
+                INSERT INTO tmp_replay_log (kind, ref, errno, msg) VALUES (v_kind, v_ref, v_errno, v_msg);
+            END IF;
+        END;
+    END LOOP;
+    CLOSE cur;
+    SET SESSION timestamp = DEFAULT;
+    SET @app_user_id = NULL;
+    IF EXISTS (SELECT 1 FROM tmp_replay_log) THEN
+        SELECT CONCAT('FAILED step ', kind, ' #', ref, ': ', errno, ' ', msg) AS seed_error FROM tmp_replay_log;
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Sample money replay failed; see the seed_error rows above';
+    END IF;
+END //
+DELIMITER ;
 
-INSERT INTO outflow_allocation (txn_id, purpose, project_id, refunded_txn_id, amount, description, created_by_user_id, created_at)
-SELECT txn_seq, purpose, project_id, refunded_seq, amount, description, actor_user_id, TIMESTAMP(@d0) + INTERVAL created_off SECOND
-FROM seed_alloc;
+-- Ingestion encrypts counterparty accounts and needs @aes_key. If the builder did not pass one (db/seed/README.md),
+-- use a random key for this build only, so the build still works; those ciphertexts can then never be decrypted.
+SET @seed_ephemeral_key = (@aes_key IS NULL);
+SET @aes_key = IFNULL(@aes_key, RANDOM_BYTES(32));
+SELECT IF(@seed_ephemeral_key,
+          'NOTE  @aes_key not set: sample counterparty accounts encrypted with a throwaway key (see db/seed/README.md)',
+          'OK    sample counterparty accounts encrypted with your @aes_key') AS seed_note;
 
-INSERT INTO evidence (txn_id, evidence_type, document_no, url, description, uploaded_by_user_id, uploaded_at)
-SELECT txn_seq, evidence_type, document_no, url, description, actor_user_id, TIMESTAMP(@d0) + INTERVAL uploaded_off SECOND
-FROM seed_evidence;
+CALL tmp_replay_money();
+DROP PROCEDURE tmp_replay_money;
+SET @aes_key = IF(@seed_ephemeral_key, NULL, @aes_key);
 
--- Budget revision (always from the project's current budget), then the campaign close.
-INSERT INTO budget_revision (project_id, old_budget, new_budget, reason, revised_by_user_id, revised_at)
-SELECT a.project_id,
-       COALESCE((SELECT r.new_budget FROM budget_revision r WHERE r.project_id = a.project_id
-                 ORDER BY r.revised_at DESC LIMIT 1), p.original_budget),
-       a.new_budget, a.reason, a.actor_user_id, TIMESTAMP(@d0) + INTERVAL a.action_off SECOND
-FROM seed_action a JOIN project p ON p.project_id = a.project_id
-WHERE a.kind = 'REVISE_BUDGET';
-
-UPDATE campaign c JOIN seed_action a ON a.campaign_id = c.campaign_id AND a.kind = 'CLOSE_CAMPAIGN'
-SET c.status = 'CLOSED', c.closed_at = TIMESTAMP(@d0) + INTERVAL a.action_off SECOND;
-
-SELECT CONCAT('OK    sample money loaded (interim direct loader): ', COUNT(*), ' bank transactions') AS seed_note
+SELECT CONCAT('OK    sample money replayed through the procedures: ', COUNT(*), ' bank transactions') AS seed_note
 FROM bank_transaction;
 
-DROP TEMPORARY TABLE seed_intent, seed_event, seed_alloc, seed_evidence, seed_action;
+DROP TABLE tmp_replay_log, tmp_seq_map, tmp_intent_map;
+DROP TEMPORARY TABLE seed_timeline, seed_intent, seed_event, seed_alloc, seed_evidence, seed_action;
 """)
 
 with open(OUT, "w", encoding="utf-8", newline="\n") as f:
@@ -422,7 +486,7 @@ exp_rows = [dict(b=e["bank_txn_id"], a=e["acct"], ty=e["type"], m=1 if e["intent
                  p=pair_btid[e["pair"]] if e["pair"] else None, c=e["cp_id"]) for e in events]
 test = f"""-- tests/sql/test_sample_money.sql : expected outcome of the sample money (db/seed/03_sample_money.sql).
 -- GENERATED by db/seed/tools/gen_sample_money.py together with the seed. Edit the generator, not this file.
--- Valid for the interim direct loader AND for the procedure replay (B1): it compares by bank_txn_id, never by txn_id,
+-- It compares by bank_txn_id, never by txn_id or ref code,
 -- so these are also B1's acceptance tests for sp_ingest_bank_event's classification, matching and pairing.
 
 DROP TEMPORARY TABLE IF EXISTS t_exp;
