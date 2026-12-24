@@ -19,7 +19,7 @@ Anyone can open a campaign's statement, look up whether a claimed donation reall
 ## 🎯 Requirements
 
 ### Functional
-- **Accounts & roles:** register/login; roles Public, Donor, Authorized Person (KYC-approved), Organization Manager, Auditor, Admin.
+- **Accounts & access:** register/login. Each account stores **one system role**, `USER`, `AUDITOR` or `ADMIN` (D-027). What else a user may do is **derived from data, not stored as a role**, so one person can be all of these at once (see *Who can do what* below).
 - **Entity management:** create/edit/delete/search with filtering and sorting for organizations, campaigns, projects (sub-budgets), users and KYC requests.
 - **Donation:** create a payment intent and show a VietQR code with a unique ref code; confirm automatically through the bank webhook (mocked for the demo); support anonymous donations.
 - **Ledger:** record incoming/outgoing transactions from the bank feed: donations, anonymous income, spending, inter-campaign transfers and refunds. Bank facts are immutable; an auditor can only correct how a transaction was interpreted.
@@ -36,12 +36,27 @@ Anyone can open a campaign's statement, look up whether a claimed donation reall
 - **Privacy:** only dedicated campaign accounts are monitored; donors may stay anonymous publicly.
 - **Reproducibility:** one script rebuilds the database with sample data from scratch.
 
+## 🔑 Who can do what
+
+Only the **system role** is stored (`user_account.role`, one value per account). Being *KYC-approved* is a **status** of the person, and *organization manager* is a **membership**, so both are derived from their own tables. That is how one person can be a donor, an authorized person and the manager of two organizations at the same time.
+
+| Access level | How the system knows | Stored in |
+|---|---|---|
+| Public | not logged in | — |
+| Donor | any logged-in account (`role = USER`) | `user_account.role` |
+| Authorized person (may open campaigns) | the person's latest decided KYC request is `APPROVED` | `kyc_request` (history; can be revoked) |
+| Organization manager | `member_role = MANAGER` for that organization | `org_member` (per organization) |
+| Auditor | `role = AUDITOR` | `user_account.role` |
+| Admin | `role = ADMIN` | `user_account.role` |
+
+The web app connects to MySQL as a different least-privilege user per system role (D-026); campaign ownership and org management are checked inside each stored procedure.
+
 ## 🧱 Planned Core Entities
 
 | Entity | Purpose |
 |---|---|
 | `party` → `person`, `organization` | Who owns campaigns (specialization) |
-| `user_account` | Login and system role |
+| `user_account` | Login and one system role: `USER`, `AUDITOR` or `ADMIN` |
 | `kyc_request` | Identity verification requests and admin decisions |
 | `org_member` | People belonging to / managing an organization |
 | `campaign` | Call for donations / fund; the unit of accountability |
