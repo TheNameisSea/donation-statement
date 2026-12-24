@@ -16,7 +16,7 @@ from mysql.connector.pooling import MySQLConnectionPool
 RETRYABLE = (1205, 1213)  # lock wait timeout, deadlock: retry the whole call (D-039 L5)
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=8)  # one pool per role (D-026)
 def pool(role):
     return MySQLConnectionPool(
         pool_name=f"donation_{role}",
@@ -39,6 +39,9 @@ def cursor(role="PUBLIC", actor=None):
         with connection.cursor(dictionary=True) as cur:
             # @app_user_id lets B's audit triggers record which person made the change (B2)
             cur.execute("SET time_zone = '+07:00', innodb_lock_wait_timeout = 5, @app_user_id = %s", (actor,))
+            if role == "WEBHOOK":
+                # sp_ingest_bank_event encrypts the counterparty account (D-029); only this pool gets the key
+                cur.execute("SET @aes_key = UNHEX(SHA2(%s, 256))", (os.environ["AES_KEY"],))
             yield cur
     finally:
         connection.close()
@@ -109,6 +112,12 @@ def create_intent(user_id, campaign_id, amount, anonymous):
     if isinstance(expires, str):  # the connector may return an OUT DATETIME as text
         expires = datetime.fromisoformat(expires)
     return {"ref_code": out[5], "expires_at": expires.strftime("%d/%m/%Y %H:%M:%S")}
+
+
+def ingest_bank_event(args):
+    """Record one bank notification (web_webhook may only run this procedure, BR-22). Idempotent (D-005)."""
+    out = call_procedure("sp_ingest_bank_event", (*args, None, None), role="WEBHOOK", out=True)
+    return {"result": out[10], "txn_id": out[11]}
 
 
 # Campaign proposals (D-040, proposed)

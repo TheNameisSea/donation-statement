@@ -363,7 +363,16 @@ SET @hash_pepper = %s;          -- from .env ID_HASH_PEPPER (required for KYC na
 
 ## 5. Webhook Payload Format (`POST /webhook/bank`)
 
-Loosely modelled on SePay/Casso, using our own schema. Authenticated via `X-Webhook-Secret` header (`hmac.compare_digest` against `.env` `WEBHOOK_SECRET`).
+Loosely modelled on SePay/Casso, using our own schema. Implemented in `web/webhook.py` and the `/webhook/bank` route of `web/app.py`; `python -m web.mock_bank` sends signed test events (FR-X06).
+
+**Authentication (D-041, proposed):** the bank signs each call with the shared `.env` `WEBHOOK_SECRET`; the secret itself is never sent.
+
+| Header | Value |
+|---|---|
+| `X-Webhook-Timestamp` | Unix time in seconds; rejected if more than 300 s from the server clock |
+| `X-Webhook-Signature` | `sha256=` + hex HMAC-SHA256(`WEBHOOK_SECRET`, `"<timestamp>." + raw body`), compared with `hmac.compare_digest` |
+
+A changed body, a wrong secret or an old timestamp gives `401` before the database is touched. A replay inside the window is harmless because ingestion is idempotent (D-005). The route is exempt from CSRF (server-to-server) and connects as `web_webhook`, the only MySQL user that may run `sp_ingest_bank_event` (BR-22); that pool also sets `@aes_key` so the procedure can encrypt the counterparty account.
 
 ```json
 {
@@ -397,7 +406,9 @@ Loosely modelled on SePay/Casso, using our own schema. Authenticated via `X-Webh
 - `200 {"result": "CREATED", "txn_id": 123}` — new transaction recorded
 - `200 {"result": "DUPLICATE", "txn_id": 123}` — duplicate delivery safely ignored (D-005)
 - `400` — invalid JSON or schema validation failure
-- `401` — missing or invalid `X-Webhook-Secret`
+- `400` — `SIGNAL 45000` from the procedure, e.g. `'Unknown monitored bank account'` (a retry will not help)
+- `401` — missing or invalid signature, or timestamp outside the window
+- `503` — `WEBHOOK_SECRET` not configured (still `change-me`): every call is refused
 - `500` — unexpected database error (signals the bank to retry)
 
 ---
