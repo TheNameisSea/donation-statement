@@ -188,7 +188,8 @@ CALL t_expect_errno('BR-27 a monitored counterparty makes it a transfer', 3819,
   'INSERT INTO bank_transaction (account_id, bank_txn_id, direction, amount, occurred_at, txn_type, counterparty_account_id) VALUES (9001, ''N-8'', ''OUT'', 100, NOW(), ''OUTFLOW'', 9002)');
 CALL t_expect_errno('transfer: counterparty is not the account itself', 3819,
   'INSERT INTO bank_transaction (account_id, bank_txn_id, direction, amount, occurred_at, txn_type, counterparty_account_id) VALUES (9001, ''N-9'', ''OUT'', 100, NOW(), ''TRANSFER_OUT'', 9001)');
-CALL t_expect_errno('BR-27 only transfers are paired', 3819,
+-- 1644 = SIGNAL from trg_bank_transaction_before_insert, which runs before the CHECK chk_bank_transaction_pair_type (3819)
+CALL t_expect_errno('BR-27 only transfers are paired', 1644,
   'INSERT INTO bank_transaction (account_id, bank_txn_id, direction, amount, occurred_at, txn_type, paired_txn_id) VALUES (9001, ''N-10'', ''OUT'', 100, NOW(), ''OUTFLOW'', 9001)');
 CALL t_expect_errno('BR-27 a transaction is in at most one pair', 1062,
   'INSERT INTO bank_transaction (account_id, bank_txn_id, direction, amount, occurred_at, txn_type, counterparty_account_id, paired_txn_id) VALUES (9002, ''N-11'', ''IN'', 1000000, NOW(), ''TRANSFER_IN'', 9001, 9003)');

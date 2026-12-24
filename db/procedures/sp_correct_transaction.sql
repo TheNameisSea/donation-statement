@@ -14,6 +14,7 @@ CREATE PROCEDURE sp_correct_transaction(
     IN p_reason        VARCHAR(500)
 )
 BEGIN
+    DECLARE v_locked INT DEFAULT 0;  -- target of row-lock reads (so no result set is returned)
     DECLARE v_account_id      BIGINT UNSIGNED DEFAULT NULL;
     DECLARE v_pair_account_id BIGINT UNSIGNED DEFAULT NULL;
     DECLARE v_campaign_id     BIGINT UNSIGNED DEFAULT NULL;
@@ -79,13 +80,12 @@ BEGIN
     -- 2. Lock account(s) in ascending order, then bank_transaction row(s) in ascending order (L1, L3, C-07)
     START TRANSACTION;
         IF v_pair_account_id IS NOT NULL AND v_pair_account_id <> v_account_id THEN
-            SELECT account_id
+            SELECT COUNT(*) INTO v_locked
             FROM monitored_bank_account
             WHERE account_id IN (v_account_id, v_pair_account_id)
-            ORDER BY account_id ASC
             FOR UPDATE;
         ELSE
-            SELECT account_id
+            SELECT COUNT(*) INTO v_locked
             FROM monitored_bank_account
             WHERE account_id = v_account_id
             FOR UPDATE;
@@ -97,13 +97,12 @@ BEGIN
         FOR UPDATE;
 
         IF p_action = 'SET_PAIR' AND p_paired_txn_id <> p_txn_id THEN
-            SELECT txn_id
+            SELECT COUNT(*) INTO v_locked
             FROM bank_transaction
             WHERE txn_id IN (p_txn_id, p_paired_txn_id)
-            ORDER BY txn_id ASC
             FOR UPDATE;
         ELSE
-            SELECT txn_id
+            SELECT COUNT(*) INTO v_locked
             FROM bank_transaction
             WHERE txn_id = p_txn_id
             FOR UPDATE;

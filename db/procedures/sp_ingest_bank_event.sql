@@ -22,6 +22,7 @@ CREATE PROCEDURE sp_ingest_bank_event(
     OUT p_txn_id               BIGINT UNSIGNED
 )
 BEGIN
+    DECLARE v_locked INT DEFAULT 0;  -- target of row-lock reads (so no result set is returned)
     DECLARE v_bank_txn_id      VARCHAR(64);
     DECLARE v_norm_acct        VARCHAR(20);
     DECLARE v_cp_bin           CHAR(6);
@@ -115,13 +116,12 @@ BEGIN
         -- 4. Begin transaction and lock account(s) in ascending account_id order (L1, L3, C-02, C-03, C-06)
         START TRANSACTION;
             IF v_cp_account_id IS NOT NULL THEN
-                SELECT account_id
+                SELECT COUNT(*) INTO v_locked
                 FROM monitored_bank_account
                 WHERE account_id IN (v_account_id, v_cp_account_id)
-                ORDER BY account_id ASC
                 FOR UPDATE;
             ELSE
-                SELECT account_id
+                SELECT COUNT(*) INTO v_locked
                 FROM monitored_bank_account
                 WHERE account_id = v_account_id
                 FOR UPDATE;

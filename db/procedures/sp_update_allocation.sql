@@ -14,6 +14,7 @@ CREATE PROCEDURE sp_update_allocation(
     IN p_description     VARCHAR(500)
 )
 BEGIN
+    DECLARE v_locked INT DEFAULT 0;  -- target of row-lock reads (so no result set is returned)
     DECLARE v_txn_id           BIGINT UNSIGNED DEFAULT NULL;
     DECLARE v_account_id       BIGINT UNSIGNED DEFAULT NULL;
     DECLARE v_campaign_id      BIGINT UNSIGNED DEFAULT NULL;
@@ -74,13 +75,12 @@ BEGIN
         END IF;
 
         IF p_purpose = 'REFUND' THEN
-            SELECT txn_id
+            SELECT COUNT(*) INTO v_locked
             FROM bank_transaction
             WHERE txn_id IN (v_txn_id, p_refunded_txn_id)
-            ORDER BY txn_id ASC
             FOR UPDATE;
         ELSE
-            SELECT txn_id
+            SELECT COUNT(*) INTO v_locked
             FROM bank_transaction
             WHERE txn_id = v_txn_id
             FOR UPDATE;

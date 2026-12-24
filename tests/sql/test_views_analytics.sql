@@ -77,10 +77,13 @@ CALL t_expect_ok('sp_rankings succeeds for all years',
     'CALL sp_rankings(NULL)');
 CALL t_expect_ok('sp_my_donations succeeds for donor 12',
     'CALL sp_my_donations(12)');
+-- Intent ids come from sp_create_payment_intent during the seed replay, so look the owner up instead of hard-coding it.
+SET @t_owner = (SELECT donor_user_id FROM payment_intent WHERE intent_id = 1);
+SET @t_other = (SELECT MIN(user_id) FROM user_account WHERE user_id BETWEEN 10 AND 23 AND user_id <> @t_owner);  -- plain donors, no managed campaigns
 CALL t_expect_errno('sp_get_intent_status rejects unrelated user', 1644,
-    'CALL sp_get_intent_status(10, 1)');
-CALL t_expect_ok('sp_get_intent_status succeeds for intent owner (user 13)',
-    'CALL sp_get_intent_status(13, 1)');
+    CONCAT('CALL sp_get_intent_status(', @t_other, ', 1)'));
+CALL t_expect_ok('sp_get_intent_status succeeds for the intent owner',
+    CONCAT('CALL sp_get_intent_status(', @t_owner, ', 1)'));
 CALL t_expect_ok('sp_get_kyc_detail succeeds for admin (user 1)',
     'CALL sp_get_kyc_detail(1, 1)');
 CALL t_expect_errno('sp_get_kyc_detail rejects non-admin (user 10)', 1644,
