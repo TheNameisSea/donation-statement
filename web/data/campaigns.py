@@ -120,7 +120,7 @@ def ingest_bank_event(args):
     return {"result": out[10], "txn_id": out[11]}
 
 
-# Campaign proposals (D-040, proposed)
+# Campaign proposals (D-040)
 def request_campaign(user_id, title, description, target, organization, registration, document):
     return call_procedure("sp_request_campaign", (
         user_id, title, description, target, organization, registration, document

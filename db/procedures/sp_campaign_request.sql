@@ -1,4 +1,4 @@
--- db/procedures/sp_campaign_request.sql : submit and list campaign proposals (D-040, proposed). Called by: web_user.
+-- db/procedures/sp_campaign_request.sql : submit and list campaign proposals (D-040). Called by: web_user.
 -- Re-runnable.
 
 DROP PROCEDURE IF EXISTS sp_request_campaign;

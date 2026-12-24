@@ -1,4 +1,4 @@
-"""Bank webhook: signature check and payload validation (interface-contract.md §5, D-041 proposed).
+"""Bank webhook: signature check and payload validation (interface-contract.md §5, D-041).
 
 The bank signs every call with the shared WEBHOOK_SECRET:
 

@@ -9,6 +9,7 @@ purpose. **Never load this into a real deployment.**
 | `01_reference.sql` | Banks (NAPAS BIN) and `system_config` thresholds | yes |
 | `02_sample_entities.sql` | People, organizations, KYC, campaigns, accounts, projects, revisions, extensions (A4 part 1) | yes |
 | `03_sample_money.sql` | 275 bank transactions, 245 payment intents, allocations, evidence, a budget revision and a campaign close (A4 part 2). **Generated** by `tools/gen_sample_money.py` | yes |
+| `04_detect_flags.sql` | First run of `sp_detect_flags` (A5): raises the 8 scenario flags | yes |
 | `generate_bulk.py` + `bulk_load.sql` | ~1M transactions for performance tests (A6) | **no**, run separately |
 
 ## Building with encrypted sample IDs
@@ -58,7 +59,7 @@ Password for **every** account: `Demo@2026`
 
 The collection window runs from `collect_start` through `collect_end`, inclusive. Both dates use the build day (`D = @d0`) as their reference. For a build on 22/12/2026, D−60 is 23/10/2026 and D+20 is 11/01/2027. The disbursement deadline and the final accounting closure (`closed_at`) are separate milestones. Draft and cancelled campaigns show their scheduled dates.
 
-`account_id` = `campaign_id`. Part 2 adds the money and A5 raises the flags.
+`account_id` = `campaign_id`. Part 2 adds the money; `04_detect_flags.sql` then runs the red-flag detector once, so a fresh build already shows each scenario's flag (list and formulas: [`docs/design/red-flags.md`](../../docs/design/red-flags.md)).
 
 | # | Campaign | Owner | Opens (collect_start) | Closes (collect_end) | Status | Scenario (part 2 money → expected result) |
 |---|---|---|---|---|---|---|

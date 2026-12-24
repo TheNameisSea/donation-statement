@@ -52,8 +52,8 @@ GRANT EXECUTE ON PROCEDURE donation_statement.sp_delete_project        TO 'r_use
 GRANT EXECUTE ON PROCEDURE donation_statement.sp_revise_budget         TO 'r_user';
 GRANT EXECUTE ON PROCEDURE donation_statement.sp_create_payment_intent TO 'r_user';
 GRANT EXECUTE ON PROCEDURE donation_statement.sp_get_my_profile         TO 'r_user';
-GRANT EXECUTE ON PROCEDURE donation_statement.sp_request_campaign       TO 'r_user';  -- D-040 (proposed)
-GRANT EXECUTE ON PROCEDURE donation_statement.sp_my_campaign_requests   TO 'r_user';  -- D-040 (proposed)
+GRANT EXECUTE ON PROCEDURE donation_statement.sp_request_campaign       TO 'r_user';  -- D-040
+GRANT EXECUTE ON PROCEDURE donation_statement.sp_my_campaign_requests   TO 'r_user';  -- D-040
 GRANT EXECUTE ON PROCEDURE donation_statement.sp_allocate_outflow      TO 'r_user';
 GRANT EXECUTE ON PROCEDURE donation_statement.sp_update_allocation     TO 'r_user';
 GRANT EXECUTE ON PROCEDURE donation_statement.sp_delete_allocation     TO 'r_user';
@@ -70,7 +70,8 @@ GRANT SELECT ON donation_statement.v_audit_log  TO 'r_auditor';
 
 GRANT EXECUTE ON PROCEDURE donation_statement.sp_correct_transaction TO 'r_auditor';
 GRANT EXECUTE ON PROCEDURE donation_statement.sp_get_intent_status   TO 'r_auditor';
--- Note: A5 will grant EXECUTE ON PROCEDURE donation_statement.sp_resolve_flag TO 'r_auditor';
+GRANT EXECUTE ON PROCEDURE donation_statement.sp_resolve_flag TO 'r_auditor';   -- A5
+GRANT EXECUTE ON PROCEDURE donation_statement.sp_detect_flags TO 'r_auditor';   -- A5: "check now"
 
 -- ───────────────────── r_admin (platform operator — still NO direct table writes) ─────────────────────
 GRANT 'r_user' TO 'r_admin';

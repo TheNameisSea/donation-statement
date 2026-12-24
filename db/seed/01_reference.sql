@@ -24,6 +24,7 @@ INSERT INTO system_config (config_key, config_value, value_type, description) VA
     ('transfer_unpaired_days',     '3',  'INT',     'TRANSFER_MISMATCH: TRANSFER_OUT with no paired TRANSFER_IN after this many days'),
     ('overhead_max_pct',           '15', 'DECIMAL', 'HIGH_OVERHEAD: operating cost above this % of total outflow'),
     ('intent_ttl_minutes',         '30', 'INT',     'A payment intent (QR) expires this many minutes after creation'),
-    ('transfer_pair_window_days',  '3',  'INT',     'Ingestion pairs the two halves of a transfer only within this many days')
+    ('transfer_pair_window_days',  '3',  'INT',     'Ingestion pairs the two halves of a transfer only within this many days'),
+    ('flag_reopen_days',           '30', 'INT',     'After an auditor resolves or dismisses a flag, the same flag is not raised again for this many days')
 AS new
 ON DUPLICATE KEY UPDATE config_value = new.config_value, value_type = new.value_type, description = new.description;

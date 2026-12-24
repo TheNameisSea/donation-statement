@@ -24,3 +24,7 @@ echo "Demo 4  two accounts locked in opposite order (C-03)"
 both $D/d4_lock_order_a.sql $D/d4_lock_order_b_opposite.sql
 echo "Demo 4b same order"
 both $D/d4_lock_order_a.sql $D/d4_lock_order_a.sql; echo "  (no error = both committed)"
+
+echo "Demo 5  red-flag run starts while the previous one is still going (C-16)"
+both $D/d5_flag_run_a.sql $D/d5_flag_run_b.sql
+echo "  open flags: $(q "SELECT COUNT(*) FROM flag WHERE status='OPEN'") (unchanged); a run after A finished raises: $(q "SET time_zone='+07:00'; CALL sp_detect_flags()") (expected 0)"

@@ -247,7 +247,30 @@ delivery and then failed with 1062, leaving one row.
 | Immutability | Triggers block changing bank facts and history rows even for root's normal statements; no app account can drop triggers. |
 | Audit | Trigger-based `audit_log` with the MySQL user and the web user (`@app_user_id`), partitioned by year. |
 
-### 5.5 Performance plan (A6)
+### 5.5 Red-flag detection (A5)
+
+`sp_detect_flags` runs hourly from `ev_detect_flags` (and once at the end of the build). Each rule is an aggregate over
+bank facts and explanations; every threshold is a `system_config` row. A flag is inserted only if no `OPEN` flag of the
+same type exists for the same target (`UNIQUE (open_key)`, BR-37) and none was closed within `flag_reopen_days`. Only an
+auditor closes a flag, with a note (`sp_resolve_flag`, BR-38). Full formulas: `docs/design/red-flags.md`.
+
+| Flag | Rule (default threshold) | Sample data |
+|---|---|---|
+| `HIGH_RETENTION` | active campaign holds > 30% of what it received, 30 days after its own deadline | campaign 2 |
+| `OWNER_HIGH_RETENTION` | same over an owner's past-deadline campaigns, ignoring transfers between the owner's own campaigns; raised only when such transfers exist | owner 5 |
+| `REPEATED_EXTENSION` | disbursement deadline pushed later > 2 times | campaign 3 |
+| `UNEXPLAINED_OUTFLOW` | outflow older than 7 days without full allocations and evidence | campaign 4 |
+| `TRANSFER_MISMATCH` | transfer out with no matching transfer in after 3 days | campaign 5 |
+| `BUDGET_PATCHED` | budget raised after spending (by payment date) exceeded the old budget | campaign 6 |
+| `HIGH_OVERHEAD` | operating cost > 15% of spending | campaign 7 |
+| `MONEY_AFTER_CLOSE` | money arrives at a closed or cancelled campaign | campaign 12 |
+
+The owner rule closes the main loophole: moving money from an old campaign to a new one makes the old one look spent.
+Without internal transfers, an owner's ratio can't exceed its worst campaign's, so the owner flag would only repeat a
+campaign flag. Tests: 33 cases in `tests/sql/test_flags.sql`, including no flags on the healthy campaign, no duplicates
+on a second run, and the re-raise window.
+
+### 5.6 Performance plan (A6)
 
 - **Partitioning (D-012):** InnoDB partitioned tables cannot have or be referenced by foreign keys, and the partition
   column must be in every unique key. So the FK-linked core tables are not partitioned; `audit_log` (no FKs, PK
@@ -259,7 +282,7 @@ delivery and then failed with 1062, leaving one row.
 - **Reporting:** monthly/yearly dashboards read the event-refreshed summary table instead of scanning transactions.
 - **Targets (NFR-10/11):** statement page < 200 ms, monthly statistics for a year < 500 ms, ingestion < 100 ms.
 
-### 5.6 Reproducibility
+### 5.7 Reproducibility
 
 `db/build.sql` rebuilds everything on an empty MySQL 8.0.16+ server (schema → functions → procedures → triggers →
 views → events → security → reference and sample data); running it twice gives the same result. Tests:

@@ -113,7 +113,7 @@ The web app connects to MySQL as a different least-privilege user per system rol
 - Money that arrives after closing or cancellation is still recorded, because it is a bank fact, and raises `MONEY_AFTER_CLOSE`.
 - A closed campaign's statement, history and flags stay public.
 
-> The `HIGH_RETENTION` and `REPEATED_EXTENSION` checks run in the scheduled red-flag job, which is still being built (task A5); `MONEY_AFTER_CLOSE` and `HIGH_OVERHEAD` already work.
+All red flags, their formulas and thresholds: [`docs/design/red-flags.md`](docs/design/red-flags.md).
 
 ## 🔧 Tech Stack
 

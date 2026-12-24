@@ -264,7 +264,7 @@ Full rules: [`docs/design/requirements.md`](docs/design/requirements.md) §4 · 
 ## Added during A3: DDL & concurrency (2026-12-21)
 
 ### D-039: Concurrency control with a per-campaign money lock
-- **Status:** Proposed
+- **Status:** Accepted (team, 2026-12-24)
 - **Date:** 2026-12-21
 - **Context:** The course requires concurrency management, with the situations that need locks named explicitly. The webhook, several managers, admins, auditors and scheduled events write at the same time. Two-session tests on MySQL 8.0.46 showed real races: two concurrent allocations explained 4,000,000 of a 3,000,000 outflow (BR-30 broken), and locking two accounts in opposite order deadlocks.
 - **Decision:** Keep InnoDB's REPEATABLE READ. Readers use plain snapshot reads and never lock. Every write procedure follows the lock rules L1-L6 in [docs/design/concurrency.md](docs/design/concurrency.md):
@@ -281,16 +281,16 @@ Full rules: [`docs/design/requirements.md`](docs/design/requirements.md) §4 · 
 ## Added during web integration (2026-12-24)
 
 ### D-040: Campaign proposals from users who are not yet verified
-- **Status:** Proposed
+- **Status:** Accepted (team, 2026-12-24)
 - **Date:** 2026-12-24
 - **Context:** The web app (C) lets any logged-in user propose a campaign (title, description, target, optional organization and document) before they have passed KYC or registered a bank account. The A1 design has no place for this: `sp_create_campaign` requires an authorized person or verified organization, campaign dates and the monitored account, and creates a `DRAFT` campaign.
-- **Decision (proposed):** Keep proposals in a separate table `campaign_request` (`db/schema/03_campaign_request.sql`), written only by `sp_request_campaign` and read by `sp_my_campaign_requests`, granted to `r_user`. A proposal is not a campaign: nothing public reads it, and it never holds money. An admin review flow (approve → the user completes KYC and creates the campaign with `sp_create_campaign`) is future work.
+- **Decision:** Keep proposals in a separate table `campaign_request` (`db/schema/03_campaign_request.sql`), written only by `sp_request_campaign` and read by `sp_my_campaign_requests`, granted to `r_user`. A proposal is not a campaign: nothing public reads it, and it never holds money. An admin review flow (approve → the user completes KYC and creates the campaign with `sp_create_campaign`) is future work.
 - **Consequences:** One extra entity outside the A1 ERD; the ERD, data dictionary and normalization doc must add it if accepted. If rejected, delete the table file, the procedure file and their grants, and remove the "Mở chiến dịch" form from the web app.
 
 ### D-041: The bank webhook is authenticated with an HMAC signature
-- **Status:** Proposed
+- **Status:** Accepted (team, 2026-12-24)
 - **Date:** 2026-12-24
 - **Context:** The peer review noted the webhook had no protection: anyone who can reach `POST /webhook/bank` could invent donations. The interface contract planned a plain `X-Webhook-Secret` header, but a secret sent with every request can be read from logs or proxies and reused, and it does not stop the body from being changed.
-- **Decision (proposed):** The bank sends `X-Webhook-Timestamp` (Unix seconds) and `X-Webhook-Signature: sha256=<HMAC-SHA256(WEBHOOK_SECRET, "<timestamp>." + raw body)>`. The app recomputes it with `hmac.compare_digest`, rejects a timestamp more than 300 s off, and refuses everything while the secret is unset (`change-me`). Only then does it call `sp_ingest_bank_event` as `web_webhook` (BR-22). Replays inside the window are absorbed by idempotency (D-005). This is the scheme real notification services use (for example GitHub and Stripe webhooks).
+- **Decision:** The bank sends `X-Webhook-Timestamp` (Unix seconds) and `X-Webhook-Signature: sha256=<HMAC-SHA256(WEBHOOK_SECRET, "<timestamp>." + raw body)>`. The app recomputes it with `hmac.compare_digest`, rejects a timestamp more than 300 s off, and refuses everything while the secret is unset (`change-me`). Only then does it call `sp_ingest_bank_event` as `web_webhook` (BR-22). Replays inside the window are absorbed by idempotency (D-005). This is the scheme real notification services use (for example GitHub and Stripe webhooks).
 - **Consequences:** The mock bank (`python -m web.mock_bank`) signs with the same secret. `interface-contract.md` §5 is updated. The database side is unchanged: grants still allow only `web_webhook` to ingest.
 

@@ -63,7 +63,7 @@ Each row is one concrete race. "Without control" is what goes wrong if two reque
 
 | # | Situation | Without control | Control | Where | BR |
 |---|---|---|---|---|---|
-| **C-16** | **Flag detection runs while the previous run is still going**, or while an auditor resolves a flag | Duplicate open flags; a flag reopened right after being resolved | `GET_LOCK('ev_detect_flags', 0)`: if not acquired, skip this run. Inserts rely on `UNIQUE (open_key)` and handle 1062 (an open flag already exists). | `ev_detect_flags` / A5 procedure | BR-37 |
+| **C-16** | **Flag detection runs while the previous run is still going**, or while an auditor resolves a flag | Duplicate open flags; a flag reopened right after being resolved | `GET_LOCK('ev_detect_flags', 0)`: if not acquired, skip this run. Inserts rely on `UNIQUE (open_key)`: on 1062 (ingestion raised the same flag meanwhile) the insert is retried and skips it. A closed flag is not re-raised for `flag_reopen_days`; `sp_resolve_flag` reads the flag row `FOR UPDATE`. *(verified, demo 5)* | `sp_detect_flags`, `ev_detect_flags`, `sp_resolve_flag` | BR-37 |
 | **C-17** | **The report refresh overlaps itself** | Double-counted rows in `report_daily_campaign` | `GET_LOCK('ev_refresh_reports', 0)`; the refresh deletes and rebuilds the last 2 days in one transaction. | `ev_refresh_reports` (B4) | - |
 
 ### 3.4 What needs no lock
@@ -103,6 +103,7 @@ Scripts: [`tests/concurrency/run_demo.sh`](../../tests/concurrency/run_demo.sh).
 | 3b. Same, sum read with `FOR UPDATE` | | 2,000,000: correct |
 | 4. Two accounts, opposite order | session A locks 9001 then 9002, B locks 9002 then 9001 | **deadlock (1213)**, one is rolled back (rule L3) |
 | 4b. Two accounts, same order | both lock 9001 then 9002 | both commit, one after the other |
+| 5. Red-flag run overlaps | A holds `GET_LOCK('ev_detect_flags')` for 2 s (a run in progress); B calls `sp_detect_flags()` | B returns **`SKIPPED`** at once, no flag written twice; a later run raises 0 |
 
 ## 6. Who does what
 
