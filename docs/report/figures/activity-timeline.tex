@@ -1,0 +1,32 @@
+\begin{tikzpicture}[x=.60cm,y=.67cm,font=\small]
+  \foreach \day in {13,...,28} {
+    \pgfmathtruncatemacro{\col}{\day-13}
+    \node[font=\scriptsize] at (\col+.5, .5) {\day};
+    \draw[black!14] (\col,0) -- (\col,-5);
+  }
+  \draw[black!14] (16,0) -- (16,-5);
+  \foreach \row in {0,...,5} {
+    \draw[black!14] (0,-\row) -- (16,-\row);
+  }
+  \foreach \row/\name/\start/\finish in {
+    1/Conceptual and logical design/0/5,
+    2/Physical implementation/4/11,
+    3/Verification and validation/6/14,
+    4/Performance testing/11/12,
+    5/Final presentation/13/16
+  } {
+    \node[anchor=east,font=\small]
+      at (-.3,-\row+.5) {\textbf{\row.} \name};
+    \fill[black!32]
+      (\start+.08,-\row+.25) rectangle (\finish-.08,-\row+.75);
+  }
+  \foreach \date/\row in {13/1,18/1,25/1,27/5,28/5} {
+    \pgfmathtruncatemacro{\col}{\date-13}
+    \filldraw[fill=black,draw=white,line width=.8pt] (\col+.5,-\row+.5) circle[radius=3.2pt];
+  }
+  \node[anchor=west,font=\scriptsize] at (0,-5.57) {December 2026};
+  \fill[black!32] (6,-5.57) rectangle ++(.40,.19);
+  \node[anchor=west,font=\scriptsize] at (6.5,-5.47) {Planned work};
+  \fill[black] (11.1,-5.47) circle[radius=2.7pt];
+  \node[anchor=west,font=\scriptsize] at (11.3,-5.47) {Course milestone};
+\end{tikzpicture}

@@ -1,0 +1,356 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=21mm,headheight=14pt,includeheadfoot]{geometry}
+\usepackage{amsmath,booktabs,enumitem,fancyhdr}
+\usepackage[hidelinks]{hyperref}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+\setlist[enumerate]{label=\textbf{(\alph*)},leftmargin=*,itemsep=3pt,topsep=2pt,parsep=0pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small COMP2040 --- Operating Systems}
+\fancyhead[R]{\small Checkpoint 2}
+\fancyfoot[C]{\small\thepage}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\usepackage{tabularx}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}m{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}m{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\renewcommand{\tabularxcolumn}[1]{m{#1}}
+\newenvironment{reporttable}{%
+  \begin{center}\small
+  \setlength{\tabcolsep}{6pt}
+  \renewcommand{\arraystretch}{1.12}
+}{\end{center}}
+\newcommand{\repo}{https://github.com/TheNameisSea/COMP2040_Project}
+\raggedbottom
+\newcommand{\bookten}[2]{\href{https://os.ecci.ucr.ac.cr/slides/Abraham-Silberschatz-Operating-System-Concepts-10th-2018.pdf\#page=#1}{\underline{#2}}}
+\newcommand{\bookeight}[2]{\href{https://www.mbit.edu.in/wp-content/uploads/2020/05/Operating_System_Concepts_8th_EditionA4.pdf\#page=#1}{\underline{#2}}}
+\begin{document}
+\begin{center}
+  {\Large\bfseries COMP2040: Operating Systems\par}
+  \vspace{3pt}
+  {\large Checkpoint 2: Progress Report --- Group 10\par}
+  \vspace{4pt}
+  Nguyen Vu Nhat Minh (V202401314) \quad Do Chi Hai (V202401459)\\
+  {\small College of Engineering and Computer Science, VinUniversity}\\
+  {\small Repository: \url{https://github.com/TheNameisSea/COMP2040_Project}}
+\end{center}
+\vspace{2pt}
+
+\textbf{Abstract.}
+We added LRU and Clock page replacement, three disk schedulers and a seeded workload generator.
+All 90 checks passed, including four new CPU schedules derived from the input by hand.
+The simulator still reports resource deadlocks without resolving them.
+We chose deadlock recovery as our theme and will compare two ways of selecting a victim.
+
+\section{Introduction}
+The scope of Checkpoint 2 is page replacement and disk scheduling, which will affect the time a process spends blocked on a page fault.
+
+To address Checkpoint 1 feedback, we calculated the schedules by hand and used textbook examples for our tests before running \code{cp1\_hand.txt}. Jobs A through D arrive at ticks $(0,1,2,3)$ with bursts $(6,3,1,2)$ and priorities $(2,1,1,2)$. Paging is off, the quantum is two ticks and all schedules end at tick 12.
+
+\begin{reporttable}
+\begin{tabularx}{\linewidth}{@{}L{15mm}Y*{3}{C{21mm}}@{}}
+\toprule
+\textbf{Policy} & \textbf{Hand schedule (start tick and job)} & \textbf{Waiting} & \textbf{Response} & \textbf{Turnaround}\\
+\midrule
+SJF & 0 A, 6 C, 7 D, 9 B & 4.00 & 4.00 & 7.00\\
+SRTF & 0 A, 1 B, 2 C, 3 B, 5 D, 7 A & 2.25 & 0.50 & 5.25\\
+PRIO & 0 A, 1 B, 3 C, 4 B, 5 A, 7 D, 9 A & 3.00 & 1.25 & 6.00\\
+MLFQ & 0 A, 2 B, 4 C, 5 D, 7 A, 11 B & 4.25 & 1.25 & 7.25\\
+\bottomrule
+\end{tabularx}
+\end{reporttable}
+For SRTF, B wins the tie at tick 3 because it was ready before D. Finish minus arrival gives turnaround. Subtracting the burst gives waits of $6,1,0,2$, averaging $9/4=2.25$. Response is first start minus arrival. All 12 predicted means match \code{ossim}.
+
+The \code{basic.txt} tests use the \bookten{273}{FCFS example} (mean wait 17) and the \bookten{277}{RR timeline} (quantum 4, mean wait 5.67, four dispatches). SJF on the same bursts gives waits of 6, 0 and 3, averaging 3. The producer/consumer workload finishes under all six schedulers.
+
+\section{Design and implementation}
+\par\textbf{Page replacement.}\par
+A fault uses the lowest free frame. A frame stays reserved until the process retries the reference. If all frames are reserved, the process waits. LRU chooses the oldest \code{last\_used}, updated on installation and hits. Clock starts at frame 0, clears set bits and evicts the first eligible frame with a clear bit. Its hand resumes just past the victim.
+
+\par\textbf{Disk scheduling.}\par
+A disk operation following a CPU burst enters the queue at burst completion. SSTF picks the nearest request. SCAN picks the nearest ahead or visits the edge via \code{via[0]} before reversing. C-LOOK counts the jump to the lowest pending cylinder when moving up, or the highest when moving down.
+
+\newpage
+
+\par\textbf{Workload generator.}\par
+The Python 3 generator uses the standard library and writes a workload to standard output.
+Separate seeded streams determine job structure, page references, I/O occurrence and duration, disk requests and cylinders. With the same options and seed, the generator reproduced each file byte for byte.
+
+\begin{reporttable}
+\begin{tabularx}{\linewidth}{@{}L{39mm}C{23mm}Y@{}}
+\toprule \textbf{Option} & \textbf{Default} & \textbf{Meaning}\\\midrule
+\code{--procs} & 4 & Processes (up to 64)\\
+\code{--seed} & 1 & Seed for reproducible workloads\\
+\code{--arrive-max} & 10 & Latest arrival tick, sampled from 0 to this value\\
+\code{--burst} & \code{3 10} & Minimum and maximum CPU ticks per burst\\
+\code{--bursts} & \code{1 3} & Minimum and maximum CPU bursts per process\\
+\code{--io} & 0.3 & Chance of I/O per burst\\
+\code{--io-len} & \code{1 5} & Range of I/O delays in ticks\\
+\code{--pages} & 16 & Virtual pages per process\\
+\code{--locality} & 0.8 & Probability of sampling the three-page window\\
+\code{--disk} & 0.2 & Disk request probability\\
+\code{--disk-pattern} & random & Random or local cylinders\\
+\bottomrule
+\end{tabularx}
+\end{reporttable}
+
+Each process has a fixed window of up to three consecutive pages. Other draws sample all pages. Random disk requests sample cylinders 0 through 199 uniformly. Local requests stay within five cylinders of the preceding generated request, starting from a seeded position.
+
+\par\textbf{Choices.}\par
+LRU breaks ties by lower frame index. Clock sets the bit on both hits and installations. Free-frame fills leave the hand in place. Disk distance ties go to the older request, and a request at the head qualifies in either direction. SCAN omits a redundant trip when already at the edge. I/O and disk draws are independent, so a burst can have both, in that order.
+
+\section{Validation}
+We ran \code{make test} on the working tree based on \code{6db55fd}.
+\par\textbf{Page faults and disk movement.}\par
+The expected values come from the textbook and Appendix A. The supplied paging string adds two hits (pages 0 and 3) to the book example, preserving both fault counts. Disk cases use 200 cylinders with paging off, starting at cylinders 53 and 100 respectively.
+
+In the Clock example, the first reference after I/O sets the bit for page 0. At the next fault, Clock clears that bit and moves past page 0 to evict page 4. FIFO removes page 0, while LRU still holds the requested page.
+
+In the disk example, cylinders 120 and 180 are equally far from 150. Choosing 120 first tests the SSTF tie rule. The SCAN check also covers waiting time, which changes if the trip to cylinder 199 is omitted.
+
+\newpage
+\begin{reporttable}
+\renewcommand{\arraystretch}{1.04}
+\begin{tabularx}{\linewidth}{@{}L{39mm}L{27mm}C{17mm}C{17mm}Y@{}}
+\toprule \textbf{Workload} & \textbf{Policy} & \textbf{Expected} & \textbf{ossim} & \textbf{Source of expectation}\\\midrule
+\multicolumn{5}{@{}l}{\emph{Page faults with three frames}}\\
+\code{paging\_p1.txt} & FIFO & 15 & 15 & \bookten{517}{10e, Fig.~10.12}\\
+ & LRU & 12 & 12 & \bookten{520}{10e, Fig.~10.15}\\
+\addlinespace[2pt]
+\code{clock\_check.txt} & FIFO & 8 & 8 & Appendix A.1\\
+ & Clock & 7 & 7 & Appendix A.1\\
+ & LRU & 6 & 6 & Appendix A.1\\\midrule
+\multicolumn{5}{@{}l}{\emph{Disk head movement (cylinders)}}\\
+\code{disk\_textbook.txt} & FCFS & 640 & 640 & \bookeight{526}{8e, Fig.~12.4}\\
+ & SSTF & 236 & 236 & \bookeight{526}{8e, \S12.4.2}\\
+ & SCAN down & 236 & 236 & \bookeight{528}{8e, Fig.~12.6}\\
+ & C-LOOK up & 322 & 322 & \bookeight{529}{8e, Fig.~12.8}\\
+ & SCAN up & 331 & 331 & Hand trace, \bookeight{528}{8e, Fig.~12.6}\\
+ & C-LOOK down & 326 & 326 & Hand trace, \bookeight{529}{8e, Fig.~12.8}\\
+\addlinespace[2pt]
+\code{disk\_arrivals.txt} & FCFS & 280 & 280 & Appendix A.2\\
+ & SSTF & 270 & 270 & Appendix A.2\\
+ & SCAN up & 248 & 248 & Appendix A.2\\
+ & C-LOOK up & 280 & 280 & Appendix A.2\\
+\midrule
+\multicolumn{5}{@{}l}{\emph{Average disk waiting time (ticks)}}\\
+\code{disk\_arrivals.txt} & SCAN up & 7.75 & 7.75 & Appendix A.2 ($31/4$)\\
+\bottomrule
+\end{tabularx}
+\end{reporttable}
+
+\par\textbf{Generator checks.}\par
+Run this from the \code{ossim/} directory to reproduce the complete sample \code{workloads/gen/short.txt}.
+{\small
+\begin{verbatim}
+python3 gen/gen.py --seed 7 --procs 1 \
+  --bursts 1 1 --burst 5 5 \
+  --io 1 --disk 1
+
+process P1 arrive=10 prio=1 pages=16
+    cpu 5 refs=9,4,9,9,8
+    io 2
+    disk 34
+end
+\end{verbatim}
+}
+With seeds 1 through 100 and default generator options, we expected $100\times4=400$ completions. All 400 finished under round robin. For a separate check, four jobs each ran four two-tick bursts, with one disk request per burst and one private page per job. Four frames held all pages. The predicted 32 busy ticks, four faults and $16+4=20$ disk requests all matched.
+
+With seed 17, changing \code{--io} from 0 to 1 preserved every workload line except the I/O operations. The tests also run all three examples, check the five-cylinder bound and reject oversized inputs.
+
+We also measured locality using seed 17, one 128-tick burst, 32 pages, three LRU frames and no explicit I/O or disk operations. Sampling all pages gave 111 faults. Sampling only the three-page window gave three, one per distinct page.
+
+
+Using the \bookeight{528}{SCAN figure} and \bookeight{529}{C-LOOK figure}, we traced the opposite directions by hand. SCAN up travels $146+185=331$ cylinders. C-LOOK down travels $39+169+118=326$.
+
+
+Downward SCAN covers $53+183=236$ cylinders via 0. Upward C-LOOK covers $130+169+23=322$, including the jump from 183 to 14.
+
+\par\textbf{Last line of \code{make test}.}\par\nopagebreak
+\code{90 passed, 0 skipped (not implemented yet), 0 failed}
+
+\section{Status and known problems}
+Every Checkpoint 2 check passed with GCC on Ubuntu. SSTF can starve a distant request if closer requests keep arriving. The generator assumes 200 cylinders. Resource requests are granted in FIFO order. The detector accounts for this order when checking blocked requests. Semaphore waits are outside its scope. Recovery is planned for the final submission.
+
+\section{Theme 8 --- deadlock recovery}
+How does the detection interval affect delay and lost CPU work? We will run \code{--deadlock-every} at 1, 2, 5, 10, 20 and 50 ticks with two proposed options. \code{--recover min-work} kills the deadlocked process with the fewest CPU ticks. \code{--recover max-held} chooses the one holding the most resource instances. Ties go to the lower PID. We will call \code{kernel\_abort} once, then check again until the deadlock clears.
+
+For the \bookten{438}{textbook detection example} with resource totals $(7,2,6)$, we will trace the extra request by P2 for one C, predict the victim and recompute available resources after each kill. We will compare average detection delay, total CPU ticks lost and victim counts on identical workloads.
+
+\section{Work split and plan}
+\begin{reporttable}
+\begin{tabularx}{\linewidth}{@{}L{42mm}YC{18mm}@{}}
+\toprule \textbf{Member} & \textbf{Contributions} & \textbf{Total commits}\\\midrule
+Nguyen Vu Nhat Minh & SJF, SRTF, PRIO, LRU, Clock, workload generator, hand calculations and tests, integration and reports & 18\\
+Do Chi Hai & Project setup, MLFQ, deadlock detection, SSTF, SCAN, C-LOOK, busy-disk workload, hand calculations and tests, reports and theme design & 13\\
+\bottomrule
+\end{tabularx}
+\end{reporttable}
+Plan: In Week 13, Minh will extend the generator to create workloads with shared resources. Hai will implement and test both deadlock recovery policies and automate the experiment runs. In Week 14, Minh will compare CPU schedulers as the amount of I/O changes. Hai will compare page replacement policies with fewer frames and measure how detection intervals affect deadlock recovery. In Week 15, both will review the results, complete the final report and prepare the presentation and demo.
+
+
+\section{Conclusion}
+The core simulator is complete, including CPU scheduling, deadlock detection, page replacement, disk scheduling and workload generation. The remaining work is to implement deadlock recovery, conduct the three experiments and prepare the final report and presentation.
+
+\section*{References}
+{\small A. Silberschatz, P. B. Galvin and G. Gagne, \href{https://os.ecci.ucr.ac.cr/slides/Abraham-Silberschatz-Operating-System-Concepts-10th-2018.pdf}{\emph{Operating System Concepts}, 10th ed.}, Wiley, 2018.\\
+A. Silberschatz, P. B. Galvin and G. Gagne, \href{https://www.mbit.edu.in/wp-content/uploads/2020/05/Operating_System_Concepts_8th_EditionA4.pdf}{\emph{Operating System Concepts}, 8th ed.}, Wiley, 2009.}
+
+
+
+\clearpage
+\newgeometry{left=21mm,right=21mm,top=18mm,bottom=16mm,headheight=14pt}
+\setlength{\parskip}{2pt}
+\newcommand{\appendixheading}[1]{\par\medskip{\large\bfseries #1\par}\nopagebreak}
+\newcommand{\appendixsub}[1]{\par\smallskip{\bfseries #1\par}\nopagebreak}
+\appendixheading{Appendix A \quad Hand calculations}
+\appendixsub{A.1 \quad Clock after each reference}
+The hand points to the next frame to inspect. The three bits follow frame order. A dash marks a free frame. The two-tick I/O break after step 5 preserves the state.
+\begin{reporttable}
+\renewcommand{\arraystretch}{1.0}
+\begin{tabularx}{\linewidth}{@{}C{13mm}C{13mm}L{29mm}>{\centering\arraybackslash}X C{32mm}C{15mm}@{}}
+\toprule \textbf{Step} & \textbf{Page} & \textbf{Result} & \textbf{Frames 0, 1, 2} & \textbf{Bits} & \textbf{Hand}\\\midrule
+1 & 2 & Fault & 2, --, -- & 1, --, -- & 0\\
+2 & 0 & Fault & 2, 0, -- & 1, 1, -- & 0\\
+3 & 4 & Fault & 2, 0, 4 & 1, 1, 1 & 0\\
+4 & 2 & Hit & 2, 0, 4 & 1, 1, 1 & 0\\
+5 & 1 & Evict 2 & 1, 0, 4 & 1, 0, 0 & 1\\
+\midrule
+6 & 0 & Hit & 1, 0, 4 & 1, 1, 0 & 1\\
+7 & 2 & Evict 4 & 1, 0, 2 & 1, 0, 1 & 0\\
+8 & 0 & Hit & 1, 0, 2 & 1, 1, 1 & 0\\
+9 & 1 & Hit & 1, 0, 2 & 1, 1, 1 & 0\\
+10 & 3 & Evict 1 & 3, 0, 2 & 1, 0, 0 & 1\\
+11 & 1 & Evict 0 & 3, 1, 2 & 1, 1, 0 & 2\\
+\bottomrule
+\end{tabularx}
+\end{reporttable}
+Clock faults at steps 1, 2, 3, 5, 7, 10 and 11. FIFO also faults at step 8.
+LRU faults at 1, 2, 3, 5, 6 and 10.
+
+\appendixsub{A.2 \quad Requests arriving while the disk is busy}
+From cylinder 100, the request for 150 takes $\lceil50/10\rceil+1=6$ ticks.
+Requests for 120 and 50 arrive at tick 1, then 180 at tick 4. At tick 6 all three are waiting.
+\begin{reporttable}
+\begin{tabularx}{\linewidth}{@{}L{26mm}YC{64mm}@{}}
+\toprule \textbf{Policy} & \textbf{Order from head 100} & \textbf{Movement in cylinders}\\\midrule
+FCFS & 150, 120, 50, 180 & $50+30+70+130=280$\\
+SSTF & 150, 120, 180, 50 & $50+30+60+130=270$\\
+SCAN up & 150, 180, (edge 199), 120, 50 & $50+30+19+79+70=248$\\
+C-LOOK up & 150, 180, 50, 120 & $50+30+130+70=280$\\
+\bottomrule
+\end{tabularx}
+\end{reporttable}
+SCAN starts service at ticks 0, 6, 10 and 21. Its mean wait is
+$[0+(6-4)+(10-1)+(21-1)]/4=7.75$ ticks.
+
+\appendixheading{Appendix B \quad Full output of \code{make test}}
+\begingroup\fontsize{8}{8.5}\selectfont
+\begin{verbatim}
+sh tests/run.sh
+PASS  FCFS textbook example: avg waiting 17.00
+PASS  RR q=4 textbook example: avg waiting 5.67
+PASS  RR q=4: context switches = 4 (P1,P2,P3,P1)
+PASS  Paging: P1 alone, FIFO, 3 frames -> 15 faults (textbook Sec. 10.4.2)
+PASS  Disk: FCFS, head 53 -> 640 cylinders (textbook Sec. 11.2.1)
+PASS  Producer/consumer completes
+PASS  Deadlock workload without detection: A and B stall, C finishes
+PASS  Mixed workload finishes
+PASS  Mixed workload finishes with 1 frame (faults wait for a frame)
+PASS  Deadlock detection reports A and B (pids 1 2)
+PASS  Deadlock detection: first found at the check of t=15
+PASS  Deadlock detection: reported once, not again at t=20
+PASS  Deadlock detection (2 instances): no report at t=4, B can still finish
+PASS  Deadlock detection (2 instances): found at t=6
+PASS  Deadlock detection (2 instances): blocked but not deadlocked
+PASS  Deadlock detection (2 instances): non-deadlocked processes finish
+PASS  Producer/consumer completes under fcfs
+PASS  Producer/consumer completes under sjf
+PASS  Producer/consumer completes under srtf
+PASS  Producer/consumer completes under prio
+PASS  Producer/consumer completes under mlfq
+PASS  SJF on arrivals: avg waiting 10.00 (hand-computed)
+\end{verbatim}
+\endgroup
+\newpage
+\appendixsub{Appendix B \quad Test output continued}
+\begingroup\fontsize{8}{8.5}\selectfont
+\begin{verbatim}
+PASS  SJF on arrivals: avg response 9.00 (hand-computed)
+PASS  SJF on arrivals: avg turnaround 17.83 (hand-computed)
+PASS  SJF on arrivals: 8 context switches (hand-computed)
+PASS  SRTF on arrivals: avg waiting 9.83 (hand-computed)
+PASS  SRTF on arrivals: avg response 9.00 (hand-computed)
+PASS  SRTF on arrivals: avg turnaround 17.67 (hand-computed)
+PASS  SRTF on arrivals: 9 context switches (hand-computed)
+PASS  PRIO q=2 on arrivals: avg waiting 12.83 (hand-computed)
+PASS  PRIO q=2 on arrivals: avg response 8.33 (hand-computed)
+PASS  PRIO q=2 on arrivals: avg turnaround 20.67 (hand-computed)
+PASS  PRIO q=2 on arrivals: 12 context switches (hand-computed)
+PASS  SJF textbook bursts 24,3,3: avg waiting 3.00
+PASS  SJF edge case: avg waiting 3.50
+PASS  SJF edge case: avg response 3.75
+PASS  SJF edge case: avg turnaround 6.25
+PASS  SJF edge case: 4 context switches
+PASS  SRTF edge case: avg waiting 2.75
+PASS  SRTF edge case: avg response 1.50
+PASS  SRTF edge case: avg turnaround 5.50
+PASS  SRTF edge case: 5 context switches
+PASS  PRIO q=2 edge case: avg waiting 3.50
+PASS  PRIO q=2 edge case: avg response 2.25
+PASS  PRIO q=2 edge case: avg turnaround 6.25
+PASS  PRIO q=2 edge case: 5 context switches
+PASS  PRIO q=3: equal arrivals wait, fresh quantum after preemption; waiting 6.00
+PASS  PRIO q=3: avg response 3.75
+PASS  PRIO q=3: avg turnaround 9.50
+PASS  PRIO q=3: 7 context switches
+PASS  Mixed workload finishes under sjf with paging
+PASS  Mixed workload finishes under sjf with one frame
+PASS  Mixed workload finishes under srtf with paging
+PASS  Mixed workload finishes under srtf with one frame
+PASS  Mixed workload finishes under prio with paging
+PASS  Mixed workload finishes under prio with one frame
+PASS  MLFQ q=2 on arrivals: avg waiting 15.33 (hand-computed)
+PASS  MLFQ q=2 on arrivals: avg response 0.00 (hand-computed)
+PASS  MLFQ q=2 on arrivals: avg turnaround 23.17 (hand-computed)
+PASS  MLFQ q=2 on arrivals: 19 context switches (hand-computed)
+PASS  MLFQ edge case: avg waiting 1.67
+PASS  MLFQ edge case: avg response 0.33 (boost puts A back on level 0)
+PASS  MLFQ edge case: avg turnaround 13.00
+PASS  MLFQ edge case: 5 context switches
+PASS  Mixed workload finishes under mlfq with paging
+PASS  Mixed workload finishes under mlfq with one frame
+PASS  SJF hand trace on four jobs
+PASS  SRTF hand trace on four jobs
+PASS  PRIO hand trace on four jobs
+PASS  MLFQ hand trace on four jobs
+PASS  Paging: LRU, 3 frames -> 12 faults (textbook Sec. 10.4.4)
+PASS  Clock second chance with three frames
+PASS  FIFO on the Clock comparison
+PASS  LRU on the Clock comparison
+PASS  Mixed workload with one frame under lru
+PASS  Mixed workload with one frame under clock
+PASS  Disk: SSTF, head 53 -> 236
+PASS  Disk: SCAN moving down, head 53 -> 236
+PASS  Disk: C-LOOK moving up, head 53 -> 322
+PASS  Disk: SCAN moving up, head 53 -> 331 (to 199, then down)
+PASS  Disk: C-LOOK moving down, head 53 -> 326 (jump to 183)
+PASS  Disk arrivals: FCFS -> 280
+PASS  Disk arrivals: SSTF tie at t=6 goes to the older request -> 270
+PASS  Disk arrivals: SCAN -> 248
+PASS  Disk arrivals: SCAN avg disk wait 7.75
+PASS  Disk arrivals: C-LOOK -> 280
+PASS  Mixed workload finishes with paging and sstf
+PASS  Mixed workload finishes with paging and scan
+PASS  Mixed workload finishes with paging and clook
+PASS  Generator: 100 seeds x 4 finishes, samples, repeatability, locality, disk and limits
+---
+90 passed, 0 skipped (not implemented yet), 0 failed
+\end{verbatim}
+\endgroup
+\appendixheading{Appendix C \quad AI assistance}
+\small OpenAI Codex and Claude assisted with understanding core concepts, debugging, project design, and cleaning up the report.
+\end{document}

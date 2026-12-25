@@ -1,0 +1,409 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=21mm,top=24mm,bottom=23mm,headheight=14pt]{geometry}
+\usepackage{booktabs,tabularx,graphicx,lscape,tikz,fancyhdr,listings,textcomp}
+\usepackage[hidelinks,
+  pdftitle={Donation Statement - Database Design and Project Plan},
+  pdfauthor={Do Chi Hai, Pham Duy Phat, Nguyen Vu Nhat Minh}]{hyperref}
+
+\raggedbottom
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+\setlength{\emergencystretch}{1.5em}
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.1}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small COMP3030 --- Database Systems}
+\fancyhead[R]{\small\itshape Donation Statement}
+\fancyfoot[C]{\small\thepage}
+
+\lstset{language=SQL,basicstyle=\ttfamily\fontsize{8}{10.2}\selectfont,
+  keywordstyle=\bfseries,
+  numbers=left,numberstyle=\tiny,numbersep=7pt,
+  xleftmargin=16pt,columns=fullflexible,keepspaces=true,upquote=true,
+  showstringspaces=false,breaklines=true,breakindent=1.6em,literate={"}{{\char34}}1,
+  aboveskip=6pt,belowskip=5pt}
+
+\title{\textbf{Donation Statement}\\[4pt]
+       \Large Database Design and Project Plan}
+\author{Do Chi Hai\\{\small\texttt{TheNameisSea}}
+   \and Pham Duy Phat\\{\small\texttt{phamduyphat}}
+   \and Nguyen Vu Nhat Minh\\{\small\texttt{garan1610}}}
+\date{\normalsize COMP3030 --- Database Systems\\
+      Final Group Project, Fall 2026\\[5pt]
+      25 December 2026}
+
+\begin{document}
+\maketitle
+\begin{center}
+  \small\url{https://github.com/TheNameisSea/donation-statement}
+\end{center}
+
+\begingroup
+\setlength{\parskip}{0pt}
+\tableofcontents
+\endgroup
+\clearpage
+
+\section{Conceptual \& Logical Design}
+Donation Statement lets the public verify donations and trace charity spending in Vietnam.
+Each active campaign has a dedicated bank account. The platform reads its bank feed
+and never holds funds. A bank credit confirms the amount received, even when it differs
+from the donor's pledge.
+
+\subsection{Functional requirements}
+\begingroup\small
+\begin{tabularx}{\linewidth}{@{}L{29mm}Y@{}}
+\toprule
+\textbf{Actor} & \textbf{Required capabilities}\\
+\midrule
+\textbf{Public} & Search campaigns by title, owner, status and flags. View statements and export CSV.
+Check donations by reference or public donor name. Trace transfers, spending, refunds, balances,
+targets, budget revisions and deadlines. Compare daily, monthly and annual totals and rank campaigns and owners.\\
+\addlinespace[4pt]
+\textbf{Donor} & Donate anonymously by static QR code, or register, sign in and request a VietQR
+reference for an active campaign. Choose anonymity, review personal payment history and
+confirmation status, sign out, and submit identity verification (KYC) documents.\\
+\addlinespace[4pt]
+\textbf{Organizer} & Verified users may form organizations. Keep at least one manager per organization.
+Create and edit campaigns, register dedicated accounts, and manage projects. Record reasons for
+extensions and budget changes. Delete only unspent projects. Close a campaign at zero balance or cancel it.\\
+\addlinespace[4pt]
+\textbf{Campaign manager} & Split payments among projects, operating costs and refunds of specific
+receipts. An explained outflow needs full allocation and at least one supporting document. Track unresolved outflows and alerts.\\
+\addlinespace[4pt]
+\textbf{Auditor} & Review the change log. Resolve or dismiss flags with reasons. Correct an incorrect
+payment match or transfer link while preserving the original bank facts.\\
+\addlinespace[4pt]
+\textbf{Administrator} & Review or revoke identity approvals, verify organizations and bank accounts,
+authorize activation, manage accounts and roles, and set alert thresholds.\\
+\addlinespace[4pt]
+\textbf{Bank feed and reporting} & Record each event once, classify movements, match unexpired
+references and pair transfers between monitored accounts. Refresh daily summaries, log changes and
+open at most one flag per issue and target.\\
+\bottomrule
+\end{tabularx}\par\smallskip
+\endgroup
+
+\textbf{Alert conditions.} Detect excessive retained funds at campaign or owner level, repeated
+extensions, unexplained outflows, missing transfer counterparts, budget increases after overspending,
+excessive operating costs and receipts after closure or cancellation.
+
+\subsection{Non-functional requirements}
+\textbf{Integrity and concurrency.} Enforce rules in the database. Reject changes to bank facts
+and deletions of ledger or history entries. Concurrent requests must preserve uniqueness and
+allocation limits. Readers must allow ingestion to proceed. Retry transient locking failures.
+
+\textbf{Privacy and auditability.} Encrypt identity numbers, phone numbers and donor account numbers.
+Hide anonymous identities. Use salted password hashes, external secrets, parameterized queries and
+least-privilege roles. Record the actor, time and before/after values of every mutable change.
+
+\textbf{Performance targets.} With one million transactions, return 50 statement rows in under
+200\,ms, twelve monthly totals in under 500\,ms and a donation lookup in under 100\,ms.
+Ingest one event in under 100\,ms.
+
+\textbf{Reproducibility and usability.} A single build should recreate the same sample scenarios.
+Support accent-insensitive Vietnamese search, whole VND, local dates (dd/mm/yyyy, UTC+7)
+and readable explanations for rejected operations.
+
+% In landscape, the portrait top and bottom margins become the side margins.
+\newgeometry{left=14mm,right=14mm,top=8mm,bottom=8mm}
+\begin{landscape}
+\pdfpageattr{/Rotate 90}
+\thispagestyle{empty}
+\subsection{Entity--relationship diagram}
+\setlength{\intextsep}{4pt}
+\begin{figure}[!ht]
+\centering
+% Use one bp per pixel for the trim values on this PNG, which has no stored DPI.
+\pdfimageresolution=72
+\includegraphics[width=\linewidth,trim=56 76 63 45,clip]{figures/core-schema.png}
+\caption{The 19 core entities. The \(\rightarrow\)user labels mark foreign keys to
+\code{user_account} that identify who performed an action.}
+\label{fig:erd}
+\end{figure}
+\end{landscape}
+\pdfpageattr{}
+\restoregeometry
+
+\subsection{Normalization through Third Normal Form (3NF)}
+\textbf{First normal form.} Each column holds one value in its domain. An organization with
+three members has three membership rows. An outflow with two allocations and three receipts
+has two allocation rows and three evidence rows. Deadline and budget changes each have their own
+history rows. Each audit snapshot is one immutable document.
+
+\textbf{Functional dependencies.} The table lists the determinants for the independent facts
+in each relation. The first key is primary. A slash separates alternate keys and a plus joins
+columns in a composite key. Each listed key determines all attributes in its row.
+
+\begingroup
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\linewidth}{@{}L{41mm}L{62mm}Y@{}}
+\toprule
+\textbf{Relation} & \textbf{Candidate keys} & \textbf{Facts determined (examples)}\\
+\midrule
+\code{party} & \code{party_id} & Type, display name, creation time\\
+\code{person} & \code{party_id} & Personal identity, birth date\\
+\code{organization} & \code{party_id} / \code{registration_no} & Legal name, contact, verification\\
+\code{user_account} & \code{user_id} / \code{person_party_id} / \code{email} & Credentials, role, account status\\
+\code{kyc_request} & \code{request_id} & Applicant, document, decision\\
+\code{org_member} & \code{org_party_id} + \code{person_party_id} & Role in this group, date joined\\
+\midrule
+\code{campaign} & \code{campaign_id} & Owner, title, dates, target, status\\
+\code{campaign_period_history} & \code{history_id} & Old and new dates, reason, actor\\
+\code{bank} & \code{bank_bin} / \code{short_name} & Bank identity and full name\\
+\code{monitored_bank_account} & \code{account_id} / \code{campaign_id} / \newline
+\code{bank_bin} + \code{account_number} & Holder and verification details\\
+\code{project} & \code{project_id} / (\code{campaign_id} + \code{name}) & Original budget and status\\
+\code{budget_revision} & \code{revision_id} & Project, amounts, reason, actor\\
+\midrule
+\code{payment_intent} & \code{intent_id} / \code{ref_code} & Donor, campaign, pledge, expiry\\
+\code{bank_transaction} & \code{txn_id} / (\code{account_id} + \code{bank_txn_id}) & Amount, time and payment links\\
+\code{outflow_allocation} & \code{allocation_id} & Outflow, amount and destination\\
+\code{evidence} & \code{evidence_id} & Outflow, document link, uploader\\
+\code{flag} & \code{flag_id} & Target, issue, severity, resolution\\
+\code{audit_log} & \code{log_id} + \code{changed_at} & Action, actors, row snapshots\\
+\code{system_config} & \code{config_key} & Setting value, type, last editor\\
+\midrule
+\code{campaign_request} & \code{request_id} & Submitted proposal and decision\\
+\code{report_daily_campaign} & \code{campaign_id} + \code{day} & Daily cash flows and donation count\\
+\bottomrule
+\end{tabularx}\par\smallskip
+\endgroup
+
+\textbf{Second normal form.} No proper subset of a candidate key determines an independent
+non-key fact. A role belongs to a person in a particular organization. An account number needs
+its bank, a project name needs its campaign, and an external transaction ID needs its account.
+Daily totals vary by both campaign and date. For the partitioned log, the declared event key
+uses both sequence and timestamp. Neither column alone has a uniqueness constraint.
+Single-column keys have no partial dependency.
+
+\textbf{Third normal form.} For each nontrivial dependency \(X\to A\), \(X\) must be a superkey
+or \(A\) part of a candidate key. In the logical relations above, each determinant of an independent
+non-key fact is a key. For example, \code{account_id} determines \code{bank_bin}, which determines
+the bank name. Keeping the name in \code{bank} removes that transitive dependency. Similarly,
+the account supplies the campaign for a transaction, and the intent supplies its donor.
+Neither fact is copied onto the ledger. Thus the logical relations satisfy 3NF.
+
+\textbf{Physical distinctions.} The proof excludes fixed subtype tags, generated uniqueness
+columns and redundant classifications. In the physical ledger, \code{txn_type} determines
+\code{direction}. The logical ledger derives direction from type, while a physical check enforces
+their agreement. Nullable unique references apply only when present. The last two rows describe
+a proposed extension and a derived summary outside Figure~\ref{fig:erd}.
+\clearpage
+
+\begingroup
+\small
+\section{Physical Schema Definition}
+\subsection{Table definitions and constraints}
+The design targets MySQL 8.0.16 or later with InnoDB and \code{utf8mb4_0900_ai_ci}.
+Appendix~\ref{app:tables} gives all 21 table definitions in dependency order, including
+column types, defaults, primary and foreign keys, unique constraints and checks.
+Most surrogate keys are unsigned \code{BIGINT} values. Monetary amounts use
+\code{DECIMAL(15,0)} for exact whole VND. Collection and disbursement deadlines use
+\code{DATE}. Event times use \code{DATETIME}, with milliseconds for audit entries.
+
+\textbf{Ownership and accounts.} A type check and composite foreign key distinguish people
+from organizations. A party may own many campaigns. Each campaign has at most one account,
+which requires verification before activation. A unique bank and account number pair prevents
+reuse. Dates satisfy collection start \(\leq\) collection end \(\leq\) disbursement deadline.
+
+\textbf{Receipts and spending.} Each monitored account can receive many bank entries.
+The account and bank transaction ID reject duplicate deliveries. A unique nullable intent
+reference allows at most one confirmed receipt per intent. Checks constrain amounts, direction
+and allocation purpose. A refund references its original receipt. Foreign keys restrict
+deletion of referenced parents. Cross-row rules, including the allocation ceiling and matching
+transfer amounts, require transactional enforcement during implementation.
+
+\textbf{Additional tables.} The proposed \code{campaign_request} table (D-040) lets a user submit a
+proposal before verification. A pending title is unique per user. The rebuildable
+\code{report_daily_campaign} table stores one summary per campaign and day.
+
+\subsection{Views}
+Appendix~\ref{app:views} gives the full SQL for the eleven views.
+\par
+\begingroup\small
+\begin{tabularx}{\linewidth}{@{}L{58mm}Y@{}}
+\toprule
+\textbf{View} & \textbf{Purpose}\\
+\midrule
+\code{v_campaign_balance} & Campaign totals, refunds and funds held.\\
+\code{v_public_statement} & Ledger entries with donor display, transfers and evidence counts.\\
+\code{v_outflow_status} & Allocation totals and evidence completeness for each outflow.\\
+\code{v_flex_lookup} & Bank-confirmed donations with anonymous names masked.\\
+\code{v_budget_vs_actual} & Original and revised budgets, actual spending and balance.\\
+\code{v_campaign_history} & Combined timeline of deadline and budget changes.\\
+\code{v_owner_retention} & Retention by owner, excluding internal transfers from receipts.\\
+\code{v_flags_open_public} & Open alerts with internal descriptions omitted.\\
+\code{v_flags_open} & Open alerts with details for reviewers.\\
+\code{v_organization_list} & Organization directory and verification information.\\
+\code{v_audit_log} & Change records for auditors and administrators.\\
+\bottomrule
+\end{tabularx}
+\endgroup
+
+\subsection{Indexes}
+In addition to primary, unique and foreign-key indexes, four secondary indexes support the
+following lookups. Appendix~\ref{app:indexes} gives the definitions.
+
+{\small
+\begin{tabularx}{\linewidth}{@{}L{42mm}L{68mm}Y@{}}
+\toprule
+\textbf{Table} & \textbf{Index columns in order} & \textbf{Lookup}\\
+\midrule
+\code{bank_transaction} & \code{account_id}, \code{occurred_at} & Chronological statement\\
+\code{kyc_request} & \code{person_party_id}, \code{submitted_at} & Latest identity request\\
+\code{audit_log} & \code{table_name}, \code{row_pk} & Changes to a single row\\
+\code{campaign} & \code{status}, \code{collect_end} & Campaigns by closing date\\
+\bottomrule
+\end{tabularx}}
+
+\subsection{Partitioning strategy}
+Only \code{audit_log} uses \code{RANGE (YEAR(changed_at))}. The four partitions cover years
+through 2025, 2026, 2027 and later years. The primary key includes the partition column.
+The log has no foreign keys. InnoDB tables with foreign keys and the daily summary remain
+unpartitioned.
+\endgroup
+\clearpage
+
+\begingroup
+\small
+\section{Task Division \& Project Plan}
+\subsection{Team responsibilities}
+\begin{tabularx}{\linewidth}{@{}L{43mm}Y@{}}
+\toprule
+\textbf{Team member} & \textbf{Responsibilities and handoffs}\\
+\midrule
+\textbf{Do Chi Hai}\newline\emph{Database architecture} & Define requirements, ERD, dependencies, data dictionary and DDL.
+Prepare sample data, alert rules and performance comparisons. Coordinate the design
+document and final report.\\
+\addlinespace[5pt]
+\textbf{Pham Duy Phat}\newline\emph{Database logic and security} & Review the schema and specify the database interface.
+Develop procedures, triggers, access rules, reporting views and analytics. Review
+integrity and performance evidence.\\
+\addlinespace[5pt]
+\textbf{Nguyen Vu Nhat Minh}\newline\emph{Web development and integration} & Integrate authentication, campaign management, the simulated bank
+feed, donation flow and public reports. Review sample scenarios, lead end-to-end checks and
+prepare the demonstration.\\
+\bottomrule
+\end{tabularx}\par\smallskip
+
+All members review the design, incorporate peer feedback, prepare slides, rehearse and
+answer questions.
+
+\subsection{Timeline and deliverables for Activities 1--5}
+\begin{figure}[ht]
+\centering
+\resizebox{\linewidth}{!}{\input{figures/activity-timeline.tex}}
+\caption{Planned work and course milestones, 13--28 December 2026.}
+\end{figure}
+
+\begin{tabularx}{\linewidth}{@{}L{46mm}Y@{}}
+\toprule
+\textbf{Activity} & \textbf{Planned deliverables and dates in December}\\
+\midrule
+\textbf{1. Conceptual \& Logical Design} & Register the topic on the 13th. Draft requirements,
+ERD, 3NF proof and DDL by the 17th. Review with peers on the 18th and submit the revised
+design and task division on the 25th.\\
+\addlinespace[5pt]
+\textbf{2. Physical Implementation} & From the 17th to the 23rd, build the schema and sample dataset,
+including indexes, partitioning, views, at least two procedures and one trigger.
+Connect the database to the demonstration application.\\
+\addlinespace[5pt]
+\textbf{3. Verification \& Validation} & From the 19th to the 26th, map requirements to valid and
+invalid cases. Record expected and observed outcomes for integrity rules, donation matching,
+access restrictions and end-to-end workflows.\\
+\addlinespace[5pt]
+\textbf{4. Performance Testing} & On the 24th, compare execution plans and timings for
+statement and reporting queries before and after indexing or partitioning changes.\\
+\addlinespace[5pt]
+\textbf{5. Final Presentation} & Prepare the demo on the 26th and submit the report, slides and
+code on the 27th. On the 28th, present the design and demonstrate CRUD operations,
+reports and administration in 10--15 minutes, followed by questions.\\
+\bottomrule
+\end{tabularx}
+\endgroup
+\clearpage
+
+\section{Supporting Documentation}
+\subsection{Rationale for design decisions}
+\textbf{One owner reference for both types of organizer.}
+A single \code{owner_party_id} lets campaigns reference a person or an organization through
+the same foreign key. Personal identity documents and login credentials have separate tables.
+Membership records capture a person's role in each organization, so managing one charity
+does not grant authority over another.
+
+\textbf{Stable internal keys and unique business identifiers.}
+Numeric keys keep references stable when a title or email changes. The schema also enforces
+business uniqueness. Two campaigns may each have a project called \emph{School supplies},
+but one campaign cannot have two projects with that name. Generated keys allow a person to
+submit a new identity request after a decision and a campaign to receive a new alert after
+an earlier one is resolved.
+
+\textbf{Separate a promise from a receipt.}
+If a donor pledges 500,000 VND and the bank reports 450,000 VND, the intent preserves
+the pledge while the statement records 450,000 VND. A bank notification without a matching
+reference still contributes to the balance. If the bank resends the notification, the unique
+account and external transaction ID prevent a second credit.
+
+\textbf{Keep spending and evidence independent.}
+An outflow may fund several projects, and a single invoice can support the whole payment.
+Separate child tables let the system sum allocations and count documents independently.
+Joining two allocations directly to three receipts would produce six rows and triple
+the reported spending. The statement view aggregates each set before joining it.
+
+\textbf{Preserve revisions and calculate totals.}
+A project keeps its original budget. The latest revision supplies its current budget, while
+the sum of project allocations gives actual spending. Each deadline change preserves the
+previous dates and the reason. A campaign's held balance equals incoming funds less all
+outgoing funds, including refunds. The daily summary can be rebuilt from the ledger.
+
+\textbf{Index according to the query.}
+A statement first selects one account, then orders its entries by time. Placing the account
+first in the index groups a campaign's entries together. The same ordering principle applies
+to a person's verification history. The separate audit index supports investigating one
+record across multiple years.
+
+\subsection{Preliminary sample data loading plan}
+Use fictional identities and bank accounts. Load the three seed files in dependency order
+so that each child row has a valid parent when it arrives.
+
+\begingroup\small
+\begin{tabularx}{\linewidth}{@{}L{49mm}Y@{}}
+\toprule
+\textbf{Load order and file} & \textbf{Planned contents}\\
+\midrule
+\textbf{1. Reference data}\newline\code{01_reference.sql} &
+Load bank identifiers and configurable thresholds before creating accounts or evaluating alerts.\\
+\addlinespace[4pt]
+\textbf{2. Entities}\newline\code{02_sample_entities.sql} &
+Create people, accounts, organizations, memberships and identity decisions. Add campaigns,
+monitored accounts, projects, extensions and budget revisions.\\
+\addlinespace[4pt]
+\textbf{3. Money movements}\newline\code{03_sample_money.sql} &
+Replay 245 payment intents and 275 bank entries in time order through the usual transaction
+workflow. Include anonymous and expired references, transfers, partial refunds, split
+allocations and evidence.\\
+\bottomrule
+\end{tabularx}\par\smallskip
+\endgroup
+
+Refresh daily summaries after loading the ledger. Keep the larger performance dataset
+separate so the demonstration remains small and repeatable.
+
+\clearpage
+\appendix
+\section{SQL definitions}
+\subsection{Tables}\label{app:tables}
+\lstinputlisting{sql/tables.sql}
+\clearpage
+\subsection{Secondary indexes}\label{app:indexes}
+\lstinputlisting{sql/indexes.sql}
+\subsection{Views}\label{app:views}
+\lstinputlisting{sql/views.sql}
+\end{document}
