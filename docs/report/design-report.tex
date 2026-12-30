@@ -35,7 +35,7 @@
    \and Nguyen Vu Nhat Minh\\{\small\texttt{garan1610}}}
 \date{\normalsize COMP3030 --- Database Systems\\
       Final Group Project, Fall 2026\\[5pt]
-      25 December 2026}
+      28 December 2026}
 
 \begin{document}
 \maketitle
@@ -300,31 +300,37 @@ answer questions.
 \begin{figure}[ht]
 \centering
 \resizebox{\linewidth}{!}{\input{figures/activity-timeline.tex}}
-\caption{Planned work and course milestones, 13--28 December 2026.}
+\caption{Planned work and course milestones, 13/12--31/12.}
 \end{figure}
 
-\begin{tabularx}{\linewidth}{@{}L{46mm}Y@{}}
+\begin{tabularx}{\linewidth}{@{}L{39mm}L{25mm}Y@{}}
 \toprule
-\textbf{Activity} & \textbf{Planned deliverables and dates in December}\\
+\textbf{Activity} & \textbf{Dates} & \textbf{Planned deliverables and deadlines}\\
 \midrule
-\textbf{1. Conceptual \& Logical Design} & Register the topic on the 13th. Draft requirements,
-ERD, 3NF proof and DDL by the 17th. Review with peers on the 18th and submit the revised
-design and task division on the 25th.\\
+\textbf{1. Conceptual \& Logical Design} & 13/12--18/12 &
+Register the topic on 13/12. Draft the requirements, ERD, 3NF proof and DDL for peer review on 18/12.\\
+\addlinespace[3pt]
+& 26/12--28/12 & Check the ERD and DDL against the implemented schema, incorporate peer feedback
+and submit the design document with the task division by \textbf{28/12}.\\
 \addlinespace[5pt]
-\textbf{2. Physical Implementation} & From the 17th to the 23rd, build the schema and sample dataset,
-including indexes, partitioning, views, at least two procedures and one trigger.
-Connect the database to the demonstration application.\\
+\textbf{2. Physical Implementation} & 19/12--23/12 &
+Build the schema, load sample data and connect the application. Define indexes, partitions,
+views, at least two procedures and one trigger.\\
 \addlinespace[5pt]
-\textbf{3. Verification \& Validation} & From the 19th to the 26th, map requirements to valid and
-invalid cases. Record expected and observed outcomes for integrity rules, donation matching,
-access restrictions and end-to-end workflows.\\
+\textbf{3. Verification \& Validation} & 21/12--29/12 &
+Test integrity rules, donation matching and access controls as each feature becomes available.
+Record expected and actual results, then repeat end-to-end tests after tuning.\\
 \addlinespace[5pt]
-\textbf{4. Performance Testing} & On the 24th, compare execution plans and timings for
-statement and reporting queries before and after indexing or partitioning changes.\\
+\textbf{4. Performance Testing} & 24/12--29/12 &
+Measure statement and reporting queries on the bulk dataset. Compare execution plans and
+timings before and after indexing or partitioning changes.\\
 \addlinespace[5pt]
-\textbf{5. Final Presentation} & Prepare the demo on the 26th and submit the report, slides and
-code on the 27th. On the 28th, present the design and demonstrate CRUD operations,
-reports and administration in 10--15 minutes, followed by questions.\\
+\textbf{5. Final Presentation} & 27/12--31/12 &
+Draft the report and slides, add test results on 29/12 and rehearse on 30/12.
+On \textbf{31/12}, present the design and demonstrate CRUD operations, reports and
+administration in 10--15 minutes, followed by questions.\\
+\addlinespace[3pt]
+& \textbf{1/1} & Submit the final report, code and presentation slides.\\
 \bottomrule
 \end{tabularx}
 \endgroup

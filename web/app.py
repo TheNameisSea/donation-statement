@@ -1,6 +1,7 @@
 import os
 import re
 import time
+from datetime import date
 from functools import wraps
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -12,6 +13,7 @@ from mysql.connector import Error
 
 from . import webhook
 from .data import accounts, campaigns
+from .dashboard import dashboard, statement_response
 
 
 # SIGNAL messages from B's procedures (docs/design/interface-contract.md, error catalog) -> Vietnamese UI text.
@@ -61,8 +63,11 @@ def session_response(user):
 def create_app():
     load_dotenv(Path(__file__).resolve().parents[1] / ".env")
     app = Flask(__name__)
+    default_json = app.json.default
+    app.json.default = lambda value: value.isoformat() if isinstance(value, date) else default_json(value)
     app.config.update(SECRET_KEY=os.environ["FLASK_SECRET_KEY"], SESSION_COOKIE_SAMESITE="Lax")
     csrf = CSRFProtect(app)
+    app.register_blueprint(dashboard(login_required, current_user))
 
     @app.after_request
     def private_api(response):
@@ -146,7 +151,7 @@ def create_app():
         page = request.args.get("page", 1, type=int)
         if not 1 <= page <= 1_000_000 or campaign_id > 2**64 - 1:
             return jsonify(error="Trang sao kê không hợp lệ."), 400
-        return campaigns.statement(campaign_id, page)
+        return statement_response(campaign_id, page, current_user())
 
     @app.post("/api/campaigns/<int:campaign_id>/intents")
     @login_required
@@ -187,9 +192,11 @@ def create_app():
             session.clear()
             return jsonify(error="Vui lòng đăng nhập lại."), 401
         if error.sqlstate == "45000":
-            return jsonify(error=BUSINESS_ERRORS.get(
-                error.msg, "Yêu cầu không đáp ứng điều kiện của chiến dịch."
-            )), 400
+            return jsonify(error=BUSINESS_ERRORS.get(error.msg, error.msg)), 400
+        if error.errno in (1205, 1213):
+            return jsonify(error="Hệ thống đang bận. Vui lòng thử lại."), 503
+        if error.errno in (1062, 1264, 1292, 1366, 1406, 3819):
+            return jsonify(error="Vui lòng kiểm tra giá trị, độ dài và dữ liệu trùng lặp."), 400
         app.logger.error("MySQL error %s on %s", error.errno, request.path)
         return jsonify(error="Tạm thời không thể tải dữ liệu chiến dịch. Vui lòng thử lại."), 503
 

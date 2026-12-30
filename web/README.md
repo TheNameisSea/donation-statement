@@ -8,7 +8,9 @@ Mở [trang web trên máy tính](http://127.0.0.1:5000/) khi Flask đang chạy
 
 Lệnh này chạy được trong PowerShell và Command Prompt. Tệp `start.cmd` cho phép chạy tập lệnh khởi động trong tiến trình PowerShell riêng, không thay đổi chính sách thực thi của hệ thống.
 
-Tập lệnh sẽ khởi động MySQL cục bộ nếu thư mục dữ liệu thử nghiệm đã tồn tại và cổng 3307 đang trống. Flask chạy trong cửa sổ dòng lệnh. Nhấn Ctrl+C để dừng Flask. Sử dụng lệnh sau để dừng cơ sở dữ liệu thử nghiệm riêng biệt.
+Khi chưa có `.env` hoặc thiếu `DB_ADMIN_USER`, lệnh trên chạy `python -m web.demo`. Bản demo cần MySQL 8 với `mysqld` và `mysql` trên PATH. Lần đầu tự khởi tạo dữ liệu và năm tài khoản MySQL trong `.mysql-demo/web` trên cổng 3317. Các lần sau dùng lại dữ liệu đã lưu. Nhấn Ctrl+C để dừng. Kết nối bằng `mysql --defaults-file=".\.mysql-demo\web\client.ini" donation_statement`.
+
+Khi dùng cấu hình riêng, lệnh đọc `.env` tại thư mục gốc. Với cấu hình cũ dùng cổng 3307, lệnh sau dừng máy chủ cũ.
 
 ```powershell
 mysqladmin --defaults-file=".\.mysql-demo\local.ini" shutdown
@@ -20,7 +22,10 @@ Trang [Tin tức](http://127.0.0.1:5000/#blog) hiển thị 5 chiến dịch cô
 
 - Chọn [Đăng ký](http://127.0.0.1:5000/#register) để tạo tài khoản hoặc [Đăng nhập](http://127.0.0.1:5000/#login) bằng tài khoản mẫu `an.nguyen@example.com` với mật khẩu `Demo@2026`. Chọn **Ghi nhớ đăng nhập** để duy trì phiên khi đóng trình duyệt. Để đăng xuất, mở trình đơn tên tài khoản ở đầu trang.
 - Chọn **Ủng hộ** ở một chiến dịch đang quyên góp. Trang web sử dụng tài khoản đã đăng nhập. MySQL lưu mã tham chiếu duy nhất cùng thời điểm hết hạn. Sao kê hiển thị các giao dịch ngân hàng đã ghi nhận.
-- Chọn [Mở chiến dịch](http://127.0.0.1:5000/#request) để gửi đề xuất. Nếu bạn chưa đăng nhập, trang web sẽ đưa bạn trở lại biểu mẫu sau khi đăng nhập hoặc đăng ký. Mục **Yêu cầu của tôi** hiển thị trạng thái các đề xuất của tài khoản hiện tại. Đề xuất mới được lưu trong bảng `campaign_request` với trạng thái `PENDING`. Bản thử nghiệm chưa có màn hình quản trị để duyệt và công khai chiến dịch.
+- Chọn [Mở chiến dịch](http://127.0.0.1:5000/#request) để gửi đề xuất. Mục **Yêu cầu của tôi** hiển thị kết quả xét duyệt. Người đã xác minh vào **Quản lý chiến dịch** để tạo chiến dịch, đăng ký tài khoản ngân hàng và kích hoạt sau khi quản trị viên xác minh.
+- Đăng nhập bằng `admin@example.com` rồi mở menu tên tài khoản → **Quản trị hệ thống**. Quản trị viên có thể xét hồ sơ, duyệt đề xuất, xác minh tổ chức và ngân hàng, quản lý người dùng, điều chỉnh ngưỡng và gửi giao dịch mô phỏng.
+- Trong mục [Giao dịch](http://127.0.0.1:5000/#admin/transactions), quản trị viên có thể tra cứu toàn bộ giao dịch đã ghi nhận. Nhập mã giao dịch (ví dụ `#125`), mã giao dịch ngân hàng, mã ủng hộ, tên người ủng hộ, nội dung, tên chiến dịch, số tài khoản quỹ hoặc số tiền bằng chữ số. Lọc theo chiến dịch, dòng tiền, loại và khoảng ngày. Chọn **Chi tiết** để xem thông tin giao dịch, chứng từ khoản chi hoặc giao dịch đối ứng.
+- Dùng `auditor@example.com` để xem nhật ký và xử lý cảnh báo. Dùng `lananh.vlog@example.com` để quản lý chiến dịch số 4, giải trình và thêm chứng từ. Mật khẩu mẫu là `Demo@2026`.
 
 Biểu mẫu liên hệ chỉ được xử lý trong trình duyệt.
 
@@ -28,7 +33,9 @@ Biểu mẫu liên hệ chỉ được xử lý trong trình duyệt.
 
 Ngân hàng báo giao dịch qua `POST /webhook/bank`. Mỗi lời gọi phải được ký bằng HMAC-SHA256 với `WEBHOOK_SECRET` trong `.env` (D-041, xem [interface-contract.md §5](../docs/design/interface-contract.md)). Chữ ký sai, nội dung bị sửa hoặc dấu thời gian quá 5 phút đều bị từ chối với mã `401`; khi `WEBHOOK_SECRET` vẫn là `change-me`, mọi lời gọi bị từ chối. Webhook kết nối bằng người dùng MySQL `web_webhook`, chỉ được chạy `sp_ingest_bank_event`.
 
-Khi Flask đang chạy, gửi một giao dịch đã ký từ thư mục gốc của dự án. Ghi mã tham chiếu `DN…` của lượt ủng hộ vào `--content` để giao dịch khớp với lượt ủng hộ đó.
+Dùng hai hồ sơ trình duyệt riêng. Tạo yêu cầu ủng hộ ở cửa sổ người dùng. Trong cửa sổ quản trị, mở **Giả lập ngân hàng**, chọn đúng mã, gửi và thử gửi lại. Nếu dùng cổng khác 5000, đặt `DEMO_WEBHOOK_URL` cho Flask trỏ tới đường dẫn `/webhook/bank` của máy chủ đó.
+
+Với CLI dùng cấu hình riêng, chạy từ thư mục gốc. Ghi mã tham chiếu vào `--content`.
 
 ```powershell
 python -m web.mock_bank --bin 970436 --account 1031000001 --amount 500000 --content "DN453E4C6C ung ho"
@@ -141,14 +148,14 @@ python -m venv .venv
 Copy-Item .env.example .env
 ```
 
-Cấu hình địa chỉ máy chủ MySQL, cổng, tên cơ sở dữ liệu, mật khẩu của các tài khoản `web_public` và `web_user`, cùng khóa `FLASK_SECRET_KEY` ngẫu nhiên trong tệp `.env` mới.
+Cấu hình địa chỉ MySQL, cổng, tên cơ sở dữ liệu và mật khẩu cho cả năm tài khoản trong `.env`. Tạo giá trị riêng cho `FLASK_SECRET_KEY`, `AES_KEY`, `ID_HASH_PEPPER` và `WEBHOOK_SECRET`.
 
-Trang web chỉ gọi các view và thủ tục của phần cơ sở dữ liệu (B): `v_campaign_balance`, `v_public_statement`, `sp_register_user`, `sp_login`, `sp_get_my_profile`, `sp_create_payment_intent`, cùng `sp_request_campaign` và `sp_my_campaign_requests` cho đề xuất chiến dịch (D-040, đang đề xuất). Mật khẩu được băm trong MySQL (B3), ứng dụng không băm hay lưu mật khẩu.
+Các bảng điều khiển dùng view và thủ tục mới trong `db/build.sql`. Xem [hợp đồng giao diện](../docs/design/interface-contract.md) và [kịch bản trình diễn](../docs/demo-script.md).
 
 Lệnh sau xóa và tạo lại toàn bộ `donation_statement` (bảng, thủ tục, trigger, view, quyền và dữ liệu mẫu), đồng thời tạo các tài khoản MySQL với mật khẩu giống trong `.env`. Không cần chạy thêm tệp cấp quyền nào khác: quyền được cấp qua các role trong `db/security/01_roles.sql`.
 
 ```powershell
-mysql -u root -p --init-command="SET @pw_web_public='<DB_PUBLIC_PASSWORD>', @pw_web_user='<DB_USER_PASSWORD>', @aes_key=UNHEX(SHA2('<AES_KEY>', 256)), @hash_pepper='<ID_HASH_PEPPER>'" -e "source db/build.sql"
+mysql -u root -p --init-command="SET @pw_web_public='<DB_PUBLIC_PASSWORD>', @pw_web_user='<DB_USER_PASSWORD>', @pw_web_admin='<DB_ADMIN_PASSWORD>', @pw_web_auditor='<DB_AUDITOR_PASSWORD>', @pw_web_webhook='<DB_WEBHOOK_PASSWORD>', @aes_key=UNHEX(SHA2('<AES_KEY>', 256)), @hash_pepper='<ID_HASH_PEPPER>'" -e "source db/build.sql"
 ```
 
 Xem thêm `db/security/README.md` (các tài khoản khác) và `db/seed/README.md` (tài khoản mẫu, kịch bản dữ liệu).

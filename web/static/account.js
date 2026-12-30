@@ -1,4 +1,5 @@
 let currentUser = null
+const isReviewer = () => ['ADMIN', 'AUDITOR'].includes(currentUser?.role)
 
 function postForm(url, form) {
   return requestJson(url, {
@@ -10,6 +11,10 @@ function postForm(url, form) {
 
 function setAccount(data) {
   currentUser = data.user
+  document.querySelector('#links a[href="#reports"]')?.remove()
+  if (isReviewer()) {
+    document.querySelector('#links').insertAdjacentHTML('beforeend', '<a href="#reports">Báo cáo</a>')
+  }
   csrfToken = data.csrf
   const account = document.querySelector('#account')
   if (!currentUser) {
@@ -22,12 +27,17 @@ function setAccount(data) {
       <span class="username">${name}</span></summary>
     <div class="account-menu">
       <strong>${name}</strong><span>${escapeHtml(currentUser.email)}</span>
+      ${currentUser.role === 'ADMIN' ? '<a href="#admin">Quản trị hệ thống</a>' : ''}
+      ${currentUser.role === 'AUDITOR' ? '<a href="#auditor">Kiểm toán</a>' : ''}
+      <a href="#me">Ủng hộ của tôi</a>
+      <a href="#me/kyc">Xác minh danh tính</a>
+      ${canManage() ? '<a href="#me/campaigns">Quản lý chiến dịch</a><a href="#me/organizations">Tổ chức</a>' : ''}
       <a href="#request">Yêu cầu mở chiến dịch</a>
-      <button type="button">Đăng xuất</button>
+      <button type="button" class="logout">Đăng xuất</button>
       <output role="alert"></output>
     </div>
   </details>`
-  const logout = account.querySelector('button')
+  const logout = account.querySelector('.logout')
   logout.onclick = async () => {
     logout.disabled = true
     try {

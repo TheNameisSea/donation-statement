@@ -1,5 +1,17 @@
 let causes = []
 let csrfToken
+const deskRoutes = {
+  admin: ['Quản trị hệ thống', adminPage, 'ADMIN'],
+  auditor: ['Kiểm toán', auditPage, 'AUDITOR'],
+  me: ['Tài khoản của tôi', personalPage, 'LOGIN'],
+  manage: ['Điều hành chiến dịch', managePage, 'LOGIN'],
+  explain: ['Giải trình khoản chi', outflowPage, 'LOGIN'],
+  outflow: ['Chi tiết khoản chi', outflowPage, 'LOGIN'],
+  reports: ['Báo cáo dòng tiền', reportsPage, 'LOGIN'],
+  lookup: ['Tra cứu khoản ủng hộ', lookupPage],
+  trace: ['Theo dõi dòng tiền', tracePage],
+  payment: ['Thanh toán VietQR', paymentPage, 'LOGIN']
+}
 
 // Campaign IDs from db/seed/02_sample_entities.sql.
 const campaignPhotos = {
@@ -28,7 +40,7 @@ function photoCredit(name) {
 function escapeHtml(value) {
   const text = document.createElement('span')
   text.textContent = value ?? ''
-  return text.innerHTML
+  return text.innerHTML.replaceAll('"', '&quot;').replaceAll("'", '&#39;')
 }
 
 async function requestJson(url, options) {
@@ -44,15 +56,8 @@ async function requestJson(url, options) {
   return data
 }
 
-const campaignStatuses = {
-  ACTIVE: 'Đang hoạt động',
-  CLOSED: 'Đã kết thúc',
-  CANCELLED: 'Đã hủy',
-  DRAFT: 'Bản nháp'
-}
 const main = document.querySelector('main')
 const menu = document.querySelector('#menu')
-const money = amount => BigInt(amount).toLocaleString('vi-VN') + ' ₫'
 function picture(name, alt = '', loading = 'lazy') {
   const key = photoKey(name)
   const photo = vietnamPhotos[key]
@@ -87,8 +92,8 @@ function donationLink(cause, style = '') {
   return `<span>${cause.phase}</span>`
 }
 
-function cards() {
-  return causes.map(cause => `<article>
+function cards(items=causes) {
+  return items.map(cause => `<article>
     <a href="#cause/${cause.id}">${picture(cause.photo)}<h3>${escapeHtml(cause.title)}</h3></a>
     <p>${escapeHtml(cause.description)}</p>${progress(cause)}
     <div class="row">${donationLink(cause, 'outline')}${button('cause/'+cause.id,'Xem chi tiết','outline')}</div>
@@ -98,12 +103,45 @@ function causeList() {
   return `<section class="wrap">${heading('Chiến dịch','Tìm chiến dịch mà bạn quan tâm.')}
     <div class="grid">${cards()}</div></section>`
 }
+
+function campaignDirectory() {
+  const form = main.querySelector('.tools')
+  const filters = new URLSearchParams(location.hash.split('?')[1])
+  for (const [key,value] of filters) {
+    const field = form.elements.namedItem(key)
+    if (field instanceof HTMLInputElement || field instanceof HTMLSelectElement) field.value = value
+  }
+  function show(page) {
+    const data = new FormData(form)
+    const term = data.get('q').trim().toLowerCase()
+    const items = causes.filter(cause =>
+      [cause.title,cause.owner,cause.description].join(' ').toLowerCase().includes(term) &&
+      (!data.get('status') || cause.status === data.get('status')) &&
+      (!data.get('type') || cause.owner_type === data.get('type')) &&
+      (!data.get('flag') || Boolean(cause.open_flag_count) === (data.get('flag') === 'yes')))
+    if (data.get('sort') === 'name') items.sort((a,b) => a.title.localeCompare(b.title,'vi'))
+    if (data.get('sort') === 'raised') items.sort((a,b) => b.donations - a.donations)
+    if (data.get('sort') === 'newest') items.sort((a,b) => b.start_date.localeCompare(a.start_date))
+    const params = new URLSearchParams(data)
+    params.set('page',page)
+    history.replaceState(null,'','#causes?' + params)
+    main.querySelector('.grid').innerHTML = cards(items.slice(page*20,page*20+20))
+    const pager = main.querySelector('.pager')
+    pager.replaceChildren()
+    if (page) pager.append(actionButton('← Trước', () => show(page-1)))
+    if ((page+1)*20 < items.length) pager.append(actionButton('Sau →', () => show(page+1)))
+  }
+  form.oninput = () => show(0)
+  form.onsubmit = event => event.preventDefault()
+  show(Math.max(0,parseInt(filters.get('page'),10) || 0))
+}
 function options(field) {
   return [...new Set(causes.map(c => c[field]))].map(value => `<option>${escapeHtml(value)}</option>`).join('')
 }
 function home() {
   return `<div class="hero" style="${photoStyle('home')}">
     <h1>CHUNG TAY <span>ĐỔI THAY</span><br>VÌ THẾ GIỚI TỐT ĐẸP HƠN</h1>
+    <a href="#lookup" class="check-link">Tra cứu khoản ủng hộ →</a>
     <div class="finder">
       <form id="filters">
         <select aria-label="Đơn vị tổ chức" name="owner"><option value="">Đơn vị tổ chức</option>${options('owner')}</select>
@@ -162,30 +200,46 @@ function details(id) {
     <div>${picture(c.photo)}<h2>${escapeHtml(c.title)}</h2>
     <p>${escapeHtml(c.owner)}</p>${campaignDates(c)}
     ${progress(c)}<p>${escapeHtml(c.description)}${photoCredit(c.photo)}</p>${donationLink(c)}
+    <div id="transparency" class="desk"></div>
     <h3>Sao kê chiến dịch</h3>
     <div class="entry row">Tổng tiền nhận <b>+${money(c.incoming)}</b></div>
     <div class="entry row">Tổng tiền chi <b>−${money(c.outgoing)}</b></div>
+    <div class="entry row">Trong đó đã hoàn <b>${money(c.refunded || 0)}</b></div>
     <div class="entry row">Số dư <b>${money(c.balance)}</b></div>
-    <h3>Giao dịch</h3><div id="transactions" aria-live="polite"></div></div>
+    <h3>Giao dịch</h3><div id="statement-tools" class="desk"></div><div id="transactions" aria-live="polite"></div></div>
     <aside><h3>Các chiến dịch khác</h3>${causes.filter(item => item.id !== id).map(item =>
       `<a href="#cause/${item.id}">${escapeHtml(item.title)} →</a>`).join('')}</aside>
   </section>`
 }
 
+function statementEntry(entry) {
+  if (!entry.txn_type) {
+    return `<div class="entry row"><div>${publicDonor(entry.donor)}</div><b>${money(entry.amount)}</b></div>`
+  }
+  let status = ''
+  if (entry.txn_type === 'OUTFLOW') {
+    status = entry.is_fully_explained
+      ? '<span class="status" data-state="APPROVED">Đã giải trình</span>'
+      : '<span class="status">Chưa giải trình đầy đủ</span>'
+    if (isReviewer()) status += linkTo('outflow/' + entry.txn_id, 'Xem chi tiết')
+  }
+  const donor = entry.donor ? ' · ' + publicDonor(entry.donor) : ''
+  return `<div class="entry row">
+    <div>#${entry.txn_id} · ${transactionNames[entry.txn_type]}${donor} ${status}
+    <br><small>${entry.occurred}</small></div>
+    <b>${entry.direction === 'IN' ? '+' : '−'}${money(entry.amount)}</b></div>`
+}
+
 async function showStatement(id, page) {
   const panel = document.querySelector('#transactions')
+  const params = statementParams().toString()
+  const query = `/api/campaigns/${id}/statement?page=${page}&${params}`
+  panel.dataset.query = query
   panel.textContent = 'Đang tải giao dịch…'
-  const labels = {
-    DONATION: 'Ủng hộ', ANONYMOUS_IN: 'Tiền nhận ẩn danh', TRANSFER_IN: 'Chuyển đến',
-    OUTFLOW: 'Khoản chi', TRANSFER_OUT: 'Chuyển đi'
-  }
   try {
-    const data = await requestJson(`/api/campaigns/${id}/statement?page=${page}`)
-    panel.innerHTML = data.entries.map(entry => `<div class="entry row">
-      <div>${labels[entry.txn_type]} ${entry.donor ? '· ' + escapeHtml(entry.donor === 'Anonymous' ? 'Ẩn danh' : entry.donor) : ''}
-      <br><small>${entry.occurred}</small></div>
-      <b>${entry.direction === 'IN' ? '+' : '−'}${money(entry.amount)}</b></div>`
-    ).join('') || '<p>Chưa có giao dịch nào được ghi nhận.</p>'
+    const data = await requestJson(query)
+    if (panel.dataset.query !== query) return
+    panel.innerHTML = data.entries.map(statementEntry).join('') || '<p>Chưa có giao dịch nào được ghi nhận.</p>'
     const controls = document.createElement('div')
     controls.className = 'row'
     for (const [label, target] of [['Mới hơn', page - 1], ['Cũ hơn', page + 1]]) {
@@ -200,8 +254,8 @@ async function showStatement(id, page) {
       controls.append(link)
     }
     panel.append(controls)
-  } catch {
-    panel.textContent = 'Không thể tải giao dịch. Vui lòng tải lại trang.'
+  } catch (error) {
+    if (panel.dataset.query === query) panel.textContent = error.message
   }
 }
 
@@ -245,9 +299,7 @@ function setupDonation(form) {
       const data = await requestJson(`/api/campaigns/${id}/intents`, {
         method: 'POST', headers: {'X-CSRFToken': csrfToken}, body: fields
       })
-      form.innerHTML = `<div><h2>Đang chờ thanh toán</h2><h3>${escapeHtml(data.ref_code)}</h3>
-        <p>${money(fields.get('amount'))} · Hết hạn ${data.expires_at} (UTC+7)</p>
-        ${button('cause/'+id,'Xem chiến dịch')}</div>`
+      if (form.isConnected) location.hash = 'payment/' + data.intent_id
     } catch (error) {
       output.textContent = error.message
       submit.disabled = false
@@ -286,7 +338,13 @@ function blog() {
   </section>`
 }
 const pages = {
-  home, cause: details, causes: () => banner('cause','Chiến dịch') + causeList(),
+  home, cause: details, causes: () => `<section class="wrap desk"><h1>Chiến dịch</h1>
+    <form class="tools">${textField('q','Tìm kiếm','search','',false)}
+    ${choose('status','Trạng thái',[['','Tất cả'],'ACTIVE','CLOSED','CANCELLED'])}
+    ${choose('type','Chủ quỹ',[['','Tất cả'],['PERSON','Cá nhân'],['ORGANIZATION','Tổ chức']])}
+    ${choose('flag','Cảnh báo',[['','Tất cả'],['yes','Có'],['no','Không']])}
+    ${choose('sort','Sắp xếp',[['newest','Mới nhất'],['raised','Tiền nhận'],['name','Tên']])}</form>
+    <div class="grid"></div><div class="pager"></div></section>`,
   donate: donation, request: campaignRequestPage, blog,
   about: () => banner('about','Giới thiệu') + `<section class="wrap split">${picture('sisters')}
     <div><small>Nơi mọi thứ bắt đầu</small><h2>Chúng tôi là ai?</h2><p>Sao kê thiện nguyện bắt đầu từ một câu hỏi của những người ủng hộ tại Việt Nam. Sau khi chuyển khoản, làm thế nào để biết số tiền của mình đã được sử dụng vào việc gì?</p>
@@ -298,9 +356,16 @@ const pages = {
     <h3>Liên kết bên ngoài</h3><p>Ảnh minh họa được lấy từ các bài viết về hoạt động thiện nguyện thực tế tại Việt Nam. Người và tổ chức trong ảnh không đại diện cho các chiến dịch giả định. Trang chi tiết chiến dịch có liên kết đến bài viết gốc. Các liên kết mạng xã hội dẫn đến những trang web có chính sách quyền riêng tư riêng.</p></div></section>`
 }
 function render() {
-  const path = location.hash.slice(1)
+  document.querySelector('dialog')?.remove()
+  const path = location.hash.slice(1).split('?')[0]
   const [route,index] = path.split('/')
   const contact = document.querySelector('#contact')
+  if (Object.hasOwn(deskRoutes, route) && (route !== 'reports' || isReviewer())) {
+    contact.hidden = true
+    document.querySelectorAll('nav a').forEach(a => a.classList.toggle('current',a.hash === '#' + route))
+    openDesk(route, index)
+    return
+  }
   if (route === 'contact' && main.childElementCount && !contact.hidden) {
     document.querySelector('#contact').scrollIntoView()
     return
@@ -332,9 +397,10 @@ function render() {
     a.classList.toggle('current',a.hash === '#' + (page === 'cause' ? 'causes' : page))
   })
   if (page === 'home') setupSearch()
+  if (page === 'causes') campaignDirectory()
   if (auth) setupAuth(page === 'register', destination)
   if (page === 'request') setupCampaignRequest()
-  if (page === 'cause' && main.querySelector('#transactions')) showStatement(id, 1)
+  if (page === 'cause' && main.querySelector('#transactions')) setupTransparency(id, path.split('/')[2])
   if (page === 'donate' && main.querySelector('#donation')) setupDonation(main.querySelector('#donation'))
   if (route === 'contact') document.querySelector('#contact').scrollIntoView()
   else window.scrollTo(0,0)
@@ -372,6 +438,17 @@ document.querySelector('#message').onsubmit = event => {
   event.target.reset()
   event.target.querySelector('output').textContent = 'Hoàn tất thử nghiệm. Tin nhắn của bạn chưa được gửi.'
 }
+async function refreshCampaigns() {
+    const data = await requestJson('/api/campaigns')
+    setAccount(data)
+    causes = data.campaigns.map(cause => {
+      let phase = statusNames[cause.status] || 'Chưa xác định'
+      if (cause.status === 'ACTIVE') phase = cause.collecting ? 'Đang quyên góp' : 'Ngoài đợt quyên góp'
+      let funding = 'Chưa đặt mục tiêu'
+      if (cause.target) funding = BigInt(cause.donations) >= BigInt(cause.target) ? 'Đạt mục tiêu' : 'Chưa đạt mục tiêu'
+      return {...cause, phase, funding, photo: campaignPhotos[cause.id] || 'coats'}
+    })
+}
 async function start() {
   if (location.protocol === 'file:') {
     main.innerHTML = '<section class="wrap"><h2>Sao kê thiện nguyện</h2><a class="button" href="http://127.0.0.1:5000/">Mở trang web kết nối cơ sở dữ liệu</a></section>'
@@ -379,15 +456,7 @@ async function start() {
   }
   main.textContent = 'Đang tải chiến dịch…'
   try {
-    const data = await requestJson('/api/campaigns')
-    setAccount(data)
-    causes = data.campaigns.map(cause => {
-      let phase = campaignStatuses[cause.status] || 'Chưa xác định'
-      if (cause.status === 'ACTIVE') phase = cause.collecting ? 'Đang quyên góp' : 'Ngoài đợt quyên góp'
-      let funding = 'Chưa đặt mục tiêu'
-      if (cause.target) funding = BigInt(cause.donations) >= BigInt(cause.target) ? 'Đạt mục tiêu' : 'Chưa đạt mục tiêu'
-      return {...cause, phase, funding, photo: campaignPhotos[cause.id] || 'coats'}
-    })
+    await refreshCampaigns()
   } catch {
     main.innerHTML = '<section class="wrap"><h2>Chưa thể tải chiến dịch</h2><p>Vui lòng kiểm tra kết nối với Flask và MySQL.</p><button class="button">Thử lại</button></section>'
     main.querySelector('button').onclick = start

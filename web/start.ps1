@@ -2,6 +2,11 @@
 $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path -Parent $PSScriptRoot)
 try {
+    if (!(Test-Path .env) -or !(Select-String -LiteralPath .env -Pattern '^DB_ADMIN_USER=.+' -Quiet)) {
+        Write-Host "Starting the isolated web demo on MySQL port 3317"
+        & .\.venv\Scripts\python.exe -m web.demo
+        exit $LASTEXITCODE
+    }
     $data = Join-Path (Get-Location) '.mysql-demo\data'
     if ((Test-Path -LiteralPath "$data\mysql.ibd") -and
         (Select-String -LiteralPath .env -Pattern '^DB_PORT=3307$' -Quiet) -and

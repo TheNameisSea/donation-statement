@@ -1,0 +1,99 @@
+.check-link { display: inline-block; color: white; text-decoration: underline; text-underline-offset: 5px; margin: 14px auto }
+.desk { color: var(--brown); overflow-wrap: anywhere; min-width: 0 }
+section.desk { margin-block: 52px 92px; min-height: 55vh }
+.desk h1 { font-size: clamp(28px, 4vw, 38px); margin-bottom: 24px }
+.desk h2 { font-size: 26px }
+.desk h3 { margin: 28px 0 12px }
+.desk h1::after { content: ''; display: block; width: 70px; height: 4px; background: var(--gold); margin-top: 10px }
+.tabs, .pager, .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px }
+.tabs { gap: 6px; padding-bottom: 12px; border-bottom: 1px solid #e7ddd5; margin-bottom: 22px }
+.tabs a, .tool, .text-link { font-size: 14px; font-weight: bold }
+.tabs a, .tool { padding: 9px 13px; border-radius: 7px; background: var(--cream) }
+.tabs a[aria-current], .tool:hover, .tabs a:hover { background: var(--brown); color: white }
+.tool { margin: 3px; color: var(--brown) }
+.text-link { text-underline-offset: 3px; text-decoration: underline; color: #844500 }
+.text-link:hover { color: #186259 }
+.desk .button { box-shadow: none; font-size: 15px; padding: 10px 17px }
+.desk label { font-size: 14px; font-weight: bold }
+.desk label > * { margin-top: 5px; color: #32261f; font-weight: normal; border: 1px solid #ddd4cd; background: white }
+.tools { align-items: end; margin-block: 18px 24px }
+.tools label { flex: 1 1 130px; min-width: 0; margin: 0 }
+.tools label:first-child { flex-grow: 2 }
+.tools select { text-overflow: ellipsis }
+.desk .tools .text-link { padding: 10px }
+.data-block { margin-block: 16px 28px; font-size: 14px }
+.scroll { overflow-x: auto; border: 1px solid #e7ddd5; border-radius: 10px }
+.desk table { border-collapse: collapse; text-align: left; width: 100%; background: white }
+.desk th { background: #f7f3ef; white-space: nowrap; font-size: 13px }
+.desk th, .desk td { padding: 13px 14px; line-height: 1.45 }
+.desk td { border-top: 1px solid #ede7e2; min-width: 82px; max-width: 360px; overflow-wrap: break-word }
+.desk tr:hover td { background: #fffbf2 }
+.desk td:has(button) { min-width: 125px }
+.desk th .tool { margin: 0; padding: 0; background: transparent; color: #573d30 }
+.desk th .tool:hover { text-decoration: underline }
+.desk td .tool { padding: 6px 9px; white-space: nowrap; font-size: 13px }
+.pager { justify-content: flex-end; color: #76685f; margin-top: 10px; font-size: 13px }
+.ledger-filters { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)) auto }
+.ledger-filters label:first-child { grid-column: span 3 }
+.ledger-filters label:nth-child(2) { grid-column: span 2 }
+.ledger .pager { margin: 0 0 8px; min-height: 40px }
+.ledger td small { display: block; color: #76685f; overflow-wrap: anywhere }
+.ledger td:nth-child(5) { white-space: nowrap }
+.ledger-detail dl { display: grid; grid-template-columns: 35% 1fr; gap: 12px; font-size: 14px; margin-block: 20px }
+.ledger-detail dt { color: #76685f }
+.ledger-detail dd { margin: 0; font-weight: bold }
+.ledger-detail form { margin-top: 16px }
+@media(max-width: 920px) {
+  .ledger-filters { grid-template-columns: repeat(2, minmax(0,1fr)) }
+  .ledger-filters label:first-child, .ledger-filters div { grid-column: span 2 }
+  .ledger .scroll { border: 0 }
+  .ledger table, .ledger tbody { display: block }
+  .ledger thead { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden }
+  .ledger tbody tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 14px; border: 1px solid #e7ddd5; border-radius: 10px; margin-bottom: 10px }
+  .desk .ledger td { border: 0; padding: 0; max-width: none; min-width: 0; overflow-wrap: anywhere }
+  .ledger td:nth-child(3) { grid-column: span 2; font-weight: bold }
+  .ledger td:nth-child(2), .ledger td:nth-child(5) { text-align: right; white-space: normal }
+  .ledger td:last-child { grid-column: span 2 }
+  .ledger td .tool { width: 100%; margin: 0 }
+}
+.status { display: inline-block; padding: 4px 8px; margin: 3px 3px 3px 0; font-weight: bold; font-size: 12px; border-radius: 6px; background: #fff1d4; color: #844500 }
+.status:is([data-state=APPROVED],[data-state=ACTIVE],[data-state=MATCHED],[data-state="Đã xác minh"]) { background: #def2ed; color: #145b4e }
+.status:is([data-state=LOCKED],[data-state=HIGH],[data-state=REJECTED],[data-state=REVOKED]) { background: #ffebe6; color: #a7331d }
+.flag-label {
+  display: block; max-width: 64ch; margin-block: 10px;
+  font-size: 11px; line-height: 1.5; font-weight: normal; color: #675f5b;
+}
+.desk td .flag-label { min-width: 215px; margin: 0 }
+dialog.desk { width: min(92vw,520px); border: none; border-radius: 14px; padding: 24px 30px; max-height: 90vh }
+dialog::backdrop { background: #26170f80 }
+.desk output { font-weight: bold; color: #9b361a }
+.desk button:disabled { opacity: .6 }
+.notice { position: fixed; right: 20px; bottom: 20px; padding: 12px 18px; border-radius: 8px; color: #145b4e; background: #def2ed; z-index: 5 }
+.desk details { padding: 12px 0; border-bottom: 1px solid #e7ddd5 }
+.desk summary { cursor: pointer; font-weight: bold }
+.report-chart { background: #faf8f5; border-radius: 10px; padding: 16px 8px 6px }
+.chart-values { display: flex; flex-wrap: wrap; gap: 6px 24px; padding: 0 12px 8px; font-size: 15px; font-variant-numeric: tabular-nums }
+.chart-values span { white-space: nowrap }
+.report-chart canvas { width: 100%; height: 224px; display: block; cursor: crosshair; touch-action: pan-y }
+.report-chart canvas:focus-visible { outline: 2px solid #147267 }
+#transactions .text-link { display: block }
+.incoming { color: #147267 }
+.outgoing { color: #a36300 }
+.qr { max-width: 300px; text-align: center; margin: 12px auto }
+.qr p { font-size: 13px }
+.payment { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: center; gap: 30px }
+.sim, .receipt, .payment { max-width: 760px; background: #fcfaf6; padding: 24px clamp(16px,4vw,36px); border-radius: 12px; margin: 20px auto }
+.receipt { text-align: center }
+.receipt h3 { color: #147267 }
+#transparency { margin-block: 20px }
+@media(max-width: 640px) {
+  .chart-values { column-gap: 14px; font-size: 14px }
+  .chart-values strong { flex-basis: 100% }
+  .payment { grid-template-columns: minmax(0,1fr); gap: 8px }
+  .payment > div:last-child { grid-row: 1 }
+  .desk .tools label { flex-basis: 45% }
+  .desk th, .desk td { padding: 10px }
+  .desk .tabs a { font-size: 13px }
+  .desk .tabs { gap: 4px }
+  .desk h2 { font-size: 22px }
+}
