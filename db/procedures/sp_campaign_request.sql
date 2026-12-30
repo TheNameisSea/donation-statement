@@ -27,7 +27,8 @@ END //
 CREATE PROCEDURE sp_my_campaign_requests(IN p_actor_user_id BIGINT UNSIGNED)
 READS SQL DATA
 BEGIN
-    SELECT r.request_id AS id, r.title, r.target_amount AS target, r.status,
+    SELECT r.request_id AS id, r.title, r.description, r.target_amount AS target, r.status,
+           r.organization_name, r.registration_no, r.review_note,
            DATE_FORMAT(r.submitted_at, '%d/%m/%Y %H:%i') AS submitted
     FROM campaign_request r JOIN user_account u ON u.user_id = r.user_id
     WHERE r.user_id = p_actor_user_id AND u.status = 'ACTIVE'

@@ -39,7 +39,7 @@ def verify(secret, timestamp, signature, body, now):
         raise Rejected(401, "Missing or invalid webhook signature")
     if abs(now - int(timestamp)) > MAX_SKEW_SECONDS:
         raise Rejected(401, "Webhook timestamp is outside the allowed window")
-    if not hmac.compare_digest(sign(secret, timestamp, body), signature):
+    if not signature.isascii() or not hmac.compare_digest(sign(secret, timestamp, body), signature):
         raise Rejected(401, "Missing or invalid webhook signature")
 
 

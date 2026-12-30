@@ -21,7 +21,7 @@ beside the main source. Building the PDF does not connect to MySQL.
 
 - The text adapts [the design document](../design/design-document.md) to the
   four assignment sections. The schedule combines the team's planned dates
-  with the December 2026 course deadlines.
+  with the course deadlines through 1 January 2027.
 - [The ER diagram](figures/core-schema.png) uses the layout of
   [the original](../design/erd.svg) with black labels and lighter table headers.
   [The timeline](figures/activity-timeline.tex) is a separate TikZ figure.

@@ -24,7 +24,7 @@ header { color: var(--cream); background: var(--brown) }
 .social { gap: 15px; margin-left: auto }
 .social img { width: 25px; border-radius: 50%; box-shadow: var(--shadow) }
 #account { display: flex; align-items: center; gap: 16px; margin-left: 28px; font-size: 14px; font-weight: bold }
-#account a:hover, #account button:hover { text-decoration: underline }
+#account a:hover { text-decoration: underline }
 .signup { padding: 3px 14px; border: 1px solid var(--gold); color: var(--gold); border-radius: 8px }
 #account details { position: relative }
 #account summary { cursor: pointer; display: flex; align-items: center; gap: 8px; list-style: none }
@@ -42,8 +42,15 @@ header { color: var(--cream); background: var(--brown) }
 }
 .account-menu > * { display: block }
 .account-menu span { font-weight: 400; color: #675f5b; margin: 4px 0 12px }
-.account-menu a, .account-menu button { padding-top: 12px }
-.account-menu a { border-top: 1px solid #e9dfda }
+.account-menu a { padding-top: 12px; border-top: 1px solid #e9dfda }
+.account-menu .logout {
+  width: fit-content; margin: 18px 0 0 auto; padding: 9px 16px;
+  border: 1px solid #e8b8ae; border-radius: 8px;
+  background: #fff3ef; color: #9b3020; font-weight: bold;
+}
+.account-menu .logout:is(:hover, :focus-visible) { background: #9b3020; border-color: #9b3020; color: white }
+.account-menu .logout:disabled { opacity: .65; cursor: wait }
+.account-menu output:empty { display: none }
 nav, #links { gap: clamp(18px, 2.5vw, 32px); font-size: 19px; font-weight: 700 }
 nav { height: 70px; position: relative }
 nav a { white-space: nowrap }
@@ -202,6 +209,10 @@ button:disabled { opacity: .65; cursor: wait }
 .request-page { gap: 7%; grid-template-columns: minmax(0, 1.5fr) minmax(0,1fr); align-items: start }
 .request-form fieldset { min-width: 0; margin-block: 12px }
 .request-form fieldset label { min-width: 0; margin: 0 }
+.request-form select { margin-top: 6px; font-weight: normal; text-overflow: ellipsis }
+.request-form input[type=date] { min-width: 0 }
+#campaign-guide { font-size: 14px; color: #675f5b }
+#requests .tool { display: block; margin: 10px 0 0; background: white }
 .request-history { padding: 0 28px 28px; border-radius: 14px; overflow: hidden; overflow-wrap: anywhere }
 .request-history img { width: calc(100% + 56px); margin: 0 -28px 24px; aspect-ratio: 2 }
 .request-history h2 { font-size: 24px }

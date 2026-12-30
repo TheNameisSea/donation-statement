@@ -1,6 +1,6 @@
 -- db/procedures/sp_delete_campaign.sql : delete a DRAFT campaign with no financial history (BR-15).
 -- Concurrency: C-09 (locks monitored_bank_account then campaign FOR UPDATE).
--- Called by: web_user.
+-- Called by: web_user, web_admin.
 
 DROP PROCEDURE IF EXISTS sp_delete_campaign;
 DELIMITER //
@@ -21,7 +21,8 @@ BEGIN
     END;
 
     -- 1. Permission check
-    IF NOT fn_can_manage_campaign(p_actor_user_id, p_campaign_id) THEN
+    IF NOT fn_can_manage_campaign(p_actor_user_id, p_campaign_id)
+       AND NOT fn_is_admin(p_actor_user_id) THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'You are not allowed to manage this campaign';
     END IF;
 

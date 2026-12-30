@@ -42,7 +42,8 @@ BEGIN
 
         UPDATE monitored_bank_account
         SET verified_by_user_id = p_actor_user_id,
-            verified_at         = NOW()
+            verified_at         = NOW(),
+            rejection_reason    = NULL
         WHERE account_id = p_account_id;
     COMMIT;
 END //

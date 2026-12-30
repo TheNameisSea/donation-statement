@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS campaign_request (
     organization_name VARCHAR(200) NULL,
     registration_no VARCHAR(50) NULL,
     document_url VARCHAR(500) NULL,
+    review_note VARCHAR(500) NULL,
     status ENUM('PENDING','APPROVED','REJECTED') NOT NULL DEFAULT 'PENDING',
     submitted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     pending_title VARCHAR(200) AS (IF(status = 'PENDING', title, NULL)) STORED,

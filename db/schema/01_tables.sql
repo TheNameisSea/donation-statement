@@ -66,6 +66,7 @@ CREATE TABLE organization (
     created_by_user_id   BIGINT UNSIGNED NOT NULL,
     verified_by_user_id  BIGINT UNSIGNED NULL,          -- NULL = not verified yet (BR-05)
     verified_at          DATETIME NULL,
+    rejection_reason     VARCHAR(500) NULL,
     CONSTRAINT pk_organization PRIMARY KEY (party_id),
     CONSTRAINT uq_organization_registration UNIQUE (registration_no),
     CONSTRAINT fk_organization_party FOREIGN KEY (party_id, party_type) REFERENCES party (party_id, party_type),
@@ -172,6 +173,7 @@ CREATE TABLE monitored_bank_account (
     holder_name          VARCHAR(150) NOT NULL,
     verified_by_user_id  BIGINT UNSIGNED NULL,
     verified_at          DATETIME NULL,
+    rejection_reason     VARCHAR(500) NULL,
     CONSTRAINT pk_monitored_bank_account PRIMARY KEY (account_id),
     CONSTRAINT uq_monitored_bank_account_campaign UNIQUE (campaign_id),                           -- 1:1 (BR-10)
     CONSTRAINT uq_monitored_bank_account_never_reused UNIQUE (bank_bin, account_number),          -- BR-10

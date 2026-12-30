@@ -33,9 +33,9 @@ Anyone can open a campaign's statement, look up whether a claimed donation reall
 | Must-have (the graded MVP) | Stretch (only if time allows) |
 |---|---|
 | Schema with full constraints, triggers, procedures, views, roles, encryption, concurrency control | Real bank integration (today: signed mock webhook, D-003) |
-| Donation flow: payment intent → bank webhook → ledger, with idempotent ingestion | Admin and auditor web screens for every entity (the procedures exist; some screens may be SQL-only in the demo) |
-| Public statement, flex checker, donation trace, budget vs. actual | Charts on dashboards (the report queries exist) |
-| Outflow explanations, budget and period history | Organization proposal review flow (D-040) |
+| Donation flow: payment intent → bank webhook → ledger, with idempotent ingestion | Admin and auditor dashboards (implemented) |
+| Public statement, flex checker, donation trace, budget vs. actual | Inflow, outflow and balance charts (implemented) |
+| Outflow explanations, budget and period history | Campaign proposal review (implemented) |
 | Red flags (scheduled event) and analytics with GROUP BY + window functions | Monthly/yearly partition maintenance automation |
 | Performance evidence on ≥ 1M transactions | |
 
@@ -113,7 +113,7 @@ The web app connects to MySQL as a different least-privilege user per system rol
 - Money that arrives after closing or cancellation is still recorded, because it is a bank fact, and raises `MONEY_AFTER_CLOSE`.
 - A closed campaign's statement, history and flags stay public.
 
-> The `HIGH_RETENTION` and `REPEATED_EXTENSION` checks run in the scheduled red-flag job, which is still being built (task A5); `MONEY_AFTER_CLOSE` and `HIGH_OVERHEAD` already work.
+The [eight flag rules](docs/design/red-flags.md) run at seed time and hourly when the MySQL event scheduler is enabled. Auditors can also trigger a check from the web dashboard.
 
 ## 🔧 Tech Stack
 
@@ -153,6 +153,8 @@ Detailed task division: [`docs/guide/`](docs/guide/README.md)
 | Dec 28 | **Final presentation** |
 
 ## 🚀 Getting Started
+
+For an isolated demo, install [the web dependencies](web/requirements.txt) and run `python -m web.demo` with MySQL 8 on PATH. Open [the local site](http://127.0.0.1:5000/) and follow the [role walkthrough](docs/demo-script.md). The admin menu appears under the account name after administrator login. See [web tests](tests/web/README.md) for fresh-database verification.
 
 1. Copy `.env.example` to `.env` and fill in real secrets (never commit `.env`).
 2. Rebuild the database, schema and sample data from an empty MySQL 8 server (passwords and keys are passed as session variables; see [`db/security/README.md`](db/security/README.md) for the full command):

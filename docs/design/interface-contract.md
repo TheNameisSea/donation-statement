@@ -10,7 +10,7 @@ This document defines the contract between the MySQL 8 database layer (`db/proce
 
 ## 1. Session Setup & Conventions
 
-On every connection checkout from a role pool (`web_public`, `web_user`, `web_auditor`, `web_admin`, `web_webhook`, D-026), the application sets:
+The application sets the time zone, lock timeout and actor on checkout. It sets the AES key for KYC detail, submission and webhook ingestion, and the hash pepper for KYC submission. The procedures set the encryption mode.
 
 ```sql
 SET time_zone = '+07:00';
@@ -25,7 +25,7 @@ SET @hash_pepper = %s;          -- from .env ID_HASH_PEPPER (required for KYC na
 - **Actor parameter:** Every write procedure takes `p_actor_user_id BIGINT UNSIGNED` first (except `sp_register_user`, `sp_login`, and `sp_ingest_bank_event`). Ownership and role checks are enforced inside the procedure (D-026).
 - **Concurrency (D-039):** Write procedures follow lock rules L1–L5 from [`concurrency.md`](concurrency.md). On MySQL error `1213` (deadlock) or `1205` (lock wait timeout), the procedure rolls back and `RESIGNAL`s; the web layer retries the whole call up to 3 times (50–200 ms jitter).
 - **Error mapping:** `SQLSTATE '45000'` indicates a business-rule or validation failure whose `MESSAGE_TEXT` is safe to show directly to end users.
-- **Note on `origin/minh/web`:** The web prototype branch currently uses interim `sp_web_*` / `v_web_*` objects in `db/web.sql`. When integrating with `main`, Member C's `web/data/` modules should swap to the contract names below (or add thin compatibility wrappers after team agreement).
+- **Role routing.** Flask reloads the session profile before protected requests. Management and donor calls use `web_user`, admin calls use `web_admin`, and auditor calls use `web_auditor`. The simulator sends a signed HTTP request to the webhook, which uses `web_webhook`.
 
 ---
 
@@ -36,7 +36,16 @@ SET @hash_pepper = %s;          -- from .env ID_HASH_PEPPER (required for KYC na
 | Register / Login / Logout | `sp_register_user`, `sp_login` |
 | Donate page: create QR, poll status | `sp_create_payment_intent`, `sp_get_intent_status` *(B4)* |
 | My donations | `sp_my_donations` *(B4)* |
-| Session profile | `sp_get_my_profile` |
+| Session profile | `sp_get_my_profile(actor)` returns id, name, email, role, person_party_id, is_org_member, is_manager, is_authorized |
+| Organization membership | `GET /api/me` returns all joined organizations with `my_role` and their rosters. Only managers of the target organization may edit contact details, manage membership or open campaigns for it. |
+| My workspace | `sp_my_workspace(actor)` returns four result sets for KYC history, managed organizations, members and managed campaigns. `v_banks` lists supported BINs. |
+| Organization contact edit | `sp_update_organization(actor, org_party_id, address, contact_email)` checks manager membership |
+| Admin review queues | `v_admin_users`, `v_admin_config`, `v_admin_kyc`, `v_admin_proposals`, `v_pending_intents` are admin-only. KYC identity details require a separate call. |
+| Transaction search | `GET /api/admin/transactions` and `GET /api/review/campaigns` require ADMIN or AUDITOR. Search reads `v_public_statement` and `v_campaign_balance` across all campaigns, preserving anonymous donor labels. Optional filters are `q`, `campaign`, `direction`, `kind`, `start` and `end` (inclusive). Results are newest first, 20 per `page` starting at 1. |
+| Audit | ADMIN and AUDITOR can read flags and logs via `GET /api/auditor`. Only AUDITOR may run detection, resolve flags or correct transaction links. |
+| Proposal decision | `sp_review_campaign_request(actor, request_id, decision, review_note)` accepts APPROVED or REJECTED for another user's pending proposal. Rejection requires a reason. |
+| Bank and organization review | `sp_reject_verification(actor, kind, target_id, review_note)` records a reason for a pending BANK or ORGANIZATION. Admins and relevant managers can see it until verification. |
+| Public outflow detail | `v_public_allocations`, `v_public_evidence` by txn_id |
 | Propose a campaign / my proposals | `sp_request_campaign`, `sp_my_campaign_requests` *(D-040, proposed)* |
 | Submit KYC | `sp_submit_kyc` |
 | Admin: review / revoke KYC | `sp_get_kyc_detail` *(B3/B4)*, `sp_review_kyc`, `sp_revoke_kyc` |
@@ -54,7 +63,7 @@ SET @hash_pepper = %s;          -- from .env ID_HASH_PEPPER (required for KYC na
 | Flex checker | `v_flex_lookup` *(B4)* |
 | Donation trace | `sp_trace_donation` *(B4, recursive CTE)* |
 | Dashboards (daily / monthly / yearly, running balance, rankings) | `report_daily_campaign`, `sp_report_totals`, `sp_campaign_running_balance`, `sp_rankings` *(B4)* |
-| Auditor: flags | `v_flags_open` *(B4)*, `sp_resolve_flag` *(A5)* |
+| Auditor flags | `v_flags_open`, `sp_detect_flags()` returns flags_raised or a skipped-run status. `sp_resolve_flag(actor, flag_id, status, note)` takes RESOLVED or DISMISSED and a mandatory note. |
 | Auditor: audit log | `v_audit_log` *(B4)* |
 | Auditor: correct transaction interpretation | `sp_correct_transaction` |
 
@@ -232,7 +241,7 @@ SET @hash_pepper = %s;          -- from .env ID_HASH_PEPPER (required for KYC na
 - **Errors (`45000`):** `'You are not allowed to cancel this campaign'`, `'Campaign not found'`, `'Campaign is already closed or cancelled'`, `'Campaign can only be cancelled when the held balance is 0'`
 
 #### `sp_delete_campaign`
-- **Called by:** `web_user`
+- **Called by:** `web_user` (campaign manager), `web_admin` (administrator)
 - **Concurrency:** C-09 (`monitored_bank_account` → `campaign` `FOR UPDATE`)
 - **IN:** `p_actor_user_id BIGINT UNSIGNED`, `p_campaign_id BIGINT UNSIGNED`
 - **OUT:** *(none)*
@@ -433,9 +442,9 @@ A changed body, a wrong secret or an old timestamp gives `401` before the databa
 | `sp_update_config` | Write proc | `web_admin` only | `(p_actor_user_id, p_config_key, p_config_value)` — validates `INT`/`DECIMAL`/`STRING` |
 | `sp_get_intent_status` | Read proc | Donor / owner / auditor / admin | Returns intent metadata + derived status (`MATCHED`/`PENDING`/`EXPIRED`) + `txn_id` if matched |
 | `sp_my_donations` | Read proc | `web_user` | Lists caller's donations including anonymous ones (D-022) |
-| `sp_get_my_profile(p_actor_user_id)` | Read proc | `web_user` | One row `id, name, email, role, is_authorized` for an ACTIVE account, else none (the app logs out) |
+| `sp_get_my_profile(p_actor_user_id)` | Read proc | `web_user` | One row `id, name, email, role, person_party_id, is_manager, is_authorized` for an ACTIVE account, else none (the app logs out) |
 | `sp_request_campaign(p_actor_user_id, p_title, p_description, p_target, p_organization, p_registration, p_document)` | Write proc | `web_user` | Stores a PENDING proposal; returns `id`. Errors: `REQUEST_PENDING` (same title already pending), `SESSION_EXPIRED` (D-040, proposed) |
-| `sp_my_campaign_requests(p_actor_user_id)` | Read proc | `web_user` | Caller's proposals: `id, title, target, status, submitted` (D-040, proposed) |
+| `sp_my_campaign_requests(p_actor_user_id)` | Read proc | `web_user` | Caller's proposals with `id, title, description, target, status, organization_name, registration_no, review_note, submitted` for reuse on Mở chiến dịch (D-040, proposed) |
 | `sp_trace_donation` | Read proc | `web_public` | Recursive CTE walking `TRANSFER_OUT` graph (depth ≤ 5) to destination campaigns & projects |
 | `sp_report_totals` | Read proc | `web_public` | Daily/monthly/yearly totals (`GROUP BY ... WITH ROLLUP` + `LAG()` MoM change) |
 | `sp_campaign_running_balance` | Read proc | `web_public` | `SUM() OVER` chronological running balance |

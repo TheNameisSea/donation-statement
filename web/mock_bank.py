@@ -48,19 +48,23 @@ def main():
         "counterparty_name": a.counterparty_name,
         "occurred_at": datetime.now(timezone(timedelta(hours=7))).isoformat(timespec="seconds"),
     }
+    try:
+        print(send_event(a.url, payload))
+    except HTTPError as error:
+        print(error.code, error.read().decode())
+        raise SystemExit(1) from None
+
+
+def send_event(url, payload):
     body = json.dumps(payload).encode()
     timestamp = str(int(time.time()))
-    request = Request(a.url, data=body, method="POST", headers={
+    request = Request(url, data=body, method="POST", headers={
         "Content-Type": "application/json",
         "X-Webhook-Timestamp": timestamp,
         "X-Webhook-Signature": sign(os.environ["WEBHOOK_SECRET"], timestamp, body),
     })
-    try:
-        with urlopen(request, timeout=10) as response:
-            print(response.status, response.read().decode())
-    except HTTPError as error:
-        print(error.code, error.read().decode())
-        raise SystemExit(1) from None
+    with urlopen(request, timeout=10) as response:
+        return json.load(response)
 
 
 if __name__ == "__main__":
