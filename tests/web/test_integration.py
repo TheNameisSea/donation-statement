@@ -44,19 +44,84 @@ class WebIntegration(unittest.TestCase):
         for username, admin, audit in [(None,401,401), ("an.nguyen",403,403),
                                        ("auditor",403,200), ("admin",200,403)]:
             client = self.client(username)
-            for path, code in [("admin",admin),("admin/kyc/1",admin),("admin/transactions",admin),
-                               ("auditor",audit)]:
+            review = min(admin, audit)
+            for path, code in [("admin",admin),("admin/kyc/1",admin),("admin/transactions",review),
+                               ("review/campaigns",review),("auditor",review)]:
                 with self.subTest(username=username, path=path):
                     self.assertEqual(client.get("/api/"+path).status_code, code)
             if admin != 200:
+                self.post(client,"admin/reject_verification",admin,kind="BANK",target_id=13,review_note="Test")
+                self.post(client,"admin/delete_campaign",admin,campaign_id=13)
+                self.post(client,"admin/cancel_campaign",admin,campaign_id=1)
                 self.post(client,"admin/verify_bank_account",admin,account_id=13)
                 self.post(client,"admin/simulator",admin,amount=1)
             if audit != 200:
                 self.post(client,"auditor/detect",audit)
+                self.post(client,"auditor/resolve_flag",audit)
+                self.post(client,"auditor/correct_transaction",audit)
             self.assertEqual(client.post("/api/admin/update_user").status_code,400)
         self.post(self.client(),"login",400,email="' OR '1'='1",password="abc")
         self.assertEqual(self.client().get("/api/lookup",query_string={"q":"' OR '1'='1"}).json,[])
         self.post(self.client("an.nguyen"),"me/update_campaign",400,campaign_id=1,title="forbidden")
+
+    def test_admin_campaign_removal(self):
+        admin = self.client("admin")
+        self.post(admin, "admin/delete_campaign", 400, campaign_id=1)
+        self.post(admin, "admin/cancel_campaign", 400, campaign_id=1)
+        owner = self.client("lananh.vlog")
+        today = date.today()
+        draft = self.post(owner, "me/create_campaign", owner_party_id=4, title="Temporary draft",
+                          collect_start=today, collect_end=today, disburse_deadline=today,
+                          bank_bin="970436", account_number="9999812345", holder_name="TEST")
+        cid = draft["campaign_id"]
+        self.post(self.client("an.nguyen"), "me/delete_campaign", 400, campaign_id=cid)
+        self.post(admin, "admin/delete_campaign", campaign_id=cid)
+        self.assertNotIn(cid, {row["campaign_id"] for row in admin.get("/api/admin").json["accounts"]})
+        self.assertNotIn(cid, {row["campaign_id"] for row in owner.get("/api/me").json["campaigns"]})
+
+    def test_admin_rejections(self):
+        admin = self.client("admin")
+        owner = self.client("lananh.vlog")
+        note = "Thiếu giấy tờ"
+        proposal = self.post(owner, "campaign-requests", 201, title="Review", description="Review", target=1000)
+        decision = dict(request_id=proposal["id"], decision="REJECTED")
+        self.post(admin, "admin/review_campaign_request", 400, review_note="  ", **decision)
+        self.post(admin, "admin/review_campaign_request", review_note=note, **decision)
+        self.assertEqual(owner.get("/api/campaign-requests").json["requests"][0]["review_note"], note)
+        org = self.post(owner, "me/create_organization", legal_name="Review", registration_no="TEST991")
+        today = date.today()
+        draft = self.post(owner, "me/create_campaign", owner_party_id=4, title="Review", collect_start=today,
+                          collect_end=today, disburse_deadline=today, bank_bin="970436",
+                          account_number="9900112244", holder_name="TEST")
+        for kind, key, item, collection, action in [
+                ("BANK", "account_id", draft, "campaigns", "verify_bank_account"),
+                ("ORGANIZATION", "org_party_id", org, "organizations", "verify_organization")]:
+            target = dict(kind=kind, target_id=item[key])
+            self.post(admin, "admin/reject_verification", 400, review_note=" ", **target)
+            self.post(admin, "admin/reject_verification", review_note=note, **target)
+            rows = owner.get("/api/me").json[collection]
+            self.assertEqual(next(r for r in rows if r[key] == item[key])["rejection_reason"], note)
+            self.post(admin, "admin/"+action, **{key:item[key]})
+            self.post(admin, "admin/reject_verification", 400, review_note=note, **target)
+            rows = owner.get("/api/me").json[collection]
+            self.assertIsNone(next(r for r in rows if r[key] == item[key])["rejection_reason"])
+
+    def test_organization_roles(self):
+        mai, long = self.client("mai.vo"), self.client("long.hoang")
+        for client, person, managed, joined in [(mai,6,25,26), (long,7,26,25)]:
+            data = client.get("/api/me").json
+            roles = {r["org_party_id"]: r["my_role"] for r in data["organizations"]}
+            self.assertEqual((roles[managed], roles[joined]), ("MANAGER", "MEMBER"))
+            roster = {(r["org_party_id"], r["person_party_id"]): r["member_role"]
+                      for r in data["members"] if r["org_party_id"] in (25,26)}
+            self.assertEqual(roster, {(25,6):"MANAGER", (25,7):"MEMBER",
+                                      (26,6):"MEMBER", (26,7):"MANAGER"})
+            self.assertNotIn(28, roles)
+            self.assertFalse(any(r["org_party_id"] == 28 for r in data["members"]))
+            self.post(client, "me/update_organization", 400, org_party_id=joined, address="test")
+            self.post(client, "me/add_org_member", 400, org_party_id=joined,
+                      person_party_id=person, member_role="MANAGER")
+            self.post(client, "me/remove_org_member", 400, org_party_id=joined, person_party_id=person)
 
     def test_admin_transactions(self):
         admin = self.client("admin")
@@ -68,6 +133,10 @@ class WebIntegration(unittest.TestCase):
             return response.json
 
         first = search()
+        auditor = self.client("auditor")
+        self.assertEqual(auditor.get(url).json, first)
+        self.assertEqual(set(auditor.get("/api/review/campaigns").json[0]), {"campaign_id", "title"})
+        self.assertEqual(admin.get("/api/auditor").json, auditor.get("/api/auditor").json)
         self.assertTrue(first["more"])
         self.assertEqual(len(first["entries"]), 20)
         second = search(page=2)
@@ -99,6 +168,10 @@ class WebIntegration(unittest.TestCase):
         self.post(manager,"campaign-requests",201,title="Library",description="For students",target=500000)
         proposal = admin.get("/api/admin").json["proposals"][0]
         self.post(admin,"admin/review_campaign_request",request_id=proposal["request_id"],decision="APPROVED")
+        approved = manager.get("/api/campaign-requests").json["requests"][0]
+        self.assertEqual(approved["status"], "APPROVED")
+        self.assertEqual(approved["description"], "For students")
+        self.assertIsNone(approved["registration_no"])
         identity = self.post(manager,"me/submit_kyc",national_id="998899100023",phone="0912345689",
                              date_of_birth="1990-01-01",document_url="https://example.com/id")
         detail = admin.get("/api/admin/kyc/"+str(identity["request_id"])).json
@@ -109,7 +182,8 @@ class WebIntegration(unittest.TestCase):
         self.post(manager,"me/update_organization",org_party_id=org["org_party_id"],address="Hanoi")
         today = date.today()
         campaign = self.post(manager,"me/create_campaign",owner_party_id=user["person_party_id"],
-                             title="Library",target_amount=500000,collect_start=today-timedelta(days=1),
+                             title=approved["title"], description=approved["description"], target_amount=approved["target"],
+                             collect_start=today-timedelta(days=1),
                              collect_end=today+timedelta(days=10),disburse_deadline=today+timedelta(days=20),
                              bank_bin="970436",account_number="1999888777",holder_name="DEMO")
         cid = campaign["campaign_id"]

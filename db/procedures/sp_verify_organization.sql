@@ -42,7 +42,8 @@ BEGIN
 
         UPDATE organization
         SET verified_by_user_id = p_actor_user_id,
-            verified_at         = NOW()
+            verified_at         = NOW(),
+            rejection_reason    = NULL
         WHERE party_id = p_org_party_id;
     COMMIT;
 END //

@@ -209,6 +209,10 @@ button:disabled { opacity: .65; cursor: wait }
 .request-page { gap: 7%; grid-template-columns: minmax(0, 1.5fr) minmax(0,1fr); align-items: start }
 .request-form fieldset { min-width: 0; margin-block: 12px }
 .request-form fieldset label { min-width: 0; margin: 0 }
+.request-form select { margin-top: 6px; font-weight: normal; text-overflow: ellipsis }
+.request-form input[type=date] { min-width: 0 }
+#campaign-guide { font-size: 14px; color: #675f5b }
+#requests .tool { display: block; margin: 10px 0 0; background: white }
 .request-history { padding: 0 28px 28px; border-radius: 14px; overflow: hidden; overflow-wrap: anywhere }
 .request-history img { width: calc(100% + 56px); margin: 0 -28px 24px; aspect-ratio: 2 }
 .request-history h2 { font-size: 24px }

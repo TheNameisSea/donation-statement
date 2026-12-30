@@ -11,6 +11,9 @@ section.desk { margin-block: 52px 92px; min-height: 55vh }
 .tabs a, .tool { padding: 9px 13px; border-radius: 7px; background: var(--cream) }
 .tabs a[aria-current], .tool:hover, .tabs a:hover { background: var(--brown); color: white }
 .tool { margin: 3px; color: var(--brown) }
+.tool.danger { background: #ffebe6; color: #a7331d }
+.tool.danger:hover { background: #a7331d; color: white }
+.campaign-preview { margin: 14px 3px 0 }
 .text-link { text-underline-offset: 3px; text-decoration: underline; color: #844500 }
 .text-link:hover { color: #186259 }
 .desk .button { box-shadow: none; font-size: 15px; padding: 10px 17px }
@@ -32,6 +35,23 @@ section.desk { margin-block: 52px 92px; min-height: 55vh }
 .desk th .tool { margin: 0; padding: 0; background: transparent; color: #573d30 }
 .desk th .tool:hover { text-decoration: underline }
 .desk td .tool { padding: 6px 9px; white-space: nowrap; font-size: 13px }
+.admin-campaigns td:last-child .tool { display: block; width: 100%; margin: 5px 0 }
+.admin-campaigns td small { color: #675f5b }
+.admin-campaigns td .review-reason { color: #96311e }
+.admin-campaigns td:nth-child(5) { white-space: nowrap }
+@media(max-width: 960px) {
+  .admin-campaigns .scroll { border: 0 }
+  .admin-campaigns table, .admin-campaigns tbody { display: block }
+  .admin-campaigns thead { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden }
+  .admin-campaigns tbody tr { display: grid; grid-template-columns: 1fr auto; gap: 10px; padding: 14px; margin-bottom: 12px; border: 1px solid #e7ddd5; border-radius: 10px }
+  .desk .admin-campaigns td { border: 0; padding: 0; min-width: 0; max-width: none; overflow-wrap: anywhere }
+  .admin-campaigns td:nth-child(1), .admin-campaigns td:nth-child(2), .admin-campaigns td:last-child { grid-column: 1/-1 }
+  .admin-campaigns td:nth-child(4) { grid-column: 1/-1; grid-row: 4 }
+  .admin-campaigns td:nth-child(5) { grid-row: 3; grid-column: 2 }
+  .admin-campaigns td:last-child { display: flex; gap: 8px; flex-wrap: wrap }
+  .admin-campaigns td:last-child:empty { display: none }
+  .admin-campaigns td:last-child .tool { flex: 1; width: auto }
+}
 .pager { justify-content: flex-end; color: #76685f; margin-top: 10px; font-size: 13px }
 .ledger-filters { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)) auto }
 .ledger-filters label:first-child { grid-column: span 3 }
@@ -65,6 +85,10 @@ section.desk { margin-block: 52px 92px; min-height: 55vh }
 }
 .desk td .flag-label { min-width: 215px; margin: 0 }
 dialog.desk { width: min(92vw,520px); border: none; border-radius: 14px; padding: 24px 30px; max-height: 90vh }
+.dialog-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px }
+.dialog-actions .tool { margin: 0 }
+.dialog-actions .button.danger { background: #a7331d; color: white }
+.review-reason { display: block; margin-top: 6px; color: #96311e; white-space: pre-wrap; overflow-wrap: anywhere }
 dialog::backdrop { background: #26170f80 }
 .desk output { font-weight: bold; color: #9b361a }
 .desk button:disabled { opacity: .6 }

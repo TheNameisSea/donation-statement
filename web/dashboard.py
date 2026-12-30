@@ -24,6 +24,11 @@ def positive(value, maximum=2**64 - 1):
 def argument(field):
     name = field.rstrip("?")
     value = request.form.get(name, "").strip()
+    if name == "review_note":
+        if len(value) > 500:
+            raise ValueError("Lý do không được vượt quá 500 ký tự.")
+        if not value and (not field.endswith("?") or request.form.get("decision") == "REJECTED"):
+            raise ValueError("Vui lòng nhập lý do.")
     if not value:
         if field.endswith("?"):
             return None
@@ -95,12 +100,12 @@ def statement_response(campaign_id, page, user):
 def dashboard(login_required, current_user):
     api = Blueprint("dashboard", __name__, url_prefix="/api")
 
-    def restrict(role):
+    def restrict(*roles):
         def decorator(view):
             @login_required
             @wraps(view)
             def checked(user, **kwargs):
-                if user["role"] != role:
+                if user["role"] not in roles:
                     return jsonify(error="Bạn không có quyền truy cập."), 403
                 return view(user, **kwargs)
             return checked
@@ -115,8 +120,14 @@ def dashboard(login_required, current_user):
     def admin(user):
         return workspace.administration(user["id"])
 
+    @api.get("/review/campaigns")
+    @restrict("ADMIN", "AUDITOR")
+    def transaction_campaigns(user):
+        return workspace.query("SELECT campaign_id, title FROM v_campaign_balance ORDER BY campaign_id",
+                               role=user["role"], actor=user["id"])
+
     @api.get("/admin/transactions")
-    @restrict("ADMIN")
+    @restrict("ADMIN", "AUDITOR")
     def transactions(user):
         args = request.args
         start, end = statement_dates(args)
@@ -128,7 +139,7 @@ def dashboard(login_required, current_user):
             raise ValueError("Vui lòng kiểm tra bộ lọc giao dịch.")
         campaign = positive(args["campaign"]) if args.get("campaign") else None
         page = positive(args.get("page", 1), 1000000)
-        return workspace.admin_transactions(user["id"], term, campaign, kind, direction, start, end, page)
+        return workspace.transactions(user, term, campaign, kind, direction, start, end, page)
 
     @api.get("/admin/kyc/<int:request_id>")
     @restrict("ADMIN")
@@ -136,11 +147,11 @@ def dashboard(login_required, current_user):
         return campaigns.call_procedure("sp_get_kyc_detail", (user["id"], positive(request_id)), "ADMIN")[0]
 
     @api.get("/auditor")
-    @restrict("AUDITOR")
+    @restrict("ADMIN", "AUDITOR")
     def auditor(user):
         filters = request.args
         actor = positive(filters["actor"]) if filters.get("actor") else None
-        return workspace.audit(user["id"], filters.get("table") or None, actor,
+        return workspace.audit(user, filters.get("table") or None, actor,
                                positive(filters.get("page", 1), 1000000))
 
     @api.post("/auditor/detect")

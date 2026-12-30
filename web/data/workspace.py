@@ -16,16 +16,14 @@ def administration(user_id):
         users=read("SELECT * FROM v_admin_users ORDER BY user_id DESC"),
         kyc=read("SELECT * FROM v_admin_kyc ORDER BY status='PENDING' DESC, request_id DESC"),
         proposals=read("SELECT * FROM v_admin_proposals ORDER BY request_id DESC"),
-        organizations=read("SELECT * FROM v_organization_list ORDER BY is_verified, legal_name"),
-        accounts=read("""SELECT account_id, campaign_id, title, owner_name, bank_bin, account_number,
-                                holder_name, is_account_verified, status
-                         FROM v_campaign_balance ORDER BY is_account_verified, campaign_id"""),
+        organizations=read("SELECT * FROM v_admin_organizations ORDER BY is_verified, legal_name"),
+        accounts=read("SELECT * FROM v_admin_accounts ORDER BY is_account_verified, campaign_id"),
         config=read("SELECT * FROM v_admin_config"),
         pending=read("SELECT * FROM v_pending_intents ORDER BY intent_id DESC"),
     )
 
 
-def admin_transactions(user_id, term, campaign, kind, direction, start, end, page):
+def transactions(user, term, campaign, kind, direction, start, end, page):
     limit = 20
     params = dict(q=term, campaign=campaign, kind=kind, direction=direction, start=start, end=end,
                   limit=limit, offset=(page - 1) * limit)
@@ -35,6 +33,7 @@ def admin_transactions(user_id, term, campaign, kind, direction, start, end, pag
                c.holder_name, s.occurred_at, s.direction, s.txn_type, s.amount, s.content,
                s.donor_display, s.ref_code, s.counterparty_campaign_id,
                COALESCE(s.paired_txn_id, other.txn_id) AS paired_txn_id,
+               COALESCE(other.txn_id, s.txn_id) AS pair_source_id,
                s.allocated_amount, s.evidence_count, s.is_fully_explained,
                COUNT(*) OVER () AS total
         FROM v_public_statement s
@@ -53,19 +52,19 @@ def admin_transactions(user_id, term, campaign, kind, direction, start, end, pag
                                      ELSE s.donor_display END) > 0)
         ORDER BY s.occurred_at DESC, s.txn_id DESC
         LIMIT %(limit)s OFFSET %(offset)s
-    """, params, "ADMIN", user_id)
+    """, params, user["role"], user["id"])
     total = rows[0]["total"] if rows else 0
     for row in rows:
         del row["total"]
     return dict(entries=rows, total=total, more=page * limit < total)
 
 
-def audit(user_id, table, actor, page):
-    flags = query("SELECT * FROM v_flags_open ORDER BY created_at DESC", (), "AUDITOR", user_id)
+def audit(user, table, actor, page):
+    flags = query("SELECT * FROM v_flags_open ORDER BY created_at DESC", (), user["role"], user["id"])
     logs = query("""SELECT * FROM v_audit_log
                     WHERE (%s IS NULL OR table_name = %s) AND (%s IS NULL OR app_user_id = %s)
                     ORDER BY log_id DESC LIMIT 21 OFFSET %s""",
-                 (table, table, actor, actor, (page - 1) * 20), "AUDITOR", user_id)
+                 (table, table, actor, actor, (page - 1) * 20), user["role"], user["id"])
     return dict(flags=flags, logs=logs[:20], more=len(logs) > 20)
 
 
@@ -139,8 +138,11 @@ ADMIN = {
     "update_user": ("target_user_id role status", ()),
     "review_kyc": ("request_id decision review_note?", ()),
     "revoke_kyc": ("request_id review_note", ()),
-    "review_campaign_request": ("request_id decision", ()),
+    "review_campaign_request": ("request_id decision review_note?", ()),
+    "reject_verification": ("kind target_id review_note", ()),
     "verify_bank_account": ("account_id", ()),
+    "delete_campaign": ("campaign_id", ()),
+    "cancel_campaign": ("campaign_id", ()),
     "verify_organization": ("org_party_id", ()),
     "update_config": ("config_key config_value", ()),
 }

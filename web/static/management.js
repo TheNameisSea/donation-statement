@@ -1,25 +1,76 @@
-const reviewOptions = [['APPROVED','Phê duyệt'],['REJECTED','Từ chối']]
-const verification = value => statusLabel(value ? 'Đã xác minh' : 'Chờ xác minh')
+function reviewReason(note) {
+  return note ? `<small class="review-reason">Lý do từ chối: ${escapeHtml(note)}</small>` : ''
+}
+
+function verification(value, row) {
+  if (row.rejection_reason) return statusLabel('REJECTED') + reviewReason(row.rejection_reason)
+  return statusLabel(value ? 'Đã xác minh' : 'Chờ xác minh')
+}
+
+function reviewAction(label, endpoint, fields, intro, kind) {
+  const route = form => kind && form.elements.decision.value === 'REJECTED'
+    ? 'admin/reject_verification' : 'admin/' + endpoint
+  const feedback = `<label hidden><span>Lý do từ chối</span>
+    <textarea name="review_note" rows="3" maxlength="500" disabled></textarea></label>`
+  return edit(label, route, fields + hidden('decision','APPROVED') + feedback, intro, form => {
+    const note = form.elements.review_note
+    const reason = note.closest('label')
+    const drafts = {APPROVED: '', REJECTED: ''}
+    const save = form.querySelector('.dialog-actions .button')
+    const toggle = actionButton('Từ chối', () => {
+      setDecision(form.elements.decision.value === 'APPROVED')
+    })
+    save.after(toggle)
+    function setDecision(reject) {
+      drafts[form.elements.decision.value] = note.value
+      form.elements.decision.value = reject ? 'REJECTED' : 'APPROVED'
+      note.value = drafts[form.elements.decision.value]
+      form.querySelector('output').textContent = ''
+      reason.hidden = note.disabled = !reject && endpoint !== 'review_kyc'
+      reason.querySelector('span').textContent = reject ? 'Lý do từ chối (bắt buộc)' : 'Ghi chú (nếu có)'
+      note.required = reject
+      save.textContent = reject ? 'Xác nhận từ chối' : 'Xác nhận'
+      save.classList.toggle('danger', reject)
+      toggle.textContent = reject ? 'Quay lại' : 'Từ chối'
+      toggle.classList.toggle('danger', !reject)
+      if (reject) note.focus()
+    }
+    setDecision(false)
+  })
+}
+
+function verificationActions(row, kind) {
+  const bank = kind === 'BANK'
+  if (bank ? row.is_account_verified : row.is_verified) return []
+  const id = bank ? row.account_id : row.org_party_id
+  const endpoint = bank ? 'verify_bank_account' : 'verify_organization'
+  const field = hidden(bank ? 'account_id' : 'org_party_id', id)
+  const intro = bank
+    ? `<p><strong>${escapeHtml(row.title)}</strong><br>${escapeHtml(row.holder_name)} · ${escapeHtml(row.account_number)}<br>BIN ${escapeHtml(row.bank_bin)}</p>`
+    : `<p><strong>${escapeHtml(row.legal_name)}</strong><br>${escapeHtml(row.registration_no)}</p>`
+  if (row.rejection_reason) {
+    return [edit('Xác minh lại', 'admin/' + endpoint, field, intro + reviewReason(row.rejection_reason))]
+  }
+  return [reviewAction('Xác minh', endpoint, field + hidden('kind',kind) + hidden('target_id',id), intro, kind)]
+}
 const organizationColumns = {
   legal_name:['Tổ chức'], registration_no:['Đăng ký'], is_verified:['Xác minh',verification],
   address:['Địa chỉ'], contact_email:['Email'], member_count:['Thành viên']
 }
 
 async function adminPage(panel, index) {
-  const data = await requestJson('/api/admin')
+  if (index === 'proposals' || index === 'accounts') {
+    history.replaceState(null, '', '#admin/campaigns')
+    index = 'campaigns'
+  }
   const page = tabs(panel, 'admin', {
-    accounts:'Tài khoản ngân hàng', transactions:'Giao dịch', kyc:'Xác minh danh tính', proposals:'Đề xuất',
+    campaigns:'Chiến dịch', transactions:'Giao dịch', flags:'Cảnh báo', log:'Nhật ký', kyc:'Xác minh danh tính',
     organizations:'Tổ chức', users:'Người dùng', config:'Cấu hình', bank:'Giả lập ngân hàng'
   }, index)
-  if (page === 'transactions') return adminTransactions(panel, data.accounts)
-  if (page === 'accounts') {
-    gridTable(panel, data.accounts, {
-      title:['Chiến dịch'], owner_name:['Đơn vị'], bank_bin:['BIN'], account_number:['Số tài khoản'],
-      holder_name:['Chủ tài khoản'], status:['Trạng thái',statusLabel], is_account_verified:['Xác minh',verification]
-    }, row => row.is_account_verified ? [] : [edit('Xác minh','admin/verify_bank_account',
-      hidden('account_id', row.account_id), `<p>${escapeHtml(row.holder_name)} · ${escapeHtml(row.account_number)}</p>`)],
-    ['status','is_account_verified'])
-  }
+  if (page === 'transactions') return transactionPage(panel)
+  if (page === 'flags' || page === 'log') return auditRecords(panel, page)
+  const data = await requestJson('/api/admin')
+  if (page === 'campaigns') return adminCampaigns(panel, data)
   if (page === 'users') {
     gridTable(panel, data.users, {
       user_id:['ID'], display_name:['Họ tên'], email:['Email'], role:['Vai trò'], status:['Trạng thái',statusLabel]
@@ -29,20 +80,8 @@ async function adminPage(panel, index) {
     ['role','status'])
   }
   if (page === 'organizations') {
-    gridTable(panel,data.organizations,organizationColumns,row => row.is_verified ? [] :
-      [edit('Xác minh','admin/verify_organization',hidden('org_party_id',row.org_party_id),escapeHtml(row.legal_name))],
+    gridTable(panel,data.organizations,organizationColumns,row => verificationActions(row,'ORGANIZATION'),
     ['is_verified','member_count'])
-  }
-  if (page === 'proposals') {
-    panel.insertAdjacentHTML('beforeend','<p>Đề xuất được duyệt vẫn cần tạo chiến dịch và xác minh tài khoản ngân hàng trước khi mở quỹ.</p>')
-    gridTable(panel,data.proposals,{
-      title:['Đề xuất'],display_name:['Người gửi'],target_amount:['Mục tiêu',money],organization_name:['Tổ chức'],
-      submitted_at:['Ngày gửi',displayDate],status:['Trạng thái',statusLabel]
-    }, row => row.status !== 'PENDING' || row.user_id === currentUser.id ? [] :
-      [edit('Xét duyệt','admin/review_campaign_request',
-        hidden('request_id',row.request_id) + choose('decision','Quyết định',reviewOptions),
-        `<p>${escapeHtml(row.description)}</p>${escapeHtml(row.registration_no)} ${safeLink(row.document_url)}`)],
-    ['status','display_name'])
   }
   if (page === 'kyc') {
     gridTable(panel,data.kyc,{
@@ -51,10 +90,12 @@ async function adminPage(panel, index) {
     }, row => {
       const pending = row.status === 'PENDING'
       const controls = []
-      if (pending || row.status === 'APPROVED') {
-        controls.push(edit(pending ? 'Xét duyệt' : 'Thu hồi',pending ? 'admin/review_kyc' : 'admin/revoke_kyc',
-          hidden('request_id',row.request_id) + (pending ? choose('decision','Quyết định',reviewOptions) : '') +
-          textField('review_note','Lý do (bắt buộc khi từ chối hoặc thu hồi)','text','',!pending),escapeHtml(row.display_name)))
+      if (pending) {
+        controls.push(reviewAction('Xét duyệt','review_kyc',hidden('request_id',row.request_id),
+          `<p><strong>${escapeHtml(row.display_name)}</strong></p>`))
+      } else if (row.status === 'APPROVED') {
+        controls.push(edit('Thu hồi','admin/revoke_kyc',hidden('request_id',row.request_id) +
+          textField('review_note','Lý do thu hồi'),escapeHtml(row.display_name)))
       }
       controls.unshift(actionButton('Hồ sơ', async () => {
         const detail = await requestJson('/api/admin/kyc/'+row.request_id)
@@ -79,7 +120,68 @@ async function adminPage(panel, index) {
   if (page === 'bank') bankSimulator(panel, data)
 }
 
-function adminTransactions(panel, accounts) {
+function adminCampaigns(panel, data) {
+  const requests = data.proposals.map(row => ({
+    ...row, owner_name: row.display_name
+  }))
+  const campaigns = data.accounts.map(row => ({
+    ...row,
+    bank_status: row.rejection_reason ? 'Đã từ chối' : row.is_account_verified ? 'Đã xác minh' : 'Chờ xác minh'
+  }))
+  const rows = [
+    ...requests.filter(row => row.status === 'PENDING'),
+    ...campaigns.filter(row => row.status === 'DRAFT'),
+    ...campaigns.filter(row => row.status !== 'DRAFT'),
+    ...requests.filter(row => row.status !== 'PENDING')
+  ]
+  const list = document.createElement('div')
+  list.className = 'admin-campaigns'
+  panel.append(list)
+  gridTable(list, rows, {
+    title:['Chiến dịch', (title, row) => {
+      const detail = row.request_id
+        ? `Yêu cầu #${row.request_id} · ${displayDate(row.submitted_at)}`
+        : `#${row.campaign_id}`
+      return `<strong>${escapeHtml(title)}</strong><br><small>${detail}</small>`
+    }],
+    owner_name:['Chủ quỹ / Người gửi', (name, row) => escapeHtml(name) +
+      (row.organization_name ? `<br><small>${escapeHtml(row.organization_name)}</small>` : '')],
+    status:['Trạng thái', (status, row) => statusLabel(status) + reviewReason(row.review_note)],
+    bank_status:['Tài khoản ngân hàng', (_, row) => row.request_id ? '—' :
+      `${verification(row.is_account_verified,row)}<br><small>${escapeHtml(row.account_number)} · BIN ${escapeHtml(row.bank_bin)}<br>${escapeHtml(row.holder_name)}</small>`],
+    held:['Số dư', (amount, row) => row.request_id ? `<small>Mục tiêu</small><br>${money(row.target_amount)}` : money(amount)]
+  }, adminCampaignActions, ['status','bank_status','owner_name'], true,
+    ['campaign_id','request_id','organization_name','account_number','holder_name','bank_bin','target_amount'])
+}
+
+function adminCampaignActions(row) {
+  if (row.request_id) {
+    if (row.status !== 'PENDING' || row.user_id === currentUser.id) return []
+    return [reviewAction('Xét duyệt','review_campaign_request',hidden('request_id',row.request_id),
+      `<p><strong>${escapeHtml(row.title)}</strong><br>${escapeHtml(row.display_name)} · ${money(row.target_amount)}</p>
+       <p>${escapeHtml(row.description)}</p>${escapeHtml(row.organization_name)} ${escapeHtml(row.registration_no)}
+       ${safeLink(row.document_url)}<p>Sau khi được duyệt, người gửi cần tạo bản nháp và đăng ký tài khoản ngân hàng.</p>`)]
+  }
+  const id = hidden('campaign_id', row.campaign_id)
+  const campaign = `<p><strong>#${row.campaign_id} · ${escapeHtml(row.title)}</strong><br>${escapeHtml(row.owner_name)}</p>`
+  if (row.status === 'DRAFT') {
+    const remove = edit('Xóa chiến dịch', 'admin/delete_campaign', id,
+      campaign + '<p>Bản nháp, các dự án và liên kết tài khoản ngân hàng sẽ bị xóa vĩnh viễn.</p>')
+    remove.classList.add('danger')
+    const controls = row.is_account_verified
+      ? [edit('Kích hoạt', 'me/activate_campaign', id, campaign)]
+      : verificationActions(row, 'BANK')
+    return [...controls, remove]
+  }
+  if (row.status === 'ACTIVE' && Number(row.held) === 0) {
+    return [edit('Hủy chiến dịch', 'admin/cancel_campaign', id,
+      campaign + '<p>Chiến dịch sẽ ngừng nhận ủng hộ. Lịch sử giao dịch vẫn được lưu.</p>')]
+  }
+  return []
+}
+
+async function transactionPage(panel) {
+  const accounts = await requestJson('/api/review/campaigns')
   const campaigns = accounts.map(row => [row.campaign_id, '#' + row.campaign_id + ' · ' + row.title])
   panel.insertAdjacentHTML('beforeend', `<form class="tools ledger-filters">
     <label>Tìm giao dịch<input type="search" name="q" maxlength="500"
@@ -118,7 +220,11 @@ function adminTransactions(panel, accounts) {
           <td>${displayDate(row.occurred_at)}</td><td>${escapeHtml(row.title)}</td>
           <td>${transactionNames[row.txn_type]}<small>${escapeHtml(donorName(row))}</small></td>
           <td>${transactionAmount(row)}</td>`
-        line.insertCell().append(actionButton('Chi tiết', () => inspectTransaction(row, accounts)))
+        const actions = line.insertCell()
+        actions.append(actionButton('Chi tiết', () => inspectTransaction(row, accounts)))
+        if (currentUser.role === 'AUDITOR' && row.txn_type !== 'OUTFLOW') {
+          actions.append(correctTransaction(row, () => show(page, filters)))
+        }
       }
     } catch (error) {
       if (request === latest) results.textContent = error.message
@@ -265,27 +371,55 @@ function bankSimulator(panel, data) {
   }
 }
 
-async function auditPage(panel, index) {
-  const page = tabs(panel,'auditor',{flags:'Cảnh báo',log:'Nhật ký',correct:'Điều chỉnh liên kết'},index)
-  if (page === 'correct') {
-    panel.append(edit('Điều chỉnh giao dịch','auditor/correct_transaction',
-      textField('txn_id','Mã giao dịch','number') + choose('action','Thao tác',[
-        ['LINK_INTENT','Ghép yêu cầu'],['UNLINK_INTENT','Bỏ ghép yêu cầu'],['SET_PAIR','Ghép chuyển quỹ'],['CLEAR_PAIR','Bỏ ghép chuyển quỹ']]) +
-      textField('intent_id','Mã yêu cầu thanh toán','number','',false) +
-      textField('paired_txn_id','Mã giao dịch đối ứng','number','',false) + textField('reason','Lý do')))
-    return
+function correctTransaction(row, refresh) {
+  const actions = []
+  if (row.txn_type.startsWith('TRANSFER_')) {
+    actions.push(row.paired_txn_id ? ['CLEAR_PAIR','Bỏ ghép chuyển quỹ'] : ['SET_PAIR','Ghép chuyển quỹ'])
+  } else {
+    actions.push(['LINK_INTENT','Ghép yêu cầu thanh toán'])
+    if (row.txn_type === 'DONATION') actions.push(['UNLINK_INTENT','Bỏ ghép yêu cầu'])
   }
+  // Only the transaction storing the link can clear a transfer pair.
+  const target = row.paired_txn_id ? row.pair_source_id : row.txn_id
+  const detail = row.paired_txn_id ? ' ↔ #' + row.paired_txn_id : ''
+  return edit('Điều chỉnh liên kết','auditor/correct_transaction',
+    hidden('txn_id', target) + choose('action','Thao tác',actions) +
+    textField('intent_id','Mã yêu cầu thanh toán','number') +
+    textField('paired_txn_id','Mã giao dịch đối ứng','number') +
+    '<label>Lý do<textarea name="reason" maxlength="500" required></textarea></label>',
+    `<p><strong>Giao dịch #${row.txn_id}${detail}</strong> · ${transactionAmount(row)}<br>${escapeHtml(row.title)}</p>`,
+    form => {
+      const {action, intent_id, paired_txn_id} = form.elements
+      action.onchange = () => {
+        intent_id.parentElement.hidden = intent_id.disabled = action.value !== 'LINK_INTENT'
+        paired_txn_id.parentElement.hidden = paired_txn_id.disabled = action.value !== 'SET_PAIR'
+      }
+      action.onchange()
+    }, refresh)
+}
+
+function auditPage(panel, index) {
+  if (index === 'correct') {
+    history.replaceState(null, '', '#auditor/transactions')
+    index = 'transactions'
+  }
+  const page = tabs(panel,'auditor',{flags:'Cảnh báo',transactions:'Giao dịch',log:'Nhật ký'},index)
+  return page === 'transactions' ? transactionPage(panel) : auditRecords(panel, page)
+}
+
+async function auditRecords(panel, page) {
+  const canResolve = currentUser.role === 'AUDITOR'
   if (page === 'flags') {
     const {flags} = await requestJson('/api/auditor')
-    panel.append(actionButton('Kiểm tra ngay',async () => {
+    if (canResolve) panel.append(actionButton('Kiểm tra ngay',async () => {
       await postForm('/api/auditor/detect')
       render()
     }))
     gridTable(panel,flags,{campaign_title:['Chiến dịch'],party_name:['Chủ quỹ'],flag_type:['Loại',flagLabel],
-      severity:['Mức độ',statusLabel],details:['Chi tiết']}, row => [
+      severity:['Mức độ',statusLabel],details:['Chi tiết']}, canResolve ? row => [
       edit('Xử lý','auditor/resolve_flag',hidden('flag_id',row.flag_id) +
       choose('status','Kết luận',[['RESOLVED','Đã khắc phục'],['DISMISSED','Bỏ qua']]) + textField('note','Ghi chú'),escapeHtml(row.details))
-    ],['flag_type','severity'])
+    ] : null,['flag_type','severity'])
     return
   }
   panel.insertAdjacentHTML('beforeend',`<form class="tools">${textField('table','Tên bảng','text','',false)}
@@ -317,7 +451,8 @@ const projectColumns = {
 async function personalPage(panel, index) {
   const data = await requestJson('/api/me')
   const labels = {donations:'Khoản ủng hộ', kyc:'Xác minh danh tính'}
-  if (canManage()) Object.assign(labels,{campaigns:'Chiến dịch',organizations:'Tổ chức'})
+  if (canManage()) labels.campaigns = 'Chiến dịch'
+  if (canManage() || currentUser.is_org_member) labels.organizations = 'Tổ chức'
   const page = tabs(panel,'me',labels,index)
   if (page === 'donations') {
     gridTable(panel,data.donations,{ref_code:['Mã'],campaign_title:['Chiến dịch'],expected_amount:['Yêu cầu',money],
@@ -340,29 +475,42 @@ async function personalPage(panel, index) {
       textField('contact_email','Email','email',org.contact_email,false)
     if (currentUser.is_authorized) panel.append(edit('Tạo tổ chức','me/create_organization',
       textField('legal_name','Tên pháp lý') + textField('registration_no','Số đăng ký') + contact({})))
-    gridTable(panel,data.organizations,organizationColumns,row => {
+    for (const row of data.organizations) {
+      const section = document.createElement('section')
+      section.dataset.org = row.org_party_id
+      const title = escapeHtml(row.legal_name)
+      const manager = row.my_role === 'MANAGER'
       const org = hidden('org_party_id',row.org_party_id)
-      return [edit('Liên hệ','me/update_organization',org + contact(row),escapeHtml(row.legal_name)),
+      const members = data.members.filter(member => member.org_party_id === row.org_party_id)
+      const managers = members.filter(member => member.member_role === 'MANAGER')
+      section.innerHTML = `<h3>${title}</h3>
+        <p>Vai trò của bạn <strong>${optionLabel('my_role',row.my_role)}</strong> · ${members.length} thành viên</p>
+        <p>${escapeHtml(row.registration_no)} · ${verification(row.is_verified,row)}<br>
+        ${[row.address,row.contact_email].filter(Boolean).map(escapeHtml).join(' · ')}</p>`
+      panel.append(section)
+      const roleField = value => choose('member_role','Vai trò',['MEMBER','MANAGER'],value)
+      if (manager) section.append(
+        edit('Sửa liên hệ','me/update_organization',org + contact(row),title),
         edit('Thêm / đổi vai trò','me/add_org_member',org + textField('person_party_id','Mã cá nhân','number') +
-          choose('member_role','Vai trò',['MEMBER','MANAGER']),escapeHtml(row.legal_name))]
-    },['is_verified','member_count'])
-    panel.insertAdjacentHTML('beforeend','<h3>Thành viên</h3>')
-    for (const member of data.members) member.org = data.organizations.find(org => org.org_party_id === member.org_party_id)?.legal_name
-    gridTable(panel,data.members,{org:['Tổ chức'],person_party_id:['Mã cá nhân'],display_name:['Thành viên'],member_role:['Vai trò']},
-      row => [edit('Gỡ thành viên','me/remove_org_member',hidden('org_party_id',row.org_party_id) +
-        hidden('person_party_id',row.person_party_id),escapeHtml(row.display_name))],['org','member_role'])
+          roleField('MEMBER'),title))
+      gridTable(section,members,{
+        person_party_id:['Mã cá nhân'],
+        display_name:['Thành viên',(name,member) => escapeHtml(name) +
+          (member.person_party_id === currentUser.person_party_id ? ' (bạn)' : '')],
+        member_role:['Vai trò',role => optionLabel('member_role',role)]
+      }, manager ? member => {
+        if (member.member_role === 'MANAGER' && managers.length === 1) return []
+        const target = org + hidden('person_party_id',member.person_party_id)
+        const intro = `<p>${title}<br><strong>${escapeHtml(member.display_name)}</strong></p>`
+        return [edit('Đổi vai trò','me/add_org_member',target + roleField(member.member_role),intro),
+          edit('Gỡ thành viên','me/remove_org_member',target,intro)]
+      } : null,['member_role'],members.length > 10)
+    }
     panel.insertAdjacentHTML('beforeend','<h3>Danh bạ tổ chức</h3>')
     gridTable(panel,data.directory,organizationColumns,null,['is_verified','member_count'])
   }
   if (page === 'campaigns') {
-    const owners = data.organizations.filter(org => org.is_verified).map(org => [org.org_party_id,org.legal_name])
-    if (currentUser.is_authorized) owners.unshift([currentUser.person_party_id,currentUser.name])
-    if (owners.length) panel.append(edit('Tạo chiến dịch','me/create_campaign',
-      choose('owner_party_id','Chủ quỹ',owners) + campaignFields({}) +
-      textField('collect_start','Ngày mở','date') + textField('collect_end','Ngày kết thúc','date') +
-      textField('disburse_deadline','Hạn giải ngân','date') +
-      choose('bank_bin','Ngân hàng',data.banks.map(bank => [bank.bank_bin,bank.short_name])) +
-      textField('account_number','Số tài khoản') + textField('holder_name','Chủ tài khoản')))
+    panel.insertAdjacentHTML('beforeend', button('request', 'Tạo chiến dịch'))
     gridTable(panel,data.campaigns,{title:['Chiến dịch',(title,row) => linkTo('manage/'+row.campaign_id,title)],
       owner_name:['Chủ quỹ'],status:['Trạng thái',statusLabel],received:['Đã nhận',money],disbursed:['Giải ngân',money],
       held:['Số dư',money],disburse_deadline:['Hạn',displayDate],open_flag_count:['Cảnh báo']},null,['status','owner_name'])
@@ -377,7 +525,7 @@ async function managePage(panel, index) {
   const id = hidden('campaign_id',row.campaign_id)
   const title = escapeHtml(row.title)
   panel.innerHTML = `${linkTo('me/campaigns','← Chiến dịch của tôi')}<h2>${title}</h2>${statusLabel(row.status)}
-    ${verification(row.is_account_verified)}<p>${displayDate(row.collect_start)} – ${displayDate(row.collect_end)} · Hạn giải ngân ${displayDate(row.disburse_deadline)}</p>`
+    ${verification(row.is_account_verified,row)}<p>${displayDate(row.collect_start)} – ${displayDate(row.collect_end)} · Hạn giải ngân ${displayDate(row.disburse_deadline)}</p>`
   panel.insertAdjacentHTML('beforeend',info.flags.map(flag => flagLabel(flag.flag_type)).join(''))
   if (['DRAFT','ACTIVE'].includes(row.status)) {
     panel.append(edit('Chỉnh sửa','me/update_campaign',id + campaignFields(row)),
@@ -385,9 +533,17 @@ async function managePage(panel, index) {
         textField('new_disburse_deadline','Hạn giải ngân','date',row.disburse_deadline) + textField('reason','Lý do')),
       edit('Hủy chiến dịch','me/cancel_campaign',id,title))
     if (row.status === 'DRAFT') {
-      if (row.is_account_verified) panel.append(edit('Kích hoạt','me/activate_campaign',id,title))
+      if (row.is_account_verified) {
+        panel.append(edit('Kích hoạt','me/activate_campaign',id,title))
+      } else {
+        if (!row.rejection_reason) panel.insertAdjacentHTML('beforeend', '<p>Bản nháp đang chờ quản trị viên xác minh tài khoản ngân hàng. Sau khi xác minh, bạn có thể kích hoạt chiến dịch.</p>')
+        panel.append(actionButton('Kiểm tra xác minh', start))
+      }
       panel.append(edit('Xóa bản nháp','me/delete_campaign',id,title))
     } else panel.append(edit('Đóng chiến dịch','me/close_campaign',id,title))
+  }
+  if (row.status === 'ACTIVE') {
+    panel.insertAdjacentHTML('beforeend', `<div class="campaign-preview">${linkTo('cause/'+row.campaign_id, 'Xem trang chiến dịch')}</div>`)
   }
   panel.insertAdjacentHTML('beforeend','<h3>Dự án</h3>')
   const projectFields = project => textField('name','Tên dự án','text',project.name) + descriptionField(project.description)

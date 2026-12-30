@@ -16,16 +16,35 @@ Khi dùng cấu hình riêng, lệnh đọc `.env` tại thư mục gốc. Với
 mysqladmin --defaults-file=".\.mysql-demo\local.ini" shutdown
 ```
 
-## Tài khoản và chiến dịch
+## Tài khoản mẫu
+
+Mở [Đăng nhập](http://127.0.0.1:5000/#login). Các tài khoản dưới đây dùng chung mật khẩu `Demo@2026` trong cơ sở dữ liệu mẫu. Chọn **Ghi nhớ đăng nhập** để duy trì phiên khi đóng trình duyệt. Để đăng xuất, mở menu tên tài khoản ở đầu trang.
+
+| Tài khoản | Vai trò hoặc trạng thái | Nên thử |
+|---|---|---|
+| `an.nguyen@example.com` | Người ủng hộ | [Ủng hộ chiến dịch #1](http://127.0.0.1:5000/#donate/1), chọn ẩn danh và kiểm tra kết quả thanh toán. |
+| `lananh.vlog@example.com` | Chủ chiến dịch đã xác minh | Mở [quản lý chiến dịch #4](http://127.0.0.1:5000/#manage/4) để thêm dự án, giải trình khoản chi và đính kèm chứng từ. Tài khoản này cũng quản lý chiến dịch #7 và #14. |
+| `mai.vo@example.com` | Quản lý Quỹ Từ thiện Ánh Dương | Mở [quản lý chiến dịch #1](http://127.0.0.1:5000/#manage/1) để xem cách quản lý chiến dịch của tổ chức. |
+| `tam.bui@example.com`, `trang.dang@example.com` | Hồ sơ xác minh danh tính đang chờ | Xem [trạng thái hồ sơ](http://127.0.0.1:5000/#me/kyc). Dùng tài khoản quản trị để duyệt hồ sơ. |
+| `admin@example.com` | Quản trị viên | Mở [Quản trị hệ thống](http://127.0.0.1:5000/#admin) từ menu tài khoản để duyệt hồ sơ và đề xuất, xác minh tổ chức và ngân hàng, quản lý người dùng, điều chỉnh ngưỡng cảnh báo hoặc [giả lập giao dịch](http://127.0.0.1:5000/#admin/bank). |
+| `auditor@example.com` | Kiểm toán viên | Mở [Kiểm toán](http://127.0.0.1:5000/#auditor) để xử lý cảnh báo, xem nhật ký hoặc chọn [Giao dịch](http://127.0.0.1:5000/#auditor/transactions) để điều chỉnh liên kết và ghi lý do. |
+| `huy.ta@example.com` | Tài khoản bị khóa | Kiểm tra việc đăng nhập bị từ chối hoặc xem trạng thái trong [danh sách người dùng](http://127.0.0.1:5000/#admin/users) bằng tài khoản quản trị. |
+
+Dùng các hồ sơ trình duyệt riêng để đăng nhập đồng thời với nhiều vai trò. Có thể xem [danh sách chiến dịch](http://127.0.0.1:5000/#causes) và [tra cứu khoản ủng hộ](http://127.0.0.1:5000/#lookup) khi chưa đăng nhập. Xem thêm [danh sách tài khoản mẫu](../db/seed/README.md) và [kịch bản trình diễn](../docs/demo-script.md).
+
+## Chiến dịch và giao dịch
 
 Trang [Tin tức](http://127.0.0.1:5000/#blog) hiển thị 5 chiến dịch công khai đã mở gần nhất, trừ các chiến dịch đã hủy. Ngày mở quỹ (`collect_start`) và ngày đóng quỹ (`collect_end`) là ngày đầu và ngày cuối nhận ủng hộ, hiển thị theo định dạng `dd/mm/yyyy`. Nếu trùng ngày mở, chiến dịch có mã lớn hơn được xếp trước.
 
-- Chọn [Đăng ký](http://127.0.0.1:5000/#register) để tạo tài khoản hoặc [Đăng nhập](http://127.0.0.1:5000/#login) bằng tài khoản mẫu `an.nguyen@example.com` với mật khẩu `Demo@2026`. Chọn **Ghi nhớ đăng nhập** để duy trì phiên khi đóng trình duyệt. Để đăng xuất, mở trình đơn tên tài khoản ở đầu trang.
+- Chọn [Đăng ký](http://127.0.0.1:5000/#register) nếu muốn thử quy trình bằng tài khoản mới.
 - Chọn **Ủng hộ** ở một chiến dịch đang quyên góp. Trang web sử dụng tài khoản đã đăng nhập. MySQL lưu mã tham chiếu duy nhất cùng thời điểm hết hạn. Sao kê hiển thị các giao dịch ngân hàng đã ghi nhận.
-- Chọn [Mở chiến dịch](http://127.0.0.1:5000/#request) để gửi đề xuất. Mục **Yêu cầu của tôi** hiển thị kết quả xét duyệt. Người đã xác minh vào **Quản lý chiến dịch** để tạo chiến dịch, đăng ký tài khoản ngân hàng và kích hoạt sau khi quản trị viên xác minh.
-- Đăng nhập bằng `admin@example.com` rồi mở menu tên tài khoản → **Quản trị hệ thống**. Quản trị viên có thể xét hồ sơ, duyệt đề xuất, xác minh tổ chức và ngân hàng, quản lý người dùng, điều chỉnh ngưỡng và gửi giao dịch mô phỏng.
+- Chọn [Mở chiến dịch](http://127.0.0.1:5000/#request) hoặc **Tạo chiến dịch** trong **Quản lý chiến dịch** để đến cùng một biểu mẫu. Chọn chủ quỹ đã xác minh, nhập thời gian quyên góp và tài khoản ngân hàng riêng để tạo bản nháp. Sau khi quản trị viên xác minh tài khoản, chọn **Kích hoạt** trên trang quản lý bản nháp.
+- Nếu chủ quỹ chưa được xác minh, bạn có thể gửi đề xuất và theo dõi trong **Yêu cầu của tôi**. Khi đề xuất được duyệt và chủ quỹ đã được xác minh, chọn **Dùng đề xuất** để điền sẵn thông tin.
 - Trong mục [Giao dịch](http://127.0.0.1:5000/#admin/transactions), quản trị viên có thể tra cứu toàn bộ giao dịch đã ghi nhận. Nhập mã giao dịch (ví dụ `#125`), mã giao dịch ngân hàng, mã ủng hộ, tên người ủng hộ, nội dung, tên chiến dịch, số tài khoản quỹ hoặc số tiền bằng chữ số. Lọc theo chiến dịch, dòng tiền, loại và khoảng ngày. Chọn **Chi tiết** để xem thông tin giao dịch, chứng từ khoản chi hoặc giao dịch đối ứng.
-- Dùng `auditor@example.com` để xem nhật ký và xử lý cảnh báo. Dùng `lananh.vlog@example.com` để quản lý chiến dịch số 4, giải trình và thêm chứng từ. Mật khẩu mẫu là `Demo@2026`.
+
+- Trong **Quản trị hệ thống → Chiến dịch**, lọc tài khoản ngân hàng theo **Chờ xác minh** để duyệt hoặc từ chối. Quản trị viên có thể xem cảnh báo và nhật ký. Chỉ kiểm toán viên có thể chạy kiểm tra, xử lý cảnh báo và điều chỉnh liên kết giao dịch.
+- Trang [Tổ chức](http://127.0.0.1:5000/#me/organizations) hiển thị vai trò của bạn và danh sách thành viên theo từng quỹ. Mai quản lý Quỹ Từ thiện Ánh Dương và Long quản lý Quỹ Vì Trẻ Em Vùng Cao. Mỗi người là thành viên của quỹ còn lại. Chỉ quản lý của từng quỹ được sửa liên hệ, thêm hoặc gỡ thành viên, đổi vai trò và mở chiến dịch cho quỹ.
+- Với cơ sở dữ liệu cũ đã cập nhật `admin_review_reasons.sql`, chạy `SOURCE db/migrations/organization_memberships.sql` trong MySQL từ thư mục gốc và khởi động lại web. Bản cài mới đã bao gồm thay đổi này.
 
 Biểu mẫu liên hệ chỉ được xử lý trong trình duyệt.
 

@@ -24,11 +24,20 @@ BUSINESS_ERRORS = {
     "Campaign is not accepting donations": "Chiến dịch này hiện không nhận ủng hộ.",
     "Campaign collection period is not open": "Chiến dịch này hiện không nhận ủng hộ.",
     "Campaign not found": "Không tìm thấy chiến dịch.",
+    "Only draft campaigns can be deleted; close or cancel active campaigns instead":
+        "Chỉ có thể xóa chiến dịch ở trạng thái bản nháp.",
+    "Cannot delete a campaign that has bank transactions": "Chiến dịch đã có giao dịch nên không thể xóa.",
+    "Cannot delete a campaign that has payment intents": "Chiến dịch đã có yêu cầu thanh toán nên không thể xóa.",
+    "Cannot delete a campaign that has budget revisions or period history":
+        "Không thể xóa chiến dịch có cảnh báo, lịch sử gia hạn hoặc điều chỉnh ngân sách.",
+    "Campaign can only be cancelled when the held balance is 0": "Chỉ có thể hủy chiến dịch khi số dư bằng 0.",
     "Amount must be positive": "Vui lòng nhập số tiền ủng hộ là số nguyên dương (VNĐ).",
     "Could not generate a unique reference code; please try again": "Tạm thời không thể tạo mã ủng hộ. Vui lòng thử lại.",
     "Password must be at least 8 characters": "Mật khẩu cần có từ 8 đến 255 ký tự.",
     "Valid email address is required": "Vui lòng nhập địa chỉ email hợp lệ.",
     "REQUEST_PENDING": "Bạn đã có yêu cầu đang chờ duyệt với tên chiến dịch này.",
+    "A rejection reason is required": "Vui lòng nhập lý do từ chối.",
+    "Verification is no longer pending": "Hồ sơ này đã được xử lý. Vui lòng tải lại trang.",
 }
 
 

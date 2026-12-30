@@ -84,6 +84,9 @@ GRANT SELECT ON donation_statement.v_admin_users TO 'r_admin';
 GRANT SELECT ON donation_statement.v_admin_config TO 'r_admin';
 GRANT SELECT ON donation_statement.v_admin_kyc TO 'r_admin';
 GRANT SELECT ON donation_statement.v_admin_proposals TO 'r_admin';
+GRANT SELECT ON donation_statement.v_admin_accounts TO 'r_admin';
+GRANT SELECT ON donation_statement.v_admin_organizations TO 'r_admin';
+GRANT EXECUTE ON PROCEDURE donation_statement.sp_reject_verification TO 'r_admin';
 GRANT SELECT ON donation_statement.v_pending_intents TO 'r_admin';
 GRANT EXECUTE ON PROCEDURE donation_statement.sp_review_campaign_request TO 'r_admin';
 

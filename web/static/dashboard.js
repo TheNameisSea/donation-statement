@@ -31,6 +31,7 @@ const flagNames = {
 }
 
 function optionLabel(name, value) {
+  if (name === 'member_role' || name === 'my_role') return value === 'MANAGER' ? 'Quản lý' : 'Thành viên'
   if (name === 'flag_type') return flagNames[value] ?? 'Cảnh báo khác'
   if (name === 'derived_status') return paymentNames[value] ?? value
   if (name === 'status' || name === 'severity') return statusNames[value] ?? value
@@ -106,7 +107,7 @@ function actionButton(label, handler) {
 }
 
 // Column renderers return trusted markup. Plain database values always use textContent.
-function gridTable(panel, rows, columns, actions, filters=[], searchable=true) {
+function gridTable(panel, rows, columns, actions, filters=[], searchable=true, extraSearchKeys=[]) {
   const block = document.createElement('div')
   block.className = 'data-block'
   panel.append(block)
@@ -115,6 +116,7 @@ function gridTable(panel, rows, columns, actions, filters=[], searchable=true) {
     return
   }
   const keys = Object.keys(columns)
+  const searchKeys = keys.concat(extraSearchKeys)
   const filterHtml = filters.map(key => choose(key, columns[key][0],
     [['', 'Tất cả'], ...new Set(rows.map(row => row[key]).filter(value => value != null))])).join('')
   block.innerHTML = `<div class="tools" ${searchable ? '' : 'hidden'}>${textField('search','Tìm kiếm','search','',false)}${filterHtml}</div>
@@ -139,7 +141,7 @@ function gridTable(panel, rows, columns, actions, filters=[], searchable=true) {
   function paint() {
     const term = search.value.trim().toLowerCase()
     const matches = rows.filter(row => selects.every(s => !s.value || String(row[s.name]) === s.value) &&
-      keys.some(key => {
+      searchKeys.some(key => {
         const value = row[key] ?? ''
         return String(value).toLowerCase().includes(term) ||
           String(optionLabel(key, value)).toLowerCase().includes(term)
@@ -164,13 +166,13 @@ function gridTable(panel, rows, columns, actions, filters=[], searchable=true) {
   paint()
 }
 
-function edit(label, action, fields, intro='', setup) {
+function edit(label, action, fields, intro='', setup, refresh=start) {
   return actionButton(label, async () => {
     const content = typeof fields === 'function' ? await fields() : fields
     const dialog = document.createElement('dialog')
     dialog.className = 'desk'
     dialog.innerHTML = `<form><div class="row"><h2>${label}</h2><button type="button" aria-label="Đóng">✕</button></div>
-      ${intro}${content}<output role="alert"></output>${submit('Xác nhận')}</form>`
+      ${intro}${content}<output role="alert"></output><div class="dialog-actions">${submit('Xác nhận')}</div></form>`
     document.body.append(dialog)
     const form = dialog.querySelector('form')
     form.querySelector('button').onclick = () => dialog.close()
@@ -179,12 +181,15 @@ function edit(label, action, fields, intro='', setup) {
     form.onsubmit = async event => {
       event.preventDefault()
       const save = form.querySelector('.button')
-      save.disabled = true
+      if (save.disabled) return
+      const buttons = form.querySelectorAll('.dialog-actions button')
+      buttons.forEach(button => { button.disabled = true })
       try {
-        await postForm('/api/' + action, form)
+        const endpoint = typeof action === 'function' ? action(form) : action
+        await postForm('/api/' + endpoint, form)
         dialog.close()
         if (action === 'me/delete_campaign') history.replaceState(null,'','#me/campaigns')
-        await start()
+        await refresh()
         const note = document.createElement('div')
         note.className = 'notice'
         note.role = 'status'
@@ -193,7 +198,7 @@ function edit(label, action, fields, intro='', setup) {
         setTimeout(() => note.remove(), 3500)
       } catch (error) {
         form.querySelector('output').textContent = error.message
-        save.disabled = false
+        buttons.forEach(button => { button.disabled = false })
       }
     }
     dialog.showModal()
