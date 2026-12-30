@@ -1,0 +1,5 @@
+-- Q11: Red-flag detection over all campaigns (sp_detect_flags)
+-- label: paired-before; median 7728.51 ms of 5; rows returned 1; handler reads 7223746
+
+CALL sp_detect_flags()
+

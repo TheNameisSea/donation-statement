@@ -1,4 +1,5 @@
 -- db/procedures/sp_rankings.sql : campaign & non-anonymous donor rankings using RANK(), DENSE_RANK(), ROW_NUMBER() (task B4, BR-40).
+-- A6: the year filter is a date range, not YEAR(occurred_at) = p_year, so the indexes on occurred_at can be used.
 -- Called by: web_public (and higher roles via r_public).
 
 DROP PROCEDURE IF EXISTS sp_rankings;
@@ -17,20 +18,27 @@ BEGIN
            cb.disbursed,
            cb.held
     FROM (
+        -- A6: aggregate the transactions per account first (the covering index gives them in account order),
+        -- then join the 500 campaign rows; grouping 300k joined rows by wide title/name columns was the slow part.
         SELECT c.campaign_id,
                c.title,
                p.display_name AS owner_name,
                c.status,
-               COALESCE(SUM(CASE WHEN bt.direction = 'IN'  THEN bt.amount ELSE 0 END), 0) AS received,
-               COALESCE(SUM(CASE WHEN bt.direction = 'OUT' THEN bt.amount ELSE 0 END), 0) AS disbursed,
-               COALESCE(SUM(CASE WHEN bt.direction = 'IN'  THEN bt.amount ELSE -bt.amount END), 0) AS held
+               COALESCE(t.received, 0)  AS received,
+               COALESCE(t.disbursed, 0) AS disbursed,
+               COALESCE(t.held, 0)      AS held
         FROM campaign c
         JOIN party p ON p.party_id = c.owner_party_id
         JOIN monitored_bank_account mba ON mba.campaign_id = c.campaign_id
-        LEFT JOIN bank_transaction bt
-          ON bt.account_id = mba.account_id
-         AND (p_year IS NULL OR YEAR(bt.occurred_at) = p_year)
-        GROUP BY c.campaign_id, c.title, p.display_name, c.status
+        LEFT JOIN (
+            SELECT bt.account_id,
+                   SUM(CASE WHEN bt.direction = 'IN'  THEN bt.amount ELSE 0 END)          AS received,
+                   SUM(CASE WHEN bt.direction = 'OUT' THEN bt.amount ELSE 0 END)          AS disbursed,
+                   SUM(CASE WHEN bt.direction = 'IN'  THEN bt.amount ELSE -bt.amount END) AS held
+            FROM bank_transaction bt
+            WHERE (p_year IS NULL OR (bt.occurred_at >= MAKEDATE(p_year, 1) AND bt.occurred_at < MAKEDATE(p_year + 1, 1)))
+            GROUP BY bt.account_id
+        ) t ON t.account_id = mba.account_id
     ) cb
     ORDER BY rank_raised ASC, cb.campaign_id ASC;
 
@@ -53,31 +61,31 @@ BEGIN
         FROM campaign c
         LEFT JOIN v_outflow_status os
           ON os.campaign_id = c.campaign_id
-         AND (p_year IS NULL OR YEAR(os.occurred_at) = p_year)
+         AND (p_year IS NULL OR (os.occurred_at >= MAKEDATE(p_year, 1) AND os.occurred_at < MAKEDATE(p_year + 1, 1)))
         GROUP BY c.campaign_id, c.title
     ) er
     ORDER BY rank_explained ASC, er.campaign_id ASC;
 
     -- Result set 3: top 20 non-anonymous donors (ROW_NUMBER, BR-40 strictly respected)
-    SELECT ROW_NUMBER() OVER (ORDER BY total_donated DESC, donor_user_id ASC) AS donor_rank,
-           donor_user_id,
-           donor_name,
-           donation_count,
-           total_donated
+    -- A6: totals per donor id first, names joined afterwards (grouping by the name column was the slow part).
+    SELECT ROW_NUMBER() OVER (ORDER BY d.total_donated DESC, d.donor_user_id ASC) AS donor_rank,
+           d.donor_user_id,
+           dp.display_name AS donor_name,
+           d.donation_count,
+           d.total_donated
     FROM (
         SELECT pi.donor_user_id,
-               dp.display_name AS donor_name,
                COUNT(*) AS donation_count,
                SUM(bt.amount) AS total_donated
         FROM bank_transaction bt
         JOIN payment_intent pi ON pi.intent_id = bt.intent_id
-        JOIN user_account ua ON ua.user_id = pi.donor_user_id
-        JOIN party dp ON dp.party_id = ua.person_party_id
         WHERE bt.txn_type = 'DONATION'
           AND pi.is_anonymous = FALSE
-          AND (p_year IS NULL OR YEAR(bt.occurred_at) = p_year)
-        GROUP BY pi.donor_user_id, dp.display_name
+          AND (p_year IS NULL OR (bt.occurred_at >= MAKEDATE(p_year, 1) AND bt.occurred_at < MAKEDATE(p_year + 1, 1)))
+        GROUP BY pi.donor_user_id
     ) d
+    JOIN user_account ua ON ua.user_id = d.donor_user_id
+    JOIN party dp ON dp.party_id = ua.person_party_id
     ORDER BY donor_rank ASC
     LIMIT 20;
 END //

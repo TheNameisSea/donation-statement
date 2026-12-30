@@ -1,0 +1,19 @@
+-- Q12: Audit log of one year (partition pruning)
+-- label: before; median 65.49 ms of 5; rows returned 10; handler reads 303252
+
+SELECT table_name, COUNT(*) FROM audit_log
+        WHERE changed_at >= '2025-01-01' AND changed_at < '2026-01-01' GROUP BY table_name
+
+-- EXPLAIN FORMAT=TREE
+-> Table scan on <temporary>
+    -> Aggregate using temporary table
+        -> Filter: ((audit_log.changed_at >= TIMESTAMP'2025-01-01 00:00:00') and (audit_log.changed_at < TIMESTAMP'2026-01-01 00:00:00'))  (cost=20521 rows=22271)
+            -> Table scan on audit_log  (cost=20521 rows=200478)
+
+
+-- EXPLAIN ANALYZE
+-> Table scan on <temporary>  (actual time=69.9..69.9 rows=10 loops=1)
+    -> Aggregate using temporary table  (actual time=69.9..69.9 rows=10 loops=1)
+        -> Filter: ((audit_log.changed_at >= TIMESTAMP'2025-01-01 00:00:00') and (audit_log.changed_at < TIMESTAMP'2026-01-01 00:00:00'))  (cost=20521 rows=22271) (actual time=21.1..47.2 rows=100929 loops=1)
+            -> Table scan on audit_log  (cost=20521 rows=200478) (actual time=0.0628..35.8 rows=202310 loops=1)
+

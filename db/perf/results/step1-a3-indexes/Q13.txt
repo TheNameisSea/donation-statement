@@ -1,0 +1,15 @@
+-- Q13: Change history of one row (audit log)
+-- label: step1-a3-indexes; median 0.36 ms of 5; rows returned 1; handler reads 5
+
+SELECT changed_at, action, db_user FROM audit_log
+        WHERE table_name = 'campaign' AND row_pk = %(row)s ORDER BY changed_at
+
+-- EXPLAIN FORMAT=TREE
+-> Sort: audit_log.changed_at  (cost=0.35 rows=1)
+    -> Index lookup on audit_log using idx_audit_log_table_row (table_name='campaign', row_pk='1')  (cost=0.35 rows=1)
+
+
+-- EXPLAIN ANALYZE
+-> Sort: audit_log.changed_at  (cost=0.35 rows=1) (actual time=0.0192..0.0193 rows=1 loops=1)
+    -> Index lookup on audit_log using idx_audit_log_table_row (table_name='campaign', row_pk='1')  (cost=0.35 rows=1) (actual time=0.0117..0.0134 rows=1 loops=1)
+

@@ -1,0 +1,30 @@
+-- Q2: Running balance of the biggest campaign, latest 20 (window over all its rows)
+-- label: step2-covering; median 283.22 ms of 5; rows returned 20; handler reads 345551
+
+SELECT * FROM (
+            SELECT bt.txn_id, bt.occurred_at, bt.amount,
+                   SUM(IF(bt.direction = 'IN', bt.amount, -bt.amount))
+                       OVER (ORDER BY bt.occurred_at, bt.txn_id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS balance
+            FROM bank_transaction bt JOIN monitored_bank_account mba ON mba.account_id = bt.account_id
+            WHERE mba.campaign_id = %(big)s) x
+        ORDER BY occurred_at DESC, txn_id DESC LIMIT 20
+
+-- EXPLAIN FORMAT=TREE
+-> Limit: 20 row(s)  (cost=2.6..2.6 rows=0)
+    -> Sort: x.occurred_at DESC, x.txn_id DESC, limit input to 20 row(s) per chunk  (cost=2.6..2.6 rows=0)
+        -> Table scan on x  (cost=2.5..2.5 rows=0)
+            -> Materialize  (cost=0..0 rows=0)
+                -> Window aggregate: sum(if((bt.direction = 'IN'),bt.amount,-(bt.amount))) OVER (ORDER BY bt.occurred_at,bt.txn_id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) 
+                    -> Sort: bt.occurred_at, bt.txn_id  (cost=36266 rows=346612)
+                        -> Covering index lookup on bt using idx_bank_transaction_account_occurred (account_id='369')  (cost=36266 rows=346612)
+
+
+-- EXPLAIN ANALYZE
+-> Limit: 20 row(s)  (cost=2.6..2.6 rows=0) (actual time=336..336 rows=20 loops=1)
+    -> Sort: x.occurred_at DESC, x.txn_id DESC, limit input to 20 row(s) per chunk  (cost=2.6..2.6 rows=0) (actual time=336..336 rows=20 loops=1)
+        -> Table scan on x  (cost=2.5..2.5 rows=0) (actual time=292..308 rows=172774 loops=1)
+            -> Materialize  (cost=0..0 rows=0) (actual time=292..292 rows=172774 loops=1)
+                -> Window aggregate: sum(`if((bt.direction = 'IN'),bt.amount,-(bt.amount))`) OVER (ORDER BY bt.occurred_at,bt.txn_id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)   (actual time=126..245 rows=172774 loops=1)
+                    -> Sort: bt.occurred_at, bt.txn_id  (cost=36266 rows=346612) (actual time=126..145 rows=172774 loops=1)
+                        -> Index lookup on bt using idx_bank_transaction_account_occurred (account_id='369')  (cost=36266 rows=346612) (actual time=0.0253..63.4 rows=172774 loops=1)
+

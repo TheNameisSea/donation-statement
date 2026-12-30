@@ -1,4 +1,5 @@
 -- db/procedures/sp_report_totals.sql : daily / monthly / yearly totals from report_daily_campaign (task B4, FR-P09).
+-- A6: the year filter is a date range on r.day, so it can use the key and prune report_daily_campaign's year partitions.
 -- Uses GROUP BY ... WITH ROLLUP and LAG() window function (month-over-month change for MONTHLY).
 -- Called by: web_public (and higher roles via r_public).
 
@@ -25,7 +26,7 @@ BEGIN
                SUM(r.n_donations)                     AS n_donations,
                GROUPING(r.day)                        AS is_total
         FROM report_daily_campaign r
-        WHERE (p_year IS NULL OR YEAR(r.day) = p_year)
+        WHERE (p_year IS NULL OR (r.day >= MAKEDATE(p_year, 1) AND r.day < MAKEDATE(p_year + 1, 1)))
           AND (p_campaign_id IS NULL OR r.campaign_id = p_campaign_id)
         GROUP BY r.day WITH ROLLUP;
 
@@ -55,7 +56,7 @@ BEGIN
                    SUM(r.n_donations)                 AS n_donations,
                    (GROUPING(YEAR(r.day)) OR GROUPING(MONTH(r.day))) AS is_subtotal
             FROM report_daily_campaign r
-            WHERE (p_year IS NULL OR YEAR(r.day) = p_year)
+            WHERE (p_year IS NULL OR (r.day >= MAKEDATE(p_year, 1) AND r.day < MAKEDATE(p_year + 1, 1)))
               AND (p_campaign_id IS NULL OR r.campaign_id = p_campaign_id)
             GROUP BY YEAR(r.day), MONTH(r.day) WITH ROLLUP
         ) m

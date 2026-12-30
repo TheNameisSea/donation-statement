@@ -24,6 +24,7 @@ node_modules/
 
 # Generated bulk data & dumps
 db/seed/generated/
+db/perf/generated/
 *.dump
 *.sql.gz
 

@@ -1,0 +1,5 @@
+-- Q10: Rankings for 2025 (RANK / DENSE_RANK / ROW_NUMBER, sp_rankings)
+-- label: before; median 5745.79 ms of 5; rows returned 1048; handler reads 5508013
+
+CALL sp_rankings(2025,)
+

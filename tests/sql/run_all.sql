@@ -8,6 +8,7 @@ SOURCE tests/sql/test_constraints.sql;
 SOURCE tests/sql/test_seed.sql;
 SOURCE tests/sql/test_sample_money.sql;
 SOURCE tests/sql/test_flags.sql;          -- A5: needs the seed state, so before tests that add data
+SOURCE tests/sql/test_performance.sql;    -- A6
 -- [B] SOURCE tests/sql/test_procedures.sql; test_triggers.sql; ...
 SOURCE tests/sql/test_procedures.sql;
 SOURCE tests/sql/test_triggers.sql;

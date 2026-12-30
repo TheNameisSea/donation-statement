@@ -1,0 +1,21 @@
+-- Q3: Monthly in/out totals for 2025, live from the ledger (GROUP BY ... WITH ROLLUP)
+-- label: step5-partitions; median 438.19 ms of 5; rows returned 14; handler reads 1015498
+
+SELECT YEAR(occurred_at) AS yr, MONTH(occurred_at) AS mo,
+               SUM(IF(direction = 'IN', amount, 0)) AS total_in, SUM(IF(direction = 'OUT', amount, 0)) AS total_out
+        FROM bank_transaction WHERE YEAR(occurred_at) = 2025
+        GROUP BY YEAR(occurred_at), MONTH(occurred_at) WITH ROLLUP
+
+-- EXPLAIN FORMAT=TREE
+-> Group aggregate with rollup: sum(if((bank_transaction.direction = 'IN'),bank_transaction.amount,0)), sum(if((bank_transaction.direction = 'OUT'),bank_transaction.amount,0))  (cost=203735 rows=10161)
+    -> Sort: yr, mo  (cost=102833 rows=1.01e+6)
+        -> Filter: (year(bank_transaction.occurred_at) = 2025)  (cost=102833 rows=1.01e+6)
+            -> Index scan on bank_transaction using idx_bank_transaction_account_occurred  (cost=102833 rows=1.01e+6)
+
+
+-- EXPLAIN ANALYZE
+-> Group aggregate with rollup: sum(if((bank_transaction.direction = 'IN'),bank_transaction.amount,0)), sum(if((bank_transaction.direction = 'OUT'),bank_transaction.amount,0))  (cost=203735 rows=10161) (actual time=321..486 rows=14 loops=1)
+    -> Sort: yr, mo  (cost=102833 rows=1.01e+6) (actual time=316..330 rows=334041 loops=1)
+        -> Filter: (year(bank_transaction.occurred_at) = 2025)  (cost=102833 rows=1.01e+6) (actual time=0.296..238 rows=334041 loops=1)
+            -> Index scan on bank_transaction using idx_bank_transaction_account_occurred  (cost=102833 rows=1.01e+6) (actual time=0.0346..189 rows=1.02e+6 loops=1)
+

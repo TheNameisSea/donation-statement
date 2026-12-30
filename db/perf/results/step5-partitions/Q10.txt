@@ -1,0 +1,5 @@
+-- Q10: Rankings for 2025 (RANK / DENSE_RANK / ROW_NUMBER, sp_rankings)
+-- label: step5-partitions; median 2972.98 ms of 5; rows returned 1048; handler reads 3844292
+
+CALL sp_rankings(2025,)
+

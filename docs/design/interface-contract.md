@@ -60,7 +60,7 @@ SET @hash_pepper = %s;          -- from .env ID_HASH_PEPPER (required for KYC na
 | Webhook `POST /webhook/bank` | `sp_ingest_bank_event` |
 | Public campaign statement & CSV export | `v_public_statement` *(B4)* |
 | Public campaign history timeline | `v_campaign_history` *(B4)* |
-| Flex checker | `v_flex_lookup` *(B4)* |
+| Flex checker | `sp_flex_lookup` *(A6: indexed search)*, `v_flex_lookup` *(B4)* |
 | Donation trace | `sp_trace_donation` *(B4, recursive CTE)* |
 | Dashboards (daily / monthly / yearly, running balance, rankings) | `report_daily_campaign`, `sp_report_totals`, `sp_campaign_running_balance`, `sp_rankings` *(B4)* |
 | Auditor flags | `v_flags_open`, `sp_detect_flags()` returns flags_raised or a skipped-run status. `sp_resolve_flag(actor, flag_id, status, note)` takes RESOLVED or DISMISSED and a mandatory note. |
@@ -449,6 +449,7 @@ A changed body, a wrong secret or an old timestamp gives `401` before the databa
 | `sp_report_totals` | Read proc | `web_public` | Daily/monthly/yearly totals (`GROUP BY ... WITH ROLLUP` + `LAG()` MoM change) |
 | `sp_campaign_running_balance` | Read proc | `web_public` | `SUM() OVER` chronological running balance |
 | `sp_rankings` | Read proc | `web_public` | Campaign & non-anonymous donor rankings (`RANK`, `DENSE_RANK`, `ROW_NUMBER`) |
+| `sp_flex_lookup(p_term)` | Read proc | `web_public` | Flex checker search (A6): exact ref code (any case) **or** the start of a donor's name; anonymous donations are found only by their ref code and shown as `Anonymous`. Returns `txn_id, ref_code, donor_display, campaign_id, campaign_title, amount, occurred_at`, newest first, at most 50. Both branches use an index (about 3 ms on 1M transactions); a substring search on `v_flex_lookup` (`LOCATE`, `LIKE '%x%'`) cannot use one and takes about 1 s. Error: `'Search term must be at least 2 characters'` |
 | `sp_refresh_reports` | Maintenance proc | Event / root | `(p_days_back INT)` guarded by `GET_LOCK('ev_refresh_reports', 0)` (C-17) |
 
 ---
@@ -463,6 +464,12 @@ A changed body, a wrong secret or an old timestamp gives `401` before the databa
 | Config | `System config key not found` |
 | Config | `System config key is not an INT` |
 | Config | `System config key is not a DECIMAL` |
+| Flags | `Only an active auditor can resolve flags` |
+| Flags | `Status must be RESOLVED or DISMISSED` |
+| Flags | `A resolution note is required` |
+| Flags | `Flag not found` |
+| Flags | `Flag is not open` |
+| Lookup | `Search term must be at least 2 characters` |
 | Accounts | `Full name is required` |
 | Accounts | `Valid email address is required` |
 | Accounts | `Password must be at least 8 characters` |
