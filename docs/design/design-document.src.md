@@ -20,6 +20,17 @@ subtitle: "COMP3030 Database Systems · Final Group Project · Fall 2026"
 > files, so the document always matches the code. Full details: `docs/design/` (requirements, ERD, data dictionary,
 > normalization, concurrency) and `DECISION.md`.
 
+| Required by the brief | Where |
+|---|---|
+| Functional and non-functional requirements | §2.1, §2.2 (business rules §2.3) |
+| ERD (20 tables, all relationships) | §3 |
+| Normalization proof up to 3NF | §4.2 (summary), Appendix B (per table) |
+| DDL for all tables: keys, types, constraints | §4.1, §5.1, Appendix A.1–A.2 |
+| Views, indexes, partitioning strategy | §5.3, Appendix A.3–A.5 |
+| Team responsibilities, Gantt chart for Activities 1–5 | §8 |
+| Rationale for tables, keys and indexes | §3.2, §4, §5.3, §7 |
+| Sample data loading approach | §5.8 |
+
 ## 1. Introduction
 
 ### 1.1 Problem
@@ -86,7 +97,7 @@ workflow rules, and **grants** (B3) for who may do what.
 
 ## 3. Conceptual design (ERD)
 
-![Entity-relationship diagram (19 tables). Lines join an FK column to the key it references; "→user" marks FKs to user_account that record who did something (lines omitted for readability).](erd.png)
+![Entity-relationship diagram (20 tables). Lines join an FK column to the key it references; "→user" marks FKs to user_account that record who did something (lines omitted for readability).](erd.png)
 
 ### 3.1 Entities
 
@@ -140,7 +151,7 @@ person" and "at most one open flag per target and type" are `UNIQUE` indexes on 
 ### 4.1 Tables, keys and indexes
 
 Every surrogate key is `BIGINT UNSIGNED AUTO_INCREMENT`. Money is `DECIMAL(15,0)` VND, always positive (direction
-comes from the row's type, D-011). Times are `DATETIME` in Vietnam time (+07:00). All 36 foreign keys use the default
+comes from the row's type, D-011). Times are `DATETIME` in Vietnam time (+07:00). All 37 foreign keys use the default
 `RESTRICT`: nothing is ever cascade-deleted. InnoDB automatically indexes every primary key, unique key and foreign
 key; the secondary indexes in the last column are added for known access paths (tuning with `EXPLAIN` evidence is
 task A6). Column-level detail for every table is in `docs/design/data-dictionary.md`.
@@ -150,7 +161,7 @@ task A6). Column-level detail for every table is in `docs/design/data-dictionary
 ### 4.2 Normalization (3NF)
 
 Every table is in 3NF; all are in fact in BCNF (the left side of every non-trivial functional dependency is a
-candidate key). The argument per table is in `docs/design/normalization.md`; the decisive points:
+candidate key). The full proof, table by table, is Appendix B; the decisive points:
 
 - **1NF:** no lists in columns. Several evidence files, allocations, members, extensions and budget changes are child
   tables. The only non-scalar values are the `audit_log` JSON snapshots, which are written once and never queried by
@@ -170,8 +181,8 @@ candidate key). The argument per table is in `docs/design/normalization.md`; the
 
 ### 5.1 Integrity constraints
 
-The DDL (Appendix A) declares 19 tables, 42 named `CHECK` constraints, 36 foreign keys and the unique keys listed in
-§4.1. What a `CHECK` cannot do in MySQL (read other rows, call `NOW()`, reference the `AUTO_INCREMENT` column) is
+The DDL (Appendix A) declares 20 tables plus the reporting summary table, 52 named `CHECK` constraints, 38 foreign keys
+and the unique keys listed in §4.1. What a `CHECK` cannot do in MySQL (read other rows, call `NOW()`, reference the `AUTO_INCREMENT` column) is
 done by triggers: bank facts immutable, history tables append-only, allocations only on outflows and never above the
 outflow amount, refunds never above the refunded transaction, project and outflow in the same campaign, campaign
 status only moving forward, and an audit row for every change to a mutable table.
@@ -181,17 +192,64 @@ expects a **specific MySQL error number** (3819 CHECK, 1062 duplicate, 1452/1451
 a typo cannot pass as a constraint failure; dropping a constraint makes its tests fail (checked).
 `tests/sql/test_seed.sql` checks that the sample data obeys the cross-row rules (15 cases).
 
-### 5.2 Planned database objects
+### 5.2 Database objects
 
-| Kind | Objects (owner) | Rules covered |
+Implemented in the repository (`db/`) and rebuilt by `db/build.sql`. The web app never writes a table directly: every
+write is a stored procedure, every read a view or a read procedure (D-026).
+
+| Kind | Count | Objects (owner) | Rules covered |
+|---|---|---|---|
+| Stored procedures | 44 | accounts (`sp_register_user`, `sp_login`, ...), KYC (`sp_submit_kyc`, `sp_review_kyc`, `sp_revoke_kyc`), organizations, campaigns (`sp_create_campaign` with its account in one transaction, `sp_activate_campaign`, `sp_extend_period`, `sp_close_campaign`, ...), projects (`sp_revise_budget`, ...), money (`sp_create_payment_intent`, `sp_ingest_bank_event`, `sp_allocate_outflow`, `sp_add_evidence`, `sp_correct_transaction`), reports (`sp_report_totals`, `sp_rankings`, `sp_trace_donation`, ...), red flags (`sp_detect_flags`, `sp_resolve_flag`) (B1, B4, A5) | workflow rules BR-05..BR-21, BR-35..BR-39 |
+| Functions | 12 | encryption and keyed hash (`fn_encrypt`, `fn_decrypt`, `fn_hash_id`), access checks (`fn_is_authorized`, `fn_can_manage_campaign`, ...), configuration (`fn_config_int`, `fn_config_decimal`) (B1) | D-027, D-029 |
+| Triggers | 53 | immutable bank facts, append-only history, allocation/refund caps, evidence only on outflows, forward-only status, audit log on every mutable table (B2) | BR-12, BR-24, BR-29..BR-34, BR-43 |
+| Views | 11 | see §5.3 (B4) | BR-30, BR-40 |
+| Events | 2 | `ev_refresh_reports` (summary table, every 10 min), `ev_detect_flags` (red flags, hourly) | BR-37, BR-39 |
+| Analytics | | daily/monthly/yearly totals (`GROUP BY ... WITH ROLLUP`), running balance (`SUM() OVER`), month-over-month (`LAG`), rankings (`RANK`, `DENSE_RANK`), donation trace (recursive CTE) (B4) | course §5 |
+
+### 5.3 Views, indexes and partitioning
+
+**Views.** Pages read views, so a reader gets exactly the columns that are safe to show; no public view exposes an
+encrypted field. The aggregate views sum each child table in its own derived table before joining, so a campaign's
+totals are never multiplied by the join. Definitions: Appendix A.5.
+
+| View | Purpose | Read by |
 |---|---|---|
-| Stored procedures (B1) | accounts (`sp_register_user`, `sp_login`, ...), KYC (`sp_submit_kyc`, `sp_review_kyc`, `sp_revoke_kyc`), organizations, campaigns (`sp_create_campaign` with its account in one transaction, `sp_activate_campaign`, `sp_extend_period`, `sp_close_campaign`, ...), projects (`sp_revise_budget`, ...), money (`sp_create_payment_intent`, `sp_ingest_bank_event`, `sp_allocate_outflow`, `sp_add_evidence`, `sp_correct_transaction`) | workflow rules BR-05..BR-21, BR-35 |
-| Triggers (B2) | immutable bank facts, append-only history, allocation/refund caps, evidence only on outflows, forward-only status, audit log | BR-12, BR-24, BR-29..BR-34, BR-43 |
-| Views (B4) | `v_campaign_balance`, `v_public_statement`, `v_outflow_status`, `v_flex_lookup`, `v_budget_vs_actual`, `v_campaign_history`, `v_owner_retention`, `v_flags_open` | BR-30, BR-40 |
-| Analytics (B4) | daily/monthly/yearly totals (`GROUP BY ... WITH ROLLUP`), running balance (`SUM() OVER`), month-over-month (`LAG`), rankings (`RANK`, `DENSE_RANK`), donation trace (recursive CTE) | course §5 |
-| Events | `ev_refresh_reports` (summary table), `ev_detect_flags` (red flags, A5) | BR-37, BR-39 |
+| `v_campaign_balance` | per campaign: received, total out, refunded, disbursed, held, extension count, open flags | everyone |
+| `v_public_statement` | the public statement: every transaction with donor display name ("Anonymous" if hidden) and how much is explained | everyone |
+| `v_outflow_status` | per outgoing payment: allocated, unallocated, evidence count, fully explained or not | everyone |
+| `v_flex_lookup` | the flex checker: look up a ref code or donor name to see whether a claimed donation exists | everyone |
+| `v_budget_vs_actual` | per project: original and current budget, spent, remaining, % used | everyone |
+| `v_campaign_history` | one timeline of period extensions and budget revisions | everyone |
+| `v_owner_retention` | retention per owner across campaigns, internal transfers excluded (D-013) | everyone |
+| `v_organization_list` | organizations with verification state and member count | everyone |
+| `v_flags_open_public` | open flags without internal detail | everyone |
+| `v_flags_open` | open flags with full details | auditor, admin, analyst |
+| `v_audit_log` | audit log with the actor's name | auditor, admin, analyst |
 
-### 5.3 Concurrency control (D-039)
+**Indexes.** InnoDB already indexes every primary key, unique key and foreign key (§4.1), which covers most lookups.
+Four secondary indexes are added for access paths the application is known to use (Appendix A.3):
+
+| Index | Query it serves | Why this column order |
+|---|---|---|
+| `idx_bank_transaction_account_occurred (account_id, occurred_at)` | the statement page and running balance of one account, newest first | equality column first, then the sort column, so the rows come out of the index already in time order (no filesort) |
+| `idx_kyc_request_person_submitted (person_party_id, submitted_at)` | "latest decided KYC request" of a person, used by every authorization check | reads one person's requests in time order and stops at the first |
+| `idx_audit_log_table_row (table_name, row_pk)` | the change history of one row | the audit log has no FK indexes (it is partitioned) |
+| `idx_campaign_status (status, collect_end)` | the public campaign list filtered by status | filter on status, then range/sort on the end date |
+
+The performance task (A6, §5.7) measured these with `EXPLAIN ANALYZE` on 1,015,221 generated transactions; the
+statement index became a covering index `(account_id, occurred_at, txn_id, direction, txn_type, amount)` and a
+name-prefix index `idx_party_display_name` was added. The covering index costs 3 % on inserts (measured).
+
+**Partitioning (D-012).** InnoDB does not allow foreign keys on partitioned tables, and the partition column must be
+part of every unique key. So the core tables, which are joined by foreign keys, are not partitioned. Two tables
+qualify:
+
+- `audit_log` is partitioned `RANGE (YEAR(changed_at))` (p2025, p2026, p2027, pmax), with the primary key
+  `(log_id, changed_at)`. It only grows, is read by time range and has no foreign keys. A query for one year reads
+  one partition (partition pruning), and an old year can be archived with `ALTER TABLE ... DROP PARTITION`.
+- `report_daily_campaign` (Appendix A.4) has no foreign keys on purpose, so A6 can partition it the same way.
+
+### 5.4 Concurrency control (D-039)
 
 The bank webhook, several managers of one campaign, admins, auditors and scheduled events write at the same time.
 `docs/design/concurrency.md` lists **17 situations** where concurrent requests could break a rule, each with its
@@ -234,7 +292,7 @@ allocations explained **4,000,000 of a 3,000,000** outflow; with the money lock,
 opposite orders deadlocked (1213); in the fixed order both committed. A duplicate webhook waited for the first
 delivery and then failed with 1062, leaving one row.
 
-### 5.4 Security
+### 5.5 Security
 
 | Mechanism | Design |
 |---|---|
@@ -247,32 +305,106 @@ delivery and then failed with 1062, leaving one row.
 | Immutability | Triggers block changing bank facts and history rows even for root's normal statements; no app account can drop triggers. |
 | Audit | Trigger-based `audit_log` with the MySQL user and the web user (`@app_user_id`), partitioned by year. |
 
-### 5.5 Performance plan (A6)
+### 5.6 Red-flag detection (A5)
+
+`sp_detect_flags` runs hourly from `ev_detect_flags` (and once at the end of the build). Each rule is an aggregate over
+bank facts and explanations; every threshold is a `system_config` row. A flag is inserted only if no `OPEN` flag of the
+same type exists for the same target (`UNIQUE (open_key)`, BR-37) and none was closed within `flag_reopen_days`. Only an
+auditor closes a flag, with a note (`sp_resolve_flag`, BR-38). Full formulas: `docs/design/red-flags.md`.
+
+| Flag | Rule (default threshold) | Sample data |
+|---|---|---|
+| `HIGH_RETENTION` | active campaign holds > 30% of what it received, 30 days after its own deadline | campaign 2 |
+| `OWNER_HIGH_RETENTION` | same over an owner's past-deadline campaigns, ignoring transfers between the owner's own campaigns; raised only when such transfers exist | owner 5 |
+| `REPEATED_EXTENSION` | disbursement deadline pushed later > 2 times | campaign 3 |
+| `UNEXPLAINED_OUTFLOW` | outflow older than 7 days without full allocations and evidence | campaign 4 |
+| `TRANSFER_MISMATCH` | transfer out with no matching transfer in after 3 days | campaign 5 |
+| `BUDGET_PATCHED` | budget raised after spending (by payment date) exceeded the old budget | campaign 6 |
+| `HIGH_OVERHEAD` | operating cost > 15% of spending | campaign 7 |
+| `MONEY_AFTER_CLOSE` | money arrives at a closed or cancelled campaign | campaign 12 |
+
+The owner rule closes the main loophole: moving money from an old campaign to a new one makes the old one look spent.
+Without internal transfers, an owner's ratio can't exceed its worst campaign's, so the owner flag would only repeat a
+campaign flag. Tests: 33 cases in `tests/sql/test_flags.sql`, including no flags on the healthy campaign, no duplicates
+on a second run, and the re-raise window.
+
+### 5.7 Performance results (A6, S2)
+
+Measured on **1,015,221 bank transactions** (500 campaigns, 20,000 donors, 2024–2026, fixed seed) with
+`EXPLAIN ANALYZE`, the median of 5 runs and the number of rows read (`Handler_read_*`, which does not depend on the
+machine). Full write-up, every plan and the rejected attempts: `docs/design/performance.md`.
+
+| Query | Before | After | Rows read before → after | Change |
+|---|---:|---:|---|---|
+| Public statement, newest 20 rows | 353 ms | 1.4 ms | 400,324 → 109 | covering index + `LATERAL` view rewrite |
+| Change history of one row (audit log) | 145 ms | 0.37 ms | 570,710 → 6 | index `(table_name, row_pk)` |
+| Flex checker by name | 2,494 ms | 2.2 ms | 3,353,131 → 335 | `sp_flex_lookup` (name-prefix index) |
+| Statement page visibility check (web) | 1,380 ms | 1.3 ms | 2,806,390 → 117 | `v_campaign_visibility` instead of the balance view |
+| Home page campaign list (web) | 4,713 ms | 465 ms | 7,763,810 → 1,169,060 | `donations` column in `v_campaign_balance` |
+| Rankings for a year | 5,852 ms | 3,111 ms | 5,508,013 → 3,844,292 | sargable date range, aggregate before join |
+| Red-flag detection | 7,729 ms | 5,424 ms | 7,223,746 → 6,160,210 | covering index, detector rewrite |
+| Audit log of one year | 71.8 ms | 65.2 ms | 303,252 → 100,931 | one partition per year (pruning) |
 
 - **Partitioning (D-012):** InnoDB partitioned tables cannot have or be referenced by foreign keys, and the partition
   column must be in every unique key. So the FK-linked core tables are not partitioned; `audit_log` (no FKs, PK
-  `(log_id, changed_at)`) is partitioned `RANGE (YEAR(changed_at))`, and the reporting summary table is the second
-  candidate.
-- **Indexes:** start with the access paths in §4.1 (statement page by account and time, latest KYC per person,
-  audit history per row, campaign list by status); A6 measures with `EXPLAIN ANALYZE` before and after on
-  ≥ 1,000,000 generated transactions (fixed random seed, loaded with `LOAD DATA`).
+  `(log_id, changed_at)`) and the reporting summary table are partitioned `RANGE (YEAR(...))`, p2024 … pmax.
 - **Reporting:** monthly/yearly dashboards read the event-refreshed summary table instead of scanning transactions.
-- **Targets (NFR-10/11):** statement page < 200 ms, monthly statistics for a year < 500 ms, ingestion < 100 ms.
+- **Targets (NFR-10/11) met:** statement page 1.4 ms (< 200 ms), monthly statistics for a year 21 ms from the summary
+  table (< 500 ms); writes lose 3 % to the covering index.
+- **Demo data vs. benchmark data:** the build loads a small, readable sample (275 transactions) for the demo; the
+  numbers above come from the separate 1M-row data set (`db/perf/bulk_data.py`), which is never part of the build.
 
-### 5.6 Reproducibility
+### 5.8 Sample data loading and reproducibility
 
-`db/build.sql` rebuilds everything on an empty MySQL 8.0.16+ server (schema → functions → procedures → triggers →
-views → events → security → reference and sample data); running it twice gives the same result. Tests:
-`tests/sql/run_all.sql`. Sample data (`db/seed/`) is fictional, uses dates relative to the build day, and gives every
-red-flag scenario its own campaign. Encrypted sample fields use the key passed with `mysql --init-command`.
+`db/build.sql` rebuilds everything on an empty MySQL 8.0.16+ server in dependency order: schema → functions →
+procedures → triggers → views → events → security → reference data → sample data → first red-flag run. Every file
+is re-runnable, so running the build twice gives the same database. Keys and passwords are never in the files: they
+are passed as session variables (`mysql --init-command="SET @aes_key = ..., @hash_pepper = ..., @pw_web_user = ..."`).
 
-## 6. Web application (plan)
+Sample data is loaded in four steps (`db/seed/`), all fictional:
 
-Flask with raw parameterized SQL (D-024), Jinja2 templates and Chart.js. Modules: entity management with search,
-filtering and sorting (organizations, campaigns, projects, users, KYC requests); the donation flow (VietQR, mock bank,
-webhook); outflow explanations with evidence; public statement, flex checker, donation trace and budget vs. actual;
-dashboards (daily/monthly/yearly, running balance, rankings); auditor pages (flags, corrections) and admin pages
-(KYC, verification, users, configuration). Role-based access: the session's role selects the MySQL user (§5.4).
+| File | What | How it is loaded |
+|---|---|---|
+| `01_reference.sql` | 10 banks (NAPAS BIN), 9 `system_config` thresholds | plain `INSERT ... ON DUPLICATE KEY UPDATE` |
+| `02_sample_entities.sql` | 24 people (admin, auditor, 3 KOLs, 2 org managers, 2 pending KYC, 14 donors, 1 locked user), 4 organizations, 14 campaigns with their bank accounts, 24 projects, budget revisions and period extensions | plain `INSERT`s with fixed IDs; national IDs and phones encrypted with `fn_encrypt` when the key is passed |
+| `03_sample_money.sql` | 275 bank transactions, 245 payment intents, allocations, evidence, a campaign closed and then paid | **replayed through the real procedures** (`sp_create_payment_intent`, `sp_ingest_bank_event`, `sp_allocate_outflow`, ...), one timeline step at a time with `SET SESSION timestamp` so each event happens at its own past time |
+| `04_detect_flags.sql` | the first red-flag run | `CALL sp_detect_flags()` |
+
+Design choices:
+
+- **Money only through the procedures.** Inserting bank transactions directly would skip the classification, the
+  intent matching, the transfer pairing and the triggers. Replaying the bank feed proves that the procedures produce
+  every scenario, and that the sample data cannot break a business rule.
+- **Dates relative to the build day** (`@d0 = CURDATE()`). The scenarios stay true whenever the database is built:
+  a campaign 60 days past its deadline is always 60 days past it, so the red flags always fire the same way.
+- **Generated, deterministic.** `03_sample_money.sql` is written by `db/seed/tools/gen_sample_money.py` with a fixed
+  random seed (2026) and checked by `tests/sql/test_sample_money.sql`. Running the generator again gives the same file.
+- **One campaign per scenario.** Each red flag, the healthy case, a completed and a missing transfer, a refund, a
+  wrong-amount and a missing-ref donation all have their own campaign (table in `db/seed/README.md`).
+- **Bulk data for performance (A6), not in the build.** About 1,000,000 transactions over 3 years with a realistic
+  skew, generated with a fixed seed into CSV files and loaded with `LOAD DATA LOCAL INFILE`. That is about 100×
+  faster than procedure calls; the bulk data is consistent by construction and is kept out of `build.sql` so the
+  normal build stays fast.
+
+Tests: `tests/sql/run_all.sql` (347 cases after a fresh build), `tests/security/test_privileges.py` (30 grant
+checks), `tests/security/test_sqli.py` (15 SQL injection checks: 5 static, 10 live), `tests/perf/test_flex_lookup.py` (8), `tests/test_web_*.py` (12 web unit tests) and `tests/web/` (7
+end-to-end tests on a temporary MySQL server).
+
+## 6. Web application
+
+Flask with raw parameterized SQL (D-024): one HTML page with plain JavaScript that calls a JSON API. Every request
+connects as the MySQL user of the visitor's role (§5.5), and every write calls a stored procedure.
+
+| Who | Pages |
+|---|---|
+| Public | campaign list with balances, public statement with CSV export, campaign history, budget vs. actual, flex checker, donation trace, reports (daily/monthly/yearly totals, running balance, rankings) |
+| Donor | register, log in, log out; donation with a VietQR code and a unique ref code; payment status; my donations; KYC submission; campaign proposals (D-040) |
+| Campaign manager | create, edit, activate, extend, close or cancel campaigns; projects and budget revisions; explain outflows (allocations, evidence); refunds; organization members |
+| Auditor | open flags and their resolution, run the detector, correct a transaction's interpretation with a reason, audit log |
+| Admin | KYC review, organization and bank-account verification or rejection with a reason, proposal review (D-042), users, thresholds, bank simulator |
+
+The bank webhook is signed with HMAC-SHA256 (D-041); a mock bank sends signed events. `docs/demo-script.md` walks
+through every role.
 
 ## 7. Key design decisions
 
@@ -280,13 +412,46 @@ The full log with context and consequences is `DECISION.md`; a decision changes 
 
 {{DECISIONS}}
 
-## 8. Task division
+## 8. Task division and project plan
+
+### 8.1 Responsibilities
+
+| Member | Role | Responsible for |
+|---|---|---|
+| Do Chi Hai (A) | Database Architect | requirements, ERD, normalization, DDL, concurrency design, sample data, red flags, performance tuning, design document |
+| Pham Duy Phat (B) | DB Logic & Security | interface contract, stored procedures, triggers, roles and grants, encryption, views and analytics |
+| Nguyen Vu Nhat Minh (C) | Web & Integration | Flask app, authentication and role-based access, CRUD pages, VietQR and mock bank, dashboards, end-to-end tests, demo |
+
+Every task, its owner, its deadline and who reviews it:
 
 {{TASKS}}
 
 Workflow: one branch and pull request per task, reviewed by the member who depends on it (`docs/guide/github-workflow.md`);
 the critical path is A1 → A2 → A3 → B1 → B4 → C4 → C5 → S1.
 
+### 8.2 Timeline (Activities 1–5)
+
+The Gantt chart maps every task to the five activities of the course brief. Status as of the final submission (Jan 1, 2027).
+
+![Gantt chart: tasks per activity, Dec 13 – Jan 15](gantt.svg)
+
+| Activity (course brief §8) | Our deliverables | Dates | Status |
+|---|---|---|---|
+| 1. Conceptual & logical design | requirements, ERD, 3NF, keys and indexes, DDL (this document) | Dec 13–25 | done |
+| 2. Physical implementation | schema deployed by `db/build.sql`, sample data, 53 procedures, 12 functions, 56 triggers, 22 views, 2 events, indexes and partitioning | Dec 17–31 | done |
+| 3. Verification & validation | 347 SQL tests, 30 privilege checks, two-session concurrency demos, 12 web unit and 7 end-to-end tests | Dec 17–31 | done |
+| 4. Performance testing | 1M generated transactions, `EXPLAIN ANALYZE` before/after, partition pruning, write cost (A6, S2) | Dec 24–31 | done |
+| 5. Final presentation | peer feedback applied (Dec 18–24), report and slides (Jan 1), 10–15 min live demo (Jan 11 / Jan 15) | Dec 18 – Jan 15 | report and slides done; presentation Jan 11 / 15 |
+
 ## Appendix A. DDL
 
+The complete schema as it is executed by `db/build.sql`. Procedures, functions and triggers are in `db/procedures/` and
+`db/triggers/` (implementation milestone).
+
 {{DDL}}
+
+## Appendix B. Normalization proof
+
+Copied from `docs/design/normalization.md`.
+
+{{NORMALIZATION}}

@@ -2,7 +2,7 @@
 
 Task **A2** · Owner: Do Chi Hai · Reviewer: Pham Duy Phat
 
-Every table and column of the schema in [`db/schema/01_tables.sql`](../../db/schema/01_tables.sql). Types, nullability, defaults and keys are **generated from the built database** (`information_schema`), so they match the DDL exactly; CHECK constraints are quoted from the DDL. Diagram: [erd.md](erd.md). Normal-form argument: [normalization.md](normalization.md). Business rules (BR-xx): [requirements.md](requirements.md).
+Every table and column of the schema in [`db/schema/01_tables.sql`](../../db/schema/01_tables.sql) and [`03_campaign_request.sql`](../../db/schema/03_campaign_request.sql). Types, nullability, defaults and keys are **generated from the built database** (`information_schema`), so they match the DDL exactly; CHECK constraints are quoted from the DDL. Diagram: [erd.md](erd.md). Normal-form argument: [normalization.md](normalization.md). Business rules (BR-xx): [requirements.md](requirements.md).
 
 ## Conventions
 
@@ -18,7 +18,7 @@ Key column: **PK** primary key · **FK → t** foreign key to table t · **UQ** 
 ## Contents
 
 - **Parties & identity:** [`party`](#party) · [`person`](#person) · [`organization`](#organization) · [`user_account`](#user_account) · [`kyc_request`](#kyc_request) · [`org_member`](#org_member)
-- **Campaigns & budgets:** [`campaign`](#campaign) · [`campaign_period_history`](#campaign_period_history) · [`bank`](#bank) · [`monitored_bank_account`](#monitored_bank_account) · [`project`](#project) · [`budget_revision`](#budget_revision)
+- **Campaigns & budgets:** [`campaign`](#campaign) · [`campaign_period_history`](#campaign_period_history) · [`bank`](#bank) · [`monitored_bank_account`](#monitored_bank_account) · [`project`](#project) · [`budget_revision`](#budget_revision) · [`campaign_request`](#campaign_request)
 - **Money:** [`payment_intent`](#payment_intent) · [`bank_transaction`](#bank_transaction) · [`outflow_allocation`](#outflow_allocation) · [`evidence`](#evidence)
 - **Oversight:** [`flag`](#flag) · [`audit_log`](#audit_log) · [`system_config`](#system_config)
 
@@ -73,11 +73,13 @@ Subtype of `party` for charities, companies and clubs. Must be verified by an ad
 | `created_by_user_id` | BIGINT UNSIGNED | NO |  | FK → user_account | User who registered the organization (becomes its first manager) |
 | `verified_by_user_id` | BIGINT UNSIGNED | YES |  | FK → user_account | Admin who verified it; NULL = not verified |
 | `verified_at` | DATETIME | YES |  |  | When it was verified |
+| `rejection_reason` | VARCHAR(500) | YES |  |  | Admin's reason for refusing verification, shown to its managers; cleared when verified (D-042) |
 
 **Checks**
 
 - `chk_organization_type`: `party_type = 'ORGANIZATION'` (BR-44)
 - `chk_organization_verified`: `(verified_by_user_id IS NULL) = (verified_at IS NULL)`
+- `chk_organization_rejection`: `verified_at IS NULL OR rejection_reason IS NULL` (D-042)
 - `chk_organization_email`: `contact_email IS NULL OR contact_email LIKE '_%@_%._%'`
 
 ### user_account
@@ -213,11 +215,13 @@ The dedicated public bank account of one campaign (D-001). Verified by an admin 
 | `holder_name` | VARCHAR(150) | NO |  |  | Account holder as printed by the bank |
 | `verified_by_user_id` | BIGINT UNSIGNED | YES |  | FK → user_account | Admin who checked the account belongs to the campaign |
 | `verified_at` | DATETIME | YES |  |  | When it was verified |
+| `rejection_reason` | VARCHAR(500) | YES |  |  | Admin's reason for refusing the account, shown to the campaign's managers; cleared when verified (D-042) |
 
 **Checks**
 
 - `chk_monitored_bank_account_number`: `REGEXP_LIKE(account_number, '^[0-9A-Z]{6,20}$', 'c')`
 - `chk_monitored_bank_account_verified`: `(verified_by_user_id IS NULL) = (verified_at IS NULL)`
+- `chk_monitored_bank_account_rejection`: `verified_at IS NULL OR rejection_reason IS NULL` (D-042)
 
 ### project
 
@@ -256,6 +260,38 @@ Append-only log of project budget changes with a mandatory reason (D-017, BR-17)
 
 - `chk_budget_revision_amounts`: `old_budget > 0 AND new_budget > 0 AND new_budget <> old_budget`
 - `chk_budget_revision_reason`: `CHAR_LENGTH(TRIM(reason)) > 0` (BR-17)
+
+### campaign_request
+
+A campaign proposal from any active user, before KYC, organization verification or a bank account exist (D-040). It is not a campaign: no money, no public view. An admin approves or rejects it; the decision, reviewer and time are kept and audited (D-042). Defined in [`db/schema/03_campaign_request.sql`](../../db/schema/03_campaign_request.sql).
+
+| Column | Type | Null | Default | Key | Meaning |
+|---|---|---|---|---|---|
+| `request_id` | BIGINT UNSIGNED | NO | auto | PK | Surrogate key |
+| `user_id` | BIGINT UNSIGNED | NO |  | FK → user_account, UQ (user_id, pending_title) | Who proposes it |
+| `title` | VARCHAR(200) | NO |  |  | Proposed campaign title |
+| `description` | TEXT | NO |  |  | Proposed description |
+| `target_amount` | DECIMAL(15,0) | NO |  |  | Proposed goal in VND |
+| `organization_name` | VARCHAR(200) | YES |  |  | Organization the proposal is for, as typed (it may not be on the platform yet) |
+| `registration_no` | VARCHAR(50) | YES |  |  | That organization's registration number |
+| `document_url` | VARCHAR(500) | YES |  |  | Link to a supporting document |
+| `review_note` | VARCHAR(500) | YES |  |  | Admin's note; required when REJECTED |
+| `status` | ENUM('PENDING', 'APPROVED', 'REJECTED') | NO | `PENDING` |  | Review state (D-042) |
+| `submitted_at` | DATETIME | NO | now |  | When it was submitted |
+| `reviewed_by_user_id` | BIGINT UNSIGNED | YES |  | FK → user_account | Admin who decided; NULL while PENDING |
+| `reviewed_at` | DATETIME | YES |  |  | When it was decided |
+| `pending_title` | VARCHAR(200) | YES |  | UQ (user_id, pending_title) | *generated* (stored): `title` while PENDING, else NULL, so a user can't submit the same title twice while it is pending |
+
+**Checks**
+
+- `chk_campaign_request_title`: `CHAR_LENGTH(TRIM(title)) > 0`
+- `chk_campaign_request_target`: `target_amount > 0`
+- `chk_campaign_request_org`: `(organization_name IS NULL) = (registration_no IS NULL)`
+- `chk_campaign_request_url`: `document_url IS NULL OR document_url LIKE 'http://%' OR document_url LIKE 'https://%'`
+- `chk_campaign_request_review`: `(status = 'PENDING') = (reviewed_by_user_id IS NULL) AND (status = 'PENDING') = (reviewed_at IS NULL)` (D-042)
+- `chk_campaign_request_not_self`: `reviewed_by_user_id IS NULL OR reviewed_by_user_id <> user_id` (D-042)
+- `chk_campaign_request_review_after`: `reviewed_at IS NULL OR reviewed_at >= submitted_at`
+- `chk_campaign_request_reject_note`: `status <> 'REJECTED' OR review_note IS NOT NULL`
 
 ## Money
 

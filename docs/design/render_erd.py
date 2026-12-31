@@ -20,7 +20,7 @@ OUT = os.path.join(HERE, "erd.svg")
 
 # ───────────────────────── layout (edit here) ─────────────────────────
 COLUMNS = [
-    ["user_account", "kyc_request", "org_member"],
+    ["user_account", "kyc_request", "org_member", "campaign_request"],
     ["party", "person", "organization", "system_config", "audit_log"],
     ["campaign", "campaign_period_history", "flag"],
     ["payment_intent", "monitored_bank_account", "bank", "project", "budget_revision"],
@@ -30,6 +30,7 @@ COLUMNS = [
 Y_OFFSET = {}
 # side used by same-column relationships: (src_table, src_col) -> 'L' or 'R'
 SAME_COL_SIDE = {
+    ("campaign_request", "user_id"): "L",
     ("person", "party_id"): "R",
     ("organization", "party_id"): "R",
     ("campaign_period_history", "campaign_id"): "R",
@@ -50,7 +51,7 @@ GROUP_COLOR = {
 TABLE_GROUP = {
     **dict.fromkeys(["party", "person", "organization", "user_account", "kyc_request", "org_member"], "identity"),
     **dict.fromkeys(["campaign", "campaign_period_history", "project", "budget_revision",
-                     "monitored_bank_account", "bank"], "campaign"),
+                     "monitored_bank_account", "bank", "campaign_request"], "campaign"),
     **dict.fromkeys(["payment_intent", "bank_transaction", "outflow_allocation", "evidence"], "money"),
     **dict.fromkeys(["flag", "audit_log", "system_config"], "oversight"),
 }
@@ -279,7 +280,7 @@ def main():
       '.lg{font-family:Segoe UI,Arial,sans-serif;font-size:13px;fill:#3e4c59}</style>' % (FONT, FONT))
 
     # title + legend
-    a(f'<text class="title" x="{MARGIN_X}" y="42">Donation Statement: ERD (19 tables)</text>')
+    a(f'<text class="title" x="{MARGIN_X}" y="42">Donation Statement: ERD ({len(tables)} tables)</text>')
     lx, ly = MARGIN_X, 72
     for g, label in [("identity", "Parties &amp; identity"), ("campaign", "Campaigns &amp; budgets"),
                      ("money", "Money"), ("oversight", "Oversight")]:
@@ -299,7 +300,8 @@ def main():
         a(f'<text class="lg" x="{lx + 50}" y="{ly2}">{label}</text>')
         lx += 50 + len(label) * 7.2 + 30
 
-    # edges (drawn before tables so ends tuck under table borders)
+    # edge geometry
+    paths = []
     for ei, e in enumerate(edges):
         st, dt = e["st"], e["dt"]
         ys, yd = row_y(st, e["sc"]), row_y(dt, e["dc"])
@@ -316,13 +318,43 @@ def main():
             sx = right(st) if g == col_of[st] + 1 else left(st)
             dx = right(dt) if g == col_of[dt] + 1 else left(dt)
             pts = [(sx, ys), (lx_, ys), (lx_, yd), (dx, yd)]
+        paths.append([list(pt) for pt in pts])
+
+    # Several lines ending at the same key on the same side of a table would share their last segment and look
+    # like one line. Give each its own y inside the row: lines arriving from above take the upper slots (the lane
+    # nearest the table highest), lines from below the lower slots, so the spread lines never cross each other.
+    ends = {}
+    for ei, e in enumerate(edges):
+        pts = paths[ei]
+        ends.setdefault((e["st"], e["sc"], pts[0][0]), []).append((ei, 0, 1, 2))
+        ends.setdefault((e["dt"], e["dc"], pts[-1][0]), []).append((ei, -1, -2, -3))
+    for group in ends.values():
+        if len(group) < 2:
+            continue
+        def slot_key(item):
+            ei, i_end, i_lane, i_next = item
+            pts = paths[ei]
+            y, x_edge, x_lane, y_next = pts[i_end][1], pts[i_end][0], pts[i_lane][0], pts[i_next][1]
+            dist = abs(x_lane - x_edge)
+            return (0, dist) if y_next < y else (1, -dist)
+        group.sort(key=slot_key)
+        n = len(group)
+        step = min(6.0, (ROW_H - 4) / (n - 1))
+        for k, (ei, i_end, i_lane, _) in enumerate(group):
+            off = (k - (n - 1) / 2) * step
+            paths[ei][i_end][1] += off
+            paths[ei][i_lane][1] += off
+
+    # edges (drawn before tables so ends tuck under table borders)
+    for ei, e in enumerate(edges):
+        pts = paths[ei]
         d = "M" + " L".join(f"{px:.1f},{py:.1f}" for px, py in pts)
         a(f'<path d="{d}" fill="none" stroke="{LINE}" stroke-width="1.4" stroke-linejoin="round"/>')
         # end markers: direction = which way the line leaves the table
         s_dir = 1 if pts[1][0] > pts[0][0] else -1
         d_dir = 1 if pts[-2][0] > pts[-1][0] else -1
-        a(marker(pts[0][0], ys, s_dir, "many" if e["kind"] == ">" else "one"))
-        a(marker(pts[-1][0], yd, d_dir, "one"))
+        a(marker(pts[0][0], pts[0][1], s_dir, "many" if e["kind"] == ">" else "one"))
+        a(marker(pts[-1][0], pts[-1][1], d_dir, "one"))
 
     # tables
     for t in placed:

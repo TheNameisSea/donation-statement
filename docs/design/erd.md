@@ -10,7 +10,7 @@ Task **A1** · Owner: Do Chi Hai · Reviewer: Pham Duy Phat
 
 ## 1. Overview
 
-19 tables. User-reference columns (`created_by_user_id`, `reviewed_by_user_id`, …) are FKs to `user_account`; they are left out of this diagram for readability but are in the DBML.
+20 tables. User-reference columns (`created_by_user_id`, `reviewed_by_user_id`, …) are FKs to `user_account`; they are left out of this diagram for readability but are in the DBML.
 
 ```mermaid
 erDiagram
@@ -28,6 +28,7 @@ erDiagram
     PROJECT ||--o{ BUDGET_REVISION : "revised by"
     CAMPAIGN ||--o{ PAYMENT_INTENT : "asked via"
     USER_ACCOUNT ||--o{ PAYMENT_INTENT : creates
+    USER_ACCOUNT ||--o{ CAMPAIGN_REQUEST : proposes
     MONITORED_BANK_ACCOUNT ||--o{ BANK_TRANSACTION : records
     MONITORED_BANK_ACCOUNT |o--o{ BANK_TRANSACTION : "is counterparty of"
     PAYMENT_INTENT |o--o| BANK_TRANSACTION : "matched by"
@@ -52,6 +53,7 @@ erDiagram
 | `user_account` | Login credentials and system role | FR-D01, D-027 |
 | `kyc_request` | Identity verification requests and decisions (history) | FR-D05, FR-X01, BR-04–06 |
 | `org_member` | Person ↔ organization membership (M:N) | FR-M02, BR-07 |
+| `campaign_request` | A campaign proposal from a user who is not yet verified; never holds money | FR-D06, D-040 |
 | `campaign` | A call for donations: the unit of accountability | FR-M03, D-008 |
 | `campaign_period_history` | Every deadline change with reason | FR-P05, BR-13 |
 | `bank` | Bank lookup (BIN → name) | 3NF, VietQR needs the BIN |

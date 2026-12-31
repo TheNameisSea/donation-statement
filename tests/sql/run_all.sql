@@ -13,3 +13,4 @@ SOURCE tests/sql/test_performance.sql;    -- A6
 SOURCE tests/sql/test_procedures.sql;
 SOURCE tests/sql/test_triggers.sql;
 SOURCE tests/sql/test_views_analytics.sql;
+SOURCE tests/sql/test_web_management.sql;   -- S2: D-042 review, visibility view

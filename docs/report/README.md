@@ -1,35 +1,22 @@
-# Donation Statement design report
+# Reports (LaTeX)
 
-Open [design-report.pdf](design-report.pdf) to read the report. Edit
-[design-report.tex](design-report.tex) to change the text.
+| File | What | Source |
+|---|---|---|
+| [design-report.pdf](design-report.pdf) | Design document: requirements, ERD, 3NF, DDL, physical design, performance, plan | **generated**: `design-report.tex` is written by `docs/design/build_design_doc.py --tex` from [`design-document.src.md`](../design/design-document.src.md) and the repository files it copies (requirements, ERD, DDL, decisions, tasks, normalization). Edit the source, not the `.tex`. |
+| [final-report.pdf](final-report.pdf) | Final report summary | hand-written [`final-report.tex`](final-report.tex) |
 
-## Rebuild with pdfLaTeX
+## Build
 
-Run these commands in PowerShell from the repository root. The second pass
-updates the table of contents and appendix references.
+Both compile with [Tectonic](https://tectonic-typesetting.github.io/) (a single executable that downloads the LaTeX
+packages it needs on first use) or any XeLaTeX installation, for example on Overleaf (set the compiler to XeLaTeX).
+From the repository root:
 
-~~~powershell
-Set-Location .\docs\report
-pdflatex -interaction=nonstopmode -halt-on-error design-report.tex
-pdflatex -interaction=nonstopmode -halt-on-error design-report.tex
-~~~
+```bash
+# design document: regenerate the Markdown and the .tex, then compile (Edge or Chrome renders the Gantt chart)
+TECTONIC=/path/to/tectonic python docs/design/build_design_doc.py --tex
+# final report
+cd docs/report && tectonic -X compile final-report.tex
+```
 
-The report builds from this folder alone. Keep the figures and SQL subfolders
-beside the main source. Building the PDF does not connect to MySQL.
-
-## Sources
-
-- The text adapts [the design document](../design/design-document.md) to the
-  four assignment sections. The schedule combines the team's planned dates
-  with the course deadlines through 1 January 2027.
-- [The ER diagram](figures/core-schema.png) uses the layout of
-  [the original](../design/erd.svg) with black labels and lighter table headers.
-  [The timeline](figures/activity-timeline.tex) is a separate TikZ figure.
-- [Tables](sql/tables.sql) includes the 19 core definitions from
-  [01_tables.sql](../../db/schema/01_tables.sql), the proposed
-  [campaign request](../../db/schema/03_campaign_request.sql) and the
-  [daily summary](../../db/events/ev_refresh_reports.sql).
-- [Indexes](sql/indexes.sql) and [views](sql/views.sql) come from
-  [02_indexes.sql](../../db/schema/02_indexes.sql) and [the view files](../../db/views/).
-  The appendix includes the SQL definitions directly from these local snapshots.
-  If the schema changes, update the snapshots before rebuilding.
+The design document reads its figures from `docs/design/` (`erd.png`, `gantt.png`). `md2tex.py` converts the
+generated Markdown to LaTeX; it supports only the Markdown the build script produces.

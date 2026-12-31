@@ -25,6 +25,11 @@ Enum user_status {
   LOCKED
   DEACTIVATED
 }
+Enum request_status {
+  PENDING
+  APPROVED
+  REJECTED
+}
 Enum kyc_status {
   PENDING
   APPROVED
@@ -135,6 +140,7 @@ Table organization {
   created_by_user_id bigint [not null]
   verified_by_user_id bigint [note: 'NULL = not verified yet (BR-05)']
   verified_at datetime
+  rejection_reason varchar(500) [note: 'admin reason while unverified; NULL once verified (D-042)']
   Note: 'Subtype of party. CHECK ((verified_by_user_id IS NULL) = (verified_at IS NULL)).'
 }
 
@@ -148,6 +154,24 @@ Table user_account {
   status user_status [not null, default: 'ACTIVE']
   created_at datetime [not null, default: `CURRENT_TIMESTAMP`]
   last_login_at datetime
+}
+
+Table campaign_request {
+  request_id bigint [pk, increment]
+  user_id bigint [not null, note: 'proposer (any active account)']
+  title varchar(200) [not null]
+  description text [not null]
+  target_amount decimal(15,0) [not null, note: '> 0']
+  organization_name varchar(200) [note: 'set together with registration_no']
+  registration_no varchar(50)
+  document_url varchar(500) [note: 'http(s) link']
+  status request_status [not null, default: 'PENDING']
+  submitted_at datetime [not null, default: `CURRENT_TIMESTAMP`]
+  reviewed_by_user_id bigint [note: 'admin who decided; NULL while PENDING, never the proposer (D-042)']
+  reviewed_at datetime
+  review_note varchar(500) [note: 'required when REJECTED']
+  pending_title varchar(200) [note: 'generated: title while PENDING; UNIQUE (user_id, pending_title)']
+  Note: 'D-040: a proposal from a user who is not yet verified. Never has a bank account or money. D-042: reviewed by an admin.'
 }
 
 Table kyc_request {
@@ -224,6 +248,7 @@ Table monitored_bank_account {
   holder_name varchar(150) [not null]
   verified_by_user_id bigint
   verified_at datetime
+  rejection_reason varchar(500) [note: 'NULL once verified (D-042)']
   indexes {
     (bank_bin, account_number) [unique, name: 'uq_account_never_reused', note: 'BR-10']
   }
@@ -374,6 +399,8 @@ Ref: organization.(party_id, party_type) - party.(party_id, party_type)
 
 Ref: user_account.person_party_id - person.party_id
 Ref: kyc_request.person_party_id > person.party_id
+Ref: campaign_request.user_id > user_account.user_id
+Ref: campaign_request.reviewed_by_user_id > user_account.user_id
 Ref: org_member.org_party_id > organization.party_id
 Ref: org_member.person_party_id > person.party_id
 

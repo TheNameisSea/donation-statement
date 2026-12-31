@@ -41,6 +41,9 @@ DROP TRIGGER IF EXISTS trg_system_config_after_insert;
 DROP TRIGGER IF EXISTS trg_system_config_after_update;
 DROP TRIGGER IF EXISTS trg_system_config_after_delete;
 DROP TRIGGER IF EXISTS trg_bank_transaction_after_update;
+DROP TRIGGER IF EXISTS trg_campaign_request_after_insert;
+DROP TRIGGER IF EXISTS trg_campaign_request_after_update;
+DROP TRIGGER IF EXISTS trg_campaign_request_after_delete;
 
 DELIMITER //
 
@@ -419,6 +422,36 @@ BEGIN
     INSERT INTO audit_log (table_name, row_pk, action, old_data, new_data, db_user, app_user_id)
     VALUES ('system_config', OLD.config_key, 'DELETE',
         JSON_OBJECT('config_key', OLD.config_key, 'config_value', OLD.config_value, 'value_type', OLD.value_type),
+        NULL, CURRENT_USER(), @app_user_id);
+END //
+
+-- ─── campaign_request (proposals and their admin review, D-040, D-042) ───
+CREATE TRIGGER trg_campaign_request_after_insert AFTER INSERT ON campaign_request FOR EACH ROW
+BEGIN
+    INSERT INTO audit_log (table_name, row_pk, action, old_data, new_data, db_user, app_user_id)
+    VALUES ('campaign_request', CAST(NEW.request_id AS CHAR), 'INSERT', NULL,
+        JSON_OBJECT('request_id', NEW.request_id, 'user_id', NEW.user_id, 'title', NEW.title,
+                    'target_amount', NEW.target_amount, 'organization_name', NEW.organization_name,
+                    'registration_no', NEW.registration_no, 'status', NEW.status),
+        CURRENT_USER(), @app_user_id);
+END //
+
+CREATE TRIGGER trg_campaign_request_after_update AFTER UPDATE ON campaign_request FOR EACH ROW
+BEGIN
+    INSERT INTO audit_log (table_name, row_pk, action, old_data, new_data, db_user, app_user_id)
+    VALUES ('campaign_request', CAST(NEW.request_id AS CHAR), 'UPDATE',
+        JSON_OBJECT('request_id', OLD.request_id, 'status', OLD.status, 'review_note', OLD.review_note,
+                    'reviewed_by_user_id', OLD.reviewed_by_user_id, 'reviewed_at', OLD.reviewed_at),
+        JSON_OBJECT('request_id', NEW.request_id, 'status', NEW.status, 'review_note', NEW.review_note,
+                    'reviewed_by_user_id', NEW.reviewed_by_user_id, 'reviewed_at', NEW.reviewed_at),
+        CURRENT_USER(), @app_user_id);
+END //
+
+CREATE TRIGGER trg_campaign_request_after_delete AFTER DELETE ON campaign_request FOR EACH ROW
+BEGIN
+    INSERT INTO audit_log (table_name, row_pk, action, old_data, new_data, db_user, app_user_id)
+    VALUES ('campaign_request', CAST(OLD.request_id AS CHAR), 'DELETE',
+        JSON_OBJECT('request_id', OLD.request_id, 'user_id', OLD.user_id, 'title', OLD.title, 'status', OLD.status),
         NULL, CURRENT_USER(), @app_user_id);
 END //
 

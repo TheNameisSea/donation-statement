@@ -8,9 +8,12 @@ FROM kyc_request k JOIN party p ON p.party_id = k.person_party_id;
 
 CREATE OR REPLACE VIEW v_admin_proposals AS
 SELECT r.request_id, r.user_id, p.display_name, r.title, r.description, r.target_amount,
-       r.organization_name, r.registration_no, r.document_url, r.status, r.submitted_at, r.review_note
+       r.organization_name, r.registration_no, r.document_url, r.status, r.submitted_at, r.review_note,
+       r.reviewed_by_user_id, rp.display_name AS reviewer_name, r.reviewed_at
 FROM campaign_request r JOIN user_account u ON u.user_id = r.user_id
-JOIN party p ON p.party_id = u.person_party_id;
+JOIN party p ON p.party_id = u.person_party_id
+LEFT JOIN user_account ru ON ru.user_id = r.reviewed_by_user_id
+LEFT JOIN party rp ON rp.party_id = ru.person_party_id;
 
 CREATE OR REPLACE VIEW v_admin_accounts AS
 SELECT b.account_id, b.campaign_id, b.title, b.owner_name, b.bank_bin, b.account_number,

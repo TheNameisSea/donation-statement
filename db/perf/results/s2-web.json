@@ -1,0 +1,72 @@
+{
+  "meta": {
+    "label": "s2-web",
+    "mysql": "8.0.46",
+    "params": {
+      "big": 369,
+      "ref": "DNEA6D1BC4",
+      "donor": "Ngô Bảo Linh",
+      "row": "1"
+    },
+    "sizes": {
+      "bank_transaction": 1015496,
+      "payment_intent": 706041,
+      "outflow_allocation": 150495,
+      "evidence": 76970,
+      "campaign": 514,
+      "audit_log": 570214
+    },
+    "runs": 5,
+    "when": "2026-12-31 19:48"
+  },
+  "results": [
+    {
+      "id": "Q8",
+      "title": "Flex checker by name, as the web app searches (substring, OR ref code)",
+      "median_ms": 2493.92,
+      "min_ms": 2441.63,
+      "rows": 80,
+      "handler_reads": 3353131
+    },
+    {
+      "id": "Q14",
+      "title": "Flex checker by name prefix or exact ref code (sp_flex_lookup, A6)",
+      "median_ms": 2.24,
+      "min_ms": 1.53,
+      "rows": 50,
+      "handler_reads": 335
+    },
+    {
+      "id": "Q15",
+      "title": "Home page campaign list as the web app builds it (donations summed from v_public_statement)",
+      "median_ms": 4712.89,
+      "min_ms": 3627.24,
+      "rows": 513,
+      "handler_reads": 7763810
+    },
+    {
+      "id": "Q16",
+      "title": "Home page campaign list from v_campaign_balance.donations (A6)",
+      "median_ms": 465.0,
+      "min_ms": 451.35,
+      "rows": 513,
+      "handler_reads": 1169060
+    },
+    {
+      "id": "Q17",
+      "title": "Statement page as the web app built it before S2 (visibility check joined from v_campaign_balance)",
+      "median_ms": 1379.8,
+      "min_ms": 1375.77,
+      "rows": 21,
+      "handler_reads": 2806390
+    },
+    {
+      "id": "Q18",
+      "title": "Statement page with the visibility check from v_campaign_visibility (S2)",
+      "median_ms": 1.29,
+      "min_ms": 1.08,
+      "rows": 21,
+      "handler_reads": 117
+    }
+  ]
+}

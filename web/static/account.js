@@ -221,6 +221,7 @@ async function setupCampaignRequest() {
         const entry = document.createElement('div')
         entry.innerHTML = `<small>#${item.id} · ${statusNames[item.status]}</small>
           <strong>${escapeHtml(item.title)}</strong>${money(item.target)} · ${item.submitted}
+          ${item.reviewed ? '<br><small>Xét duyệt: ' + escapeHtml(item.reviewed) + '</small>' : ''}
           ${item.organization_name ? '<br>' + escapeHtml(item.organization_name) : ''}
           ${item.status === 'REJECTED' ? reviewReason(item.review_note) : ''}`
         if (item.status === 'APPROVED') {

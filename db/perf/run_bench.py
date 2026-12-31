@@ -78,6 +78,18 @@ QUERIES = [
      """SELECT b.campaign_id, b.title, b.held, b.donations
         FROM v_campaign_balance b
         WHERE b.status <> 'DRAFT' AND b.is_account_verified ORDER BY b.campaign_id""", False),
+    ("Q17", "Statement page as the web app built it before S2 (visibility check joined from v_campaign_balance)",
+     """SELECT s.occurred_at, s.txn_id, s.txn_type, s.direction, s.amount, s.donor_display,
+               s.is_fully_explained, s.allocated_amount, s.evidence_count
+        FROM v_public_statement s JOIN v_campaign_balance b ON b.campaign_id = s.campaign_id
+        WHERE s.campaign_id = %(big)s AND b.status <> 'DRAFT' AND b.is_account_verified
+        ORDER BY s.occurred_at DESC, s.txn_id DESC LIMIT 21""", False),
+    ("Q18", "Statement page with the visibility check from v_campaign_visibility (S2)",
+     """SELECT s.occurred_at, s.txn_id, s.txn_type, s.direction, s.amount, s.donor_display,
+               s.is_fully_explained, s.allocated_amount, s.evidence_count
+        FROM v_public_statement s JOIN v_campaign_visibility b ON b.campaign_id = s.campaign_id
+        WHERE s.campaign_id = %(big)s AND b.status <> 'DRAFT' AND b.is_account_verified
+        ORDER BY s.occurred_at DESC, s.txn_id DESC LIMIT 21""", False),
 ]
 CALL_ARGS = {"sp_report_totals": lambda p: ("MONTHLY", 2025, None),
              "sp_trace_donation": lambda p: (p["big"],),

@@ -1,0 +1,425 @@
+% docs/report/final-report.tex : COMP3030 final report summary. Compile with XeLaTeX or Tectonic:
+%   cd docs/report && tectonic -X compile final-report.tex
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=19mm,top=21mm,bottom=21mm,headheight=14pt]{geometry}
+\usepackage{fontspec}
+\setmainfont{texgyretermes}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\setsansfont{texgyreheros}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\setmonofont{DejaVuSansMono}[Extension=.ttf,BoldFont=*-Bold,Scale=0.85]
+\usepackage{amssymb}
+\usepackage{graphicx,booktabs,longtable,array,tabularx,xcolor,enumitem,fancyhdr,pdflscape,caption,fvextra,multicol}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\hypersetup{pdftitle={Donation Statement - Final Report},pdfauthor={Do Chi Hai, Pham Duy Phat, Nguyen Vu Nhat Minh}}
+\graphicspath{{figures/}{../design/}}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\setlength{\tabcolsep}{4.5pt}
+\renewcommand{\arraystretch}{1.15}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+\newcommand{\code}[1]{\texttt{#1}}
+\setlist{leftmargin=*,itemsep=1pt,topsep=2pt}
+\captionsetup{font=small,labelfont=bf}
+\DefineVerbatimEnvironment{sql}{Verbatim}{fontsize=\footnotesize,breaklines,frame=single,framerule=0.3pt,rulecolor=\color{black!25},xleftmargin=2pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small COMP3030 --- Database Systems}
+\fancyhead[R]{\small\itshape Donation Statement --- Final Report}
+\fancyfoot[C]{\small\thepage}
+\raggedbottom
+\emergencystretch=2em
+
+\begin{document}
+
+% ───────────────────────────── title ─────────────────────────────
+\begin{titlepage}\centering
+\vspace*{30mm}
+{\Huge\bfseries Donation Statement\par}\vspace{4mm}
+{\Large A charity cash-flow transparency platform for Vietnam\par}\vspace{3mm}
+{\Large Final Report\par}\vspace{14mm}
+{\large COMP3030 Database Systems --- Final Group Project, Fall 2026\par}\vspace{12mm}
+\begin{tabular}{lll}\toprule
+\textbf{Member} & \textbf{Role} & \textbf{GitHub}\\\midrule
+Do Chi Hai & Database Architect (A) & TheNameisSea\\
+Pham Duy Phat & DB Logic \& Security (B) & phamduyphat\\
+Nguyen Vu Nhat Minh & Web \& Integration (C) & garan1610\\\bottomrule
+\end{tabular}\par\vspace{12mm}
+{\large Source code: \url{https://github.com/TheNameisSea/donation-statement}\par}\vspace{3mm}
+{\small Setup and sample data: \code{README.md} $\cdot$ Design document: \code{docs/report/design-report.pdf}\par}
+\vfill
+{\small 1 January 2027 --- MySQL 8.0 $\cdot$ Python Flask\par}
+\end{titlepage}
+
+{\setlength{\parskip}{1pt}\tableofcontents}
+\vspace{6mm}
+
+\subsection*{Summary}
+Donation Statement turns unverifiable charity claims into checkable data. Every campaign registers one
+\emph{dedicated} bank account that the platform monitors read-only; it never holds money. Donations carry a unique
+reference in a VietQR code and are confirmed by the bank's own notification. Every transaction enters an
+append-only public ledger, every outflow must be explained with allocations and evidence, and eight red-flag rules
+run every hour. The database is MySQL 8: 20 tables in 3NF/BCNF, 52 CHECK constraints, 38 foreign keys, 53 stored
+procedures, 56 triggers, 22 views and 2 scheduled events, with least-privilege MySQL roles, AES encryption of
+personal data, explicit concurrency control and performance evidence on 1,015,221 transactions. A Flask web
+application in Vietnamese serves the public, donors, campaign managers, auditors and administrators, and writes
+only through stored procedures. 347 SQL tests, 30 privilege checks, 15 SQL injection checks and 19 web tests pass on a fresh build.
+
+\begin{center}\small
+\begin{tabular}{@{}lll@{}}\toprule
+\textbf{Rubric area} & \textbf{Main evidence} & \textbf{Section}\\\midrule
+Design (ERD, 3NF, requirements) & principles, ERD, entity groups, key decisions, normalization & \S1, \S2\\
+Database entities and objects & tables, procedures, triggers, views, events, sample queries, concurrency & \S3, \S4\\
+Performance & 1M-row benchmark, plans, rows read, write cost & \S6\\
+Security & roles and grants, encryption, webhook signature, audit & \S5\\
+End-to-end testing and web & test suites and results, web pages per role & \S7, \S8\\
+Presentation and documentation & this report, slides, README, design document, demo script & \S9\\\bottomrule
+\end{tabular}
+\end{center}
+
+\clearpage
+% ───────────────────────────── 1 ─────────────────────────────
+\section{Problem and solution}
+
+In Vietnam, donating to charity usually means transferring money to an influencer's personal account or a new fund
+and then trusting them. Three problems recur: \textbf{influencers keep donations} and answer questions with a
+hand-made ``statement'' nobody can check; \textbf{funds collect but do not spend} as promised, or hold the money for
+months; and \textbf{fake donation flexing}, where people claim donations they never made.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}L{40mm}Y@{}}\toprule
+\textbf{Principle} & \textbf{How the database enforces it}\\\midrule
+The platform never holds money (D-001) & One dedicated, verified bank account per campaign, never reused (\code{UNIQUE (bank\_bin, account\_number)}). Money facts come only from the bank feed through \code{sp\_ingest\_bank\_event}, executable only by the webhook's MySQL user.\\
+Bank facts are immutable (D-031) & Triggers reject any change to amount, direction, time, account or counterparty. Only the \emph{interpretation} (which intent it matches, which transfer it pairs with) can be corrected, by an auditor, with a reason that is audit-logged. There is no delete and no reversal type.\\
+History is append-only & Budget revisions, period extensions, the audit log and the ledger have triggers that block \code{UPDATE} and \code{DELETE}.\\
+Every outflow is explained & Allocations split an outflow into project spending, operating cost or a refund of a specific donation; a trigger keeps the total $\leq$ the outflow; ``fully explained'' needs the full amount and at least one evidence item.\\
+Suspicious patterns are flagged & Eight rules (high retention, unexplained outflow, repeated extension, transfer mismatch, budget patched after overspending, high overhead, money after closing, owner-level retention) run hourly; only an auditor closes a flag, with a note.\\
+Donors can stay anonymous & Public views show \emph{Anonymous}; the flex checker never searches anonymous donors by name.\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Architecture.} A single-page web interface (HTML + JavaScript) calls a Flask JSON API. Flask holds one
+connection pool per role and connects as the matching MySQL user (\code{web\_public}, \code{web\_user},
+\code{web\_auditor}, \code{web\_admin}, \code{web\_webhook}); it never writes a table directly. A mock bank signs
+notifications with HMAC-SHA256 and posts them to \code{/webhook/bank}. MySQL holds every rule: constraints,
+triggers, procedures, views, events and grants.
+
+% ───────────────────────────── 2 ─────────────────────────────
+\section{Requirements and conceptual design}
+
+\textbf{Actors.} Public visitors (statements, flex checker, donation trace, reports); donors (VietQR donation,
+payment status, history, KYC); campaign managers, i.e.\ a KYC-approved person or a manager of a verified
+organization (campaigns, projects, budgets, outflow explanations, refunds, closing); auditors (flags, corrections,
+audit log); administrators (KYC, verification, proposal review, users, thresholds). Only the \emph{system} role
+(USER, AUDITOR, ADMIN) is stored; being authorized or an organization manager is derived from data, so one person
+can hold several of these at once (D-027). The full list is 43 functional requirements, 15 non-functional
+requirements and 44 business rules (BR-01 to BR-44), each with its enforcement point, in
+\code{docs/design/requirements.md}.
+
+\begin{figure}[h!]\centering
+\includegraphics[width=\linewidth]{erd.png}
+\caption{Entity-relationship diagram (20 tables). Lines join each foreign key to the key it references;
+``$\rightarrow$user'' marks foreign keys to \code{user\_account} recording who did something (lines omitted).}
+\end{figure}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}L{30mm}L{62mm}Y@{}}\toprule
+\textbf{Group} & \textbf{Tables} & \textbf{Notes}\\\midrule
+Parties \& identity & \code{party}, \code{person}, \code{organization}, \code{user\_account}, \code{kyc\_request}, \code{org\_member} & disjoint, total specialization of party; a composite FK \code{(party\_id, party\_type)} makes the subtype match (BR-44)\\
+Campaigns \& budgets & \code{campaign}, \code{campaign\_period\_history}, \code{bank}, \code{monitored\_bank\_account}, \code{project}, \code{budget\_revision}, \code{campaign\_request} & account 1:1 with campaign; budgets and deadlines change only by appending history with a reason\\
+Money & \code{payment\_intent}, \code{bank\_transaction}, \code{outflow\_allocation}, \code{evidence} & one bank transaction row = immutable facts + correctable classification\\
+Oversight & \code{flag}, \code{audit\_log}, \code{system\_config} & flags reference a campaign \emph{or} an owner party; audit rows hold old/new JSON\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Key modelling decisions} (from \code{DECISION.md}, 42 recorded decisions):
+\begin{itemize}
+\item \textbf{Derived values are never stored} (D-035): balances, ``authorized'', ``fully explained'', current
+  budget and intent status are computed in views, so they cannot drift from the facts.
+\item \textbf{The ternary relationship is resolved}: an allocation links one outflow to one project \emph{or} to
+  operating cost \emph{or} to a refunded donation; CHECKs enforce exactly one target per purpose.
+\item \textbf{Transfers between campaigns} are two bank transactions paired by \code{paired\_txn\_id}
+  (\code{UNIQUE}), so money moved to a new campaign is traceable with a recursive query.
+\item \textbf{Proposals are not campaigns} (D-040, D-042): \code{campaign\_request} lets an unverified user propose a
+  campaign; an admin approves or rejects it, and the reviewer and time are stored, checked and audited.
+\end{itemize}
+
+\textbf{Normalization.} Every table is in 3NF and in fact BCNF: the left side of every non-trivial functional
+dependency is a candidate key. Repeating groups (evidence, allocations, members, revisions) are child tables;
+bank names live in \code{bank}, not in each account; the campaign of a transaction is reached through its account,
+not copied. The per-table proof is Appendix B of the design document.
+
+% ───────────────────────────── 3 ─────────────────────────────
+\section{Physical design and implementation}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}L{42mm}L{38mm}Y@{}}\toprule
+\textbf{Object} & \textbf{Count} & \textbf{Examples}\\\midrule
+Tables & 20 + 1 & core schema, plus the reporting summary \code{report\_daily\_campaign}\\
+Named constraints & 52 CHECK, 38 FK, 16 UNIQUE & every constraint has a name used in error messages and tests\\
+Stored procedures & 53 & \code{sp\_ingest\_bank\_event}, \code{sp\_allocate\_outflow}, \code{sp\_detect\_flags}, \code{sp\_flex\_lookup}\\
+Functions & 12 & \code{fn\_encrypt}/\code{fn\_decrypt}, \code{fn\_is\_authorized}, \code{fn\_can\_manage\_campaign}\\
+Triggers & 56 & append-only history, immutable bank facts, allocation limits, status order, audit\\
+Views & 22 & \code{v\_public\_statement}, \code{v\_campaign\_balance}, \code{v\_owner\_retention}, \code{v\_budget\_vs\_actual}\\
+Events & 2 & \code{ev\_detect\_flags} (hourly), \code{ev\_refresh\_reports} (every 10 minutes)\\
+Secondary indexes / partitioned tables & 5 / 2 & covering statement index; \code{audit\_log} and the summary table by year\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Why triggers \emph{and} procedures.} A CHECK cannot read other rows. Rules that involve other rows and must
+hold even if someone bypasses the procedures are triggers (for example, allocations never exceed the outflow,
+refunds never exceed the donation, a project and its outflow belong to the same campaign, campaign status only moves
+forward). Workflow rules that depend on who is acting are in procedures (only a KYC-approved person or an
+organization manager creates a campaign; closing requires a zero balance). Each procedure raises business errors
+with \code{SIGNAL SQLSTATE '45000'} and a readable message.
+
+\textbf{Sample data.} \code{db/build.sql} rebuilds everything on an empty server: 24 people, 4 organizations,
+14 campaigns and 275 bank transactions. The money is \emph{replayed through the real procedures}, one timeline step
+at a time with \code{SET SESSION timestamp}, so the sample data cannot break a rule; dates are relative to the build
+day, so the 14 scenarios (one per red flag, a healthy campaign, a refund, a completed and a missing transfer, a
+closed campaign that is paid again\ldots) are true whenever the database is built. This small data set is the
+\textbf{demo data}; the performance numbers in \S6 come from a separate 1M-row data set that is never part of the
+build.
+
+\subsection{Sample queries}
+
+\textbf{Running balance} (window function, \code{sp\_campaign\_running\_balance}):
+\begin{sql}
+SELECT bt.txn_id, bt.occurred_at, bt.direction, bt.txn_type, bt.amount,
+       SUM(IF(bt.direction = 'IN', bt.amount, -bt.amount))
+           OVER (ORDER BY bt.occurred_at, bt.txn_id
+                 ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running_balance
+FROM bank_transaction bt
+JOIN monitored_bank_account mba ON mba.account_id = bt.account_id
+WHERE mba.campaign_id = ?
+ORDER BY bt.occurred_at, bt.txn_id;
+\end{sql}
+
+\textbf{Where did the money go?} (recursive CTE, \code{sp\_trace\_donation}). On the sample data, tracing
+campaign 8 finds the chain 8 $\rightarrow$ 9 $\rightarrow$ 10 that the owner used to make old campaigns look spent:
+\begin{sql}
+WITH RECURSIVE flow (account_id, depth, path) AS (
+    SELECT mba.account_id, 0, CAST(mba.account_id AS CHAR(500))
+    FROM monitored_bank_account mba WHERE mba.campaign_id = ?
+    UNION ALL
+    SELECT bt.counterparty_account_id, f.depth + 1, CONCAT(f.path, ',', bt.counterparty_account_id)
+    FROM flow f
+    JOIN bank_transaction bt ON bt.account_id = f.account_id AND bt.txn_type = 'TRANSFER_OUT'
+                            AND bt.counterparty_account_id IS NOT NULL
+    WHERE f.depth < 5 AND FIND_IN_SET(bt.counterparty_account_id, f.path) = 0)   -- no cycles
+SELECT DISTINCT mba.campaign_id, c.title, f.depth, f.path FROM flow f ...;
+\end{sql}
+\vspace{-2mm}
+{\footnotesize\begin{tabular}{@{}rlrl@{}}\toprule
+\textbf{campaign\_id} & \textbf{campaign\_title} & \textbf{depth} & \textbf{path}\\\midrule
+8 & Mùa đông ấm 2026 - Đợt 1 & 0 & 8\\
+9 & Mùa đông ấm 2026 - Đợt 2 & 1 & 8,9\\
+10 & Mùa đông ấm 2026 - Đợt 3 & 2 & 8,9,10\\\bottomrule
+\end{tabular}}
+
+\textbf{Other analytics:} daily/monthly/yearly totals \code{GROUP BY \ldots{} WITH ROLLUP} from the summary table
+(\code{sp\_report\_totals}); campaign and owner rankings with \code{RANK}, \code{DENSE\_RANK} and
+\code{ROW\_NUMBER} (\code{sp\_rankings}); budget vs.\ actual per project (\code{v\_budget\_vs\_actual}); retention
+per owner, ignoring transfers between the owner's own campaigns (\code{v\_owner\_retention}).
+
+\subsection{Red flags}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}L{42mm}YL{20mm}@{}}\toprule
+\textbf{Flag} & \textbf{Rule (default threshold, in \code{system\_config})} & \textbf{Sample}\\\midrule
+\code{HIGH\_RETENTION} & active campaign holds $>$ 30\% of what it received, 30 days after its deadline & campaign 2\\
+\code{OWNER\_HIGH\_RETENTION} & the same over an owner's past-deadline campaigns, ignoring internal transfers & owner 5\\
+\code{REPEATED\_EXTENSION} & disbursement deadline pushed later more than 2 times & campaign 3\\
+\code{UNEXPLAINED\_OUTFLOW} & outflow older than 7 days without full allocations and evidence & campaign 4\\
+\code{TRANSFER\_MISMATCH} & transfer out with no matching transfer in after 3 days & campaign 5\\
+\code{BUDGET\_PATCHED} & budget raised after spending exceeded the old budget & campaign 6\\
+\code{HIGH\_OVERHEAD} & operating cost $>$ 15\% of spending & campaign 7\\
+\code{MONEY\_AFTER\_CLOSE} & money arrives at a closed or cancelled campaign & campaign 12\\\bottomrule
+\end{tabularx}
+\end{center}
+A flag is inserted only if no open flag of the same type exists for the same target (\code{UNIQUE (open\_key)} on a
+generated column) and none was closed recently; the healthy campaign 1 raises none.
+
+% ───────────────────────────── 4 ─────────────────────────────
+\section{Concurrency control}
+
+The webhook, several managers, admins, auditors and two scheduled events write at the same time. We keep InnoDB's
+REPEATABLE READ; readers use snapshot reads and never lock. Every write procedure follows six lock rules (D-039,
+\code{docs/design/concurrency.md}):
+
+\begin{enumerate}
+\item \textbf{Money lock:} a money operation first locks its campaign's \code{monitored\_bank\_account} row
+  \code{FOR UPDATE}, so money operations of one campaign are serialized while different campaigns stay parallel.
+\item \textbf{Rules are checked on locking reads}: a plain \code{SELECT} before the lock reads a stale snapshot.
+\item \textbf{Fixed lock order}: accounts (ascending id) $\rightarrow$ campaign $\rightarrow$ transaction
+  $\rightarrow$ project $\rightarrow$ organization $\rightarrow$ KYC request.
+\item \textbf{Uniqueness races} are settled by \code{UNIQUE} constraints with a handler for error 1062.
+\item \textbf{Events} use \code{GET\_LOCK} so a run never overlaps the previous one.
+\item \textbf{Deadlock (1213) or lock timeout (1205)}: the procedure rolls back and the web layer retries up to 3 times.
+\end{enumerate}
+
+Twenty situations (C-01 to C-20) are listed with their control, for example: the bank delivers the same webhook twice
+(C-01, \code{UNIQUE (account\_id, bank\_txn\_id)}); two managers explain the same outflow (C-04, money lock + locking
+sum + trigger); closing a campaign while a payment arrives (C-06); two admins decide the same KYC request or campaign
+proposal (C-13, C-18, guarded \code{UPDATE \ldots{} WHERE status = 'PENDING'}). Two-session scripts
+(\code{tests/concurrency/run\_demo.sh}) reproduce the races on MySQL 8.0.46:
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}L{48mm}Y@{}}\toprule
+\textbf{Demo} & \textbf{Result}\\\midrule
+Duplicate webhook at the same time & the second session waits, then gets 1062; exactly one row stored\\
+Two allocations, \emph{no} lock & \textbf{4,000,000 allocated against a 3,000,000 outflow}: the rule is broken\\
+Two allocations, money lock first & 2,000,000 allocated: the second session sees the first's row and refuses\\
+Plain read before the lock & still 4,000,000: the stale snapshot hides the other row (rule 2)\\
+Two accounts locked in opposite order & deadlock 1213, one session rolled back (rule 3); same order: both commit\\\bottomrule
+\end{tabularx}
+\end{center}
+
+% ───────────────────────────── 5 ─────────────────────────────
+\section{Security}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}L{34mm}Y@{}}\toprule
+\textbf{Concern} & \textbf{Control}\\\midrule
+Least privilege (D-026) & Six roles (\code{r\_public}, \code{r\_user}, \code{r\_auditor}, \code{r\_admin}, \code{r\_webhook}, \code{r\_readonly}) and one MySQL user per web role. Application users have only \code{SELECT} on views and \code{EXECUTE} on procedures; views and procedures run with definer rights. No application user can write a table, read \code{person} or the audit log directly, or drop a trigger. 30 automated checks (\code{tests/security/test\_privileges.py}) connect as each user and try allowed and forbidden statements.\\
+Personal data (D-029) & National ID, phone and counterparty account numbers are stored as \code{IV + AES\_ENCRYPT} in \code{aes-256-cbc} with a random 16-byte IV per value. The key is derived from \code{.env} and passed per session (\code{@aes\_key}); it is never stored in the database or the repository. Only the admin's KYC review decrypts. Because equal IDs encrypt differently, duplicates are detected with a keyed hash \code{SHA2(pepper + ID)} under \code{UNIQUE}.\\
+Passwords & Random 16-byte salt and \code{SHA2(salt + password, 256)}, checked only inside \code{sp\_login}; the same error for a wrong email or password; locked and deactivated accounts refused.\\
+Bank webhook (D-041) & Each call is signed with HMAC-SHA256 over a timestamp and the raw body; a wrong signature, altered body or a timestamp more than 5 minutes off gets 401 before any SQL runs. Replays inside the window are absorbed by the unique bank transaction id. Only \code{web\_webhook} may run \code{sp\_ingest\_bank\_event}.\\
+SQL injection & Only parameterized calls; no SQL is built from user text; sort columns come from a whitelist; the flex checker escapes \code{LIKE} wildcards; the procedures use no dynamic SQL. \code{tests/security/test\_sqli.py} (15 checks) parses the web code for SQL built from strings and sends tautologies, comment-outs, wildcards and stacked statements to \code{sp\_login}, \code{sp\_flex\_lookup} and a view query: all are rejected or matched as plain values.\\
+Web & CSRF tokens on every form, signed session cookies, a locked account loses access on its next request.\\
+Audit & Triggers write every change of mutable data to \code{audit\_log} with old/new JSON, the MySQL user and the logged-in person (\code{@app\_user\_id}); auditor corrections carry their reason. The log is append-only and partitioned by year.\\\bottomrule
+\end{tabularx}
+\end{center}
+
+% ───────────────────────────── 6 ─────────────────────────────
+\section{Performance}
+
+\textbf{Setup.} MySQL 8.0.46 on a Windows laptop, 1 GB buffer pool. \code{db/perf/bulk\_data.py} generates, with a
+fixed seed, \textbf{1,015,221 bank transactions} over 2024--2026: 500 campaigns with Zipf-like sizes (the largest
+has 172,774 transactions), 20,000 donors, 705,796 payment intents, 150,475 allocations, 76,946 evidence items and
+312,000 audit rows, with donation peaks after three disasters; it is loaded with \code{LOAD DATA LOCAL INFILE}.
+\textbf{Method.} 18 representative queries; for each, the median of 5 runs after a warm-up, the plan from
+\code{EXPLAIN ANALYZE}, and the number of rows read (\code{Handler\_read\_*}), which does not depend on machine
+load. The laptop ran 1.44$\times$ slower during the ``after'' run of the step-by-step benchmark, shown by three
+control queries whose plans did not change; affected speed-ups are adjusted, and rows read are exact.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}YR{15mm}R{15mm}L{36mm}L{42mm}@{}}\toprule
+\textbf{Query (1M transactions)} & \textbf{Before} & \textbf{After} & \textbf{Rows read} & \textbf{Main change}\\\midrule
+Public statement, newest 20 rows & 353 ms & 1.4 ms & 400,324 $\rightarrow$ 109 & covering index + \code{LATERAL} view\\
+Statement page visibility check (web) & 1,380 ms & 1.3 ms & 2,806,390 $\rightarrow$ 117 & small view instead of the balance view\\
+Change history of one row & 145 ms & 0.37 ms & 570,710 $\rightarrow$ 6 & index \code{(table\_name, row\_pk)}\\
+Flex checker by name (web) & 2,494 ms & 2.2 ms & 3,353,131 $\rightarrow$ 335 & \code{sp\_flex\_lookup}, name-prefix index\\
+Home page campaign list (web) & 4,713 ms & 465 ms & 7.76M $\rightarrow$ 1.17M & \code{donations} column in the view\\
+Rankings for a year & 5,852 ms & 3,111 ms & 5.51M $\rightarrow$ 3.84M & sargable date range, aggregate first\\
+Red-flag detection & 7,729 ms & 5,424 ms & 7.22M $\rightarrow$ 6.16M & covering index, detector rewrite\\
+Audit log of one year & 71.8 ms & 65.2 ms & 303,252 $\rightarrow$ 100,931 & one partition per year\\
+Write cost, 10,000 inserts & \multicolumn{2}{r}{20,407 $\rightarrow$ 19,824 rows/s} & $-3$\% & the covering index\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{What changed and why.}
+\begin{itemize}
+\item \textbf{Covering index} \code{(account\_id, occurred\_at, txn\_id, direction, txn\_type, amount)}: the statement
+  page reads 20 rows straight from the index in \code{ORDER BY occurred\_at, txn\_id} order, and the balance views sum
+  per account without touching the table. \code{txn\_id} must come right after \code{occurred\_at}; in another position
+  the newest-20 query had to sort again and became slower.
+\item \textbf{View rewrite}: the statement view joined whole-table \code{GROUP BY} derived tables, which MySQL
+  materialized in full for a 20-row page. Scalar subqueries were worse (they make the view unmergeable). A
+  \code{LATERAL} derived table, wrapped in \code{IF(txn\_type = 'OUTFLOW', \ldots)}, keeps the view mergeable and
+  skips non-outflows; a checksum over 1M rows proves the output is identical.
+\item \textbf{Sargable predicates}: \code{YEAR(col) = y} became a date range, which also lets MySQL prune partitions;
+  aggregating before joining cut the rankings by half.
+\item \textbf{Partitioning}: \code{audit\_log} and the summary table are partitioned \code{RANGE (YEAR(\ldots))}. Core
+  tables are not, because InnoDB partitioned tables cannot have foreign keys (D-012).
+\item \textbf{Rejected}: an index on \code{(txn\_type, \ldots)} made the donor ranking 2$\times$ slower and was dropped;
+  a full-text index for substring name search was not worth it for a lookup that confirms one named donation.
+\end{itemize}
+The web application was then changed to use the tuned objects (rows marked ``web''). One change is visible: the
+flex checker matches the \emph{start} of a name (\code{nguyen van} finds \emph{Nguyễn Văn An}) or an exact reference
+code, needs at least 2 characters and returns at most 50 matches. Every plan and timing is in \code{db/perf/results/};
+the benchmark is reproducible with \code{db/perf/run\_all.sh} (\code{docs/design/performance.md}).
+
+% ───────────────────────────── 7 ─────────────────────────────
+\section{Web application}
+
+The interface is in Vietnamese and runs at \url{http://127.0.0.1:5000/} after \code{python -m web.demo}. Every request
+connects as the MySQL user of the visitor's role; every write calls a stored procedure.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}L{25mm}Y@{}}\toprule
+\textbf{Requirement} & \textbf{Pages and procedures}\\\midrule
+CRUD & organizations and members, campaigns (create, edit, activate, extend, close, cancel, delete draft), projects and budgets, outflow allocations and evidence, users and thresholds (admin), KYC requests, campaign proposals\\
+Analytics & campaign list with received / spent / held; running balance; budget vs.\ actual; owner retention; rankings\\
+Reporting & daily / monthly / yearly in-out totals with roll-up; public statement with CSV export; donation trace\\
+Authentication & register, log in, remember me, log out; role-based menus; CSRF; account lock\\
+Transparency & flex checker, public campaign history (extensions, budget changes), open flags\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\input{web-figures}
+
+% ───────────────────────────── 8 ─────────────────────────────
+\section{Testing}
+
+All suites run on a fresh build of the schema and sample data (commands in \code{README.md}).
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}L{55mm}R{12mm}Y@{}}\toprule
+\textbf{Suite} & \textbf{Cases} & \textbf{What it proves}\\\midrule
+\code{tests/sql/test\_constraints.sql} & 93 & every PK/FK/UNIQUE/CHECK rejects bad rows (expected error numbers), inside a rolled-back transaction\\
+\code{test\_seed.sql}, \code{test\_sample\_money.sql} & & the sample scenarios hold: balances, matches, transfers, refunds\\
+\code{test\_flags.sql} & & each red flag on its campaign, none on the healthy one, no duplicates, re-raise window\\
+\code{test\_procedures.sql}, \code{test\_triggers.sql} & & workflow rules and error messages; immutability and append-only\\
+\code{test\_views\_analytics.sql}, \code{test\_performance.sql} & & view values against base tables; tuned objects keep their meaning\\
+\code{test\_web\_management.sql} & 29 & proposal review, reviewer tracking, rejection CHECKs, visibility view\\
+\textbf{All SQL suites} (\code{run\_all.sql}) & \textbf{347} & \textbf{347 PASS, 0 FAIL}\\\midrule
+\code{tests/security/test\_privileges.py} & 30 & each MySQL user can do exactly what its role allows: 30/30\\
+\code{tests/security/test\_sqli.py} & 15 & no dynamic SQL in procedures, no SQL built from strings in the web code, injection inputs rejected or matched literally: 15/15\\
+\code{tests/perf/test\_flex\_lookup.py} & 8 & flex checker as \code{web\_public}: prefix, ref code, anonymity, wildcards: 8/8\\
+Web unit tests (\code{tests/test\_web\_*.py}) & 12 & login, sessions, CSRF, webhook signature, with mocked data: OK\\
+Web end-to-end (\code{tests/web/}) & 7 & a temporary MySQL server, the real app and a signed webhook: every role's reads and writes, duplicate notifications, refunds, evidence, transfers, reports, flag resolution, lockout: OK\\
+Concurrency demos (\code{tests/concurrency/}) & 7 & the races of \S4 and their fixes\\\bottomrule
+\end{tabularx}
+\end{center}
+
+Each SQL test prints one line, for example:
+\begin{Verbatim}[fontsize=\footnotesize,frame=single,framerule=0.3pt,rulecolor=\color{black!25}]
+PASS  BR-09 collect_start <= collect_end
+PASS  flags: campaign 3 REPEATED_EXTENSION (4 extensions > extension_max_count)
+PASS  web: a decided proposal cannot be reviewed again (C-18)
+PASS  perf: v_public_statement has one row per bank transaction
+\end{Verbatim}
+
+% ───────────────────────────── 9 ─────────────────────────────
+\section{Team, process and documentation}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}L{35mm}Y@{}}\toprule
+\textbf{Member} & \textbf{Responsibilities}\\\midrule
+Do Chi Hai (A) & requirements, ERD, normalization, DDL, concurrency design, sample data, red-flag detection, performance tuning, design document, final integration\\
+Pham Duy Phat (B) & interface contract, stored procedures, triggers, roles and grants, encryption, views and analytics\\
+Nguyen Vu Nhat Minh (C) & Flask application, authentication and role-based access, CRUD pages, VietQR and mock bank, dashboards, admin and auditor pages, end-to-end tests, demo\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{Process.} One branch and pull request per task (\code{<type>/<task-id>-<desc>}), reviewed by the member who
+depends on it; design changes need a recorded decision in \code{DECISION.md} approved by all three members. The
+commit history on GitHub shows the development from the topic (13 December) to this submission.
+
+\textbf{Documentation in the repository.}
+\begin{itemize}
+\item \code{README.md}: overview and step-by-step setup with the sample data;
+\item \code{docs/report/design-report.pdf}: design document, generated from the repository;
+\item \code{docs/design/}: requirements, ERD, data dictionary, normalization, concurrency, security, performance,
+  interface contract;
+\item \code{docs/demo-script.md}: live demo walkthrough; \code{DECISION.md}: 42 design decisions.
+\end{itemize}
+
+\textbf{Limitations and future work.} The bank feed is simulated (a signed mock webhook); a real deployment would use
+a bank's notification service. Passwords use salted SHA-256 inside MySQL; an application-side slow hash (bcrypt or
+Argon2) would be stronger. Evidence is a link, not a stored file, and delivery of goods is not verified. The flex
+checker matches name prefixes only. Yearly partitions need a new partition before each year starts.
+
+\end{document}

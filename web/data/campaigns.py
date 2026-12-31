@@ -79,15 +79,11 @@ def list_campaigns():
                    (b.status IN ('ACTIVE', 'CLOSED') AND b.collect_start <= CURDATE()) AS has_opened,
                    DATE_FORMAT(b.collect_start, '%Y-%m-%d') AS start_date,
                    DATE_FORMAT(b.collect_end, '%d/%m/%Y') AS deadline,
-                   b.target_amount AS target, COALESCE(d.donations, 0) AS donations,
+                   b.target_amount AS target, b.donations,
                    b.received AS incoming, b.total_out AS outgoing, b.held AS balance,
                    b.owner_type, b.bank_bin, b.account_number, b.holder_name,
                    b.extension_count, b.open_flag_count, b.disbursed, b.refunded, b.disburse_deadline
-            FROM v_campaign_balance b
-            LEFT JOIN (SELECT campaign_id, SUM(amount) AS donations
-                       FROM v_public_statement
-                       WHERE txn_type IN ('DONATION', 'ANONYMOUS_IN')
-                       GROUP BY campaign_id) d ON d.campaign_id = b.campaign_id
+            FROM v_campaign_balance b  -- donations is a column of the view (A6): no second pass over the ledger
             WHERE b.status <> 'DRAFT' AND b.is_account_verified
             ORDER BY collecting DESC, b.campaign_id
         """)
@@ -108,7 +104,7 @@ def statement(campaign_id, page, kind=None, start=None, end=None, txn=None, *, d
                    s.txn_id, s.txn_type, s.direction, s.amount, s.donor_display AS donor,
                    s.is_fully_explained, s.allocated_amount, s.evidence_count
             FROM v_public_statement s
-            JOIN v_campaign_balance b ON b.campaign_id = s.campaign_id
+            JOIN v_campaign_visibility b ON b.campaign_id = s.campaign_id  -- status only; no balance sums (S2)
             WHERE s.campaign_id = %s AND b.status <> 'DRAFT' AND b.is_account_verified
               AND (%s IS NULL OR s.txn_type = %s)
               AND (%s IS NULL OR s.occurred_at >= %s)

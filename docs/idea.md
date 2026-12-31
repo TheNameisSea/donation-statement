@@ -156,7 +156,7 @@ Only the system role (`USER`, `AUDITOR`, `ADMIN`) is stored, one per account (D-
 
 | Requirement | Where |
 |---|---|
-| ERD ≥ 4 entities, 3NF | 19 tables; party specialization with composite FK; derived values not stored ([`design/erd.md`](design/erd.md)) |
+| ERD ≥ 4 entities, 3NF | 20 tables; party specialization with composite FK; derived values not stored ([`design/erd.md`](design/erd.md)) |
 | ≥ 2 stored procedures | `sp_create_payment_intent`, `sp_ingest_bank_event`, `sp_allocate_outflow`, `sp_revise_budget`, `sp_extend_period`, … |
 | ≥ 1 trigger | Block changes to bank facts; refund cap; allocation total; audit log |
 | ≥ 1 view | Public statement, flex-checker, retention, budget-vs-actual views |

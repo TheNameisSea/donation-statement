@@ -74,6 +74,7 @@ SOURCE db/triggers/trg_audit_log.sql;
 
 -- [B] views (v_*.sql)
 SOURCE db/views/v_campaign_balance.sql;
+SOURCE db/views/v_campaign_visibility.sql;   -- S2
 SOURCE db/views/v_public_statement.sql;
 SOURCE db/views/v_outflow_status.sql;
 SOURCE db/views/v_flex_lookup.sql;

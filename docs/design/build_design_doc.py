@@ -3,10 +3,13 @@
     python docs/design/build_design_doc.py          -> docs/design/design-document.md
     python docs/design/build_design_doc.py --pdf    -> also docs/design/design-document.pdf (needs `pip install markdown`
                                                        and Microsoft Edge or Google Chrome for headless printing)
+    python docs/design/build_design_doc.py --tex    -> also docs/report/design-report.tex and, with Tectonic on PATH
+                                                       or in TECTONIC, design-report.pdf (Edge/Chrome renders the Gantt)
 
 The prose lives in design-document.src.md. Requirements, business rules, the entity catalog, the key/index tables,
-the decision list, the task table and the DDL are copied from their source files at build time, so the document
-always matches the repository.
+the decision list, the task table, the DDL (tables, indexes, views, the reporting table) and the normalization proof
+are copied from their source files at build time, and the Gantt chart is re-rendered (render_gantt.py), so the
+document always matches the repository.
 """
 import datetime
 import os
@@ -83,6 +86,24 @@ def tasks_table(text):
     return body.split("**Workload check")[0].strip()
 
 
+def views_ddl():
+    """Every view file, in the order db/build.sql loads them."""
+    build = read("db", "build.sql")
+    files = re.findall(r"^SOURCE (db/views/\S+\.sql);", build, re.M)
+    return "\n\n".join(read(*f.split("/")).strip() for f in files), files
+
+
+def report_table_ddl():
+    """The event-refreshed reporting table (B4), cut out of its event file."""
+    text = read("db", "events", "ev_refresh_reports.sql")
+    # up to the first ";" after ENGINE: since A6 the table is partitioned by year (PARTITION BY ... ;)
+    return re.search(r"CREATE TABLE IF NOT EXISTS report_daily_campaign \(.*?\) ENGINE = InnoDB.*?;", text, re.S).group(0)
+
+
+def sql_block(title, sql):
+    return f"### {title}\n\n```sql\n{sql.strip()}\n```"
+
+
 def version():
     try:
         sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
@@ -97,7 +118,12 @@ def build_markdown():
     req = read("docs", "design", "requirements.md")
     erd = read("docs", "design", "erd.md")
     ddl = read("db", "schema", "01_tables.sql")
+    req_ddl = read("db", "schema", "03_campaign_request.sql")
     idx = read("db", "schema", "02_indexes.sql")
+    views, view_files = views_ddl()
+    sys.path.insert(0, HERE)
+    import render_gantt
+    render_gantt.main()
     parts = {
         "VERSION": version(),
         "SCOPE": section(req, r"^1\. Scope", shift=1),
@@ -106,11 +132,18 @@ def build_markdown():
         "BR": section(req, r"^4\. Business rules", shift=1),
         "ASSUMPTIONS": section(req, r"^5\. Assumptions", shift=1),
         "ENTITY_CATALOG": section(erd, r"^2\. Entity catalog", shift=1),
-        "KEYS": keys_table(ddl, idx),
+        "KEYS": keys_table(ddl + "\n" + req_ddl, idx),
         "DECISIONS": decisions_table(read("DECISION.md")),
         "TASKS": tasks_table(read("docs", "guide", "README.md")),
-        "DDL": "### A.1 `db/schema/01_tables.sql`\n\n```sql\n" + ddl.strip() + "\n```\n\n"
-               "### A.2 `db/schema/02_indexes.sql`\n\n```sql\n" + idx.strip() + "\n```",
+        "DDL": "\n\n".join([
+            sql_block("A.1 Tables: `db/schema/01_tables.sql`", ddl),
+            sql_block("A.2 Campaign proposals (D-040): `db/schema/03_campaign_request.sql`", req_ddl),
+            sql_block("A.3 Secondary indexes: `db/schema/02_indexes.sql`", idx),
+            sql_block("A.4 Reporting summary table (B4): from `db/events/ev_refresh_reports.sql`", report_table_ddl()),
+            sql_block(f"A.5 Views ({views.count('CREATE OR REPLACE VIEW')}): `"
+                      + "`, `".join(f.split("/")[-1] for f in view_files) + "`", views),
+        ]),
+        "NORMALIZATION": section(read("docs", "design", "normalization.md"), r"^Normalization", shift=1),
     }
     for k, v in parts.items():
         src = src.replace("{{" + k + "}}", v)
@@ -201,8 +234,61 @@ def build_pdf(md_text):
     return pdf
 
 
+def svg_to_png(svg, png, width, height):
+    """Screenshot an SVG with the headless browser (LaTeX cannot include SVG)."""
+    subprocess.run([find_browser(), "--headless=new", "--disable-gpu", "--hide-scrollbars",
+                    "--force-device-scale-factor=2", f"--window-size={width},{height}", f"--screenshot={png}",
+                    "file:///" + svg.replace("\\", "/")], check=True, capture_output=True)
+
+
+def build_tex(md_text):
+    """docs/report/design-report.tex (+ .pdf with Tectonic): the same content typeset with LaTeX."""
+    sys.path.insert(0, os.path.join(ROOT, "docs", "report"))
+    import md2tex
+    svg = os.path.join(HERE, "gantt.svg")
+    w, h = map(int, re.search(r'width="(\d+)" height="(\d+)"', read("docs", "design", "gantt.svg")).groups())
+    svg_to_png(svg, os.path.join(HERE, "gantt.png"), w, h)
+    # the title page carries the title, members and repository; the body starts at the generation note
+    body_md = md_text[md_text.index("> This document is generated"):]
+    body = md2tex.convert(body_md, images={"erd.png": ("erd.png", "wide"), "gantt.svg": ("gantt.png", "normal")})
+    tex = md2tex.PREAMBLE + r"""\graphicspath{{../design/}}
+\hypersetup{pdftitle={Donation Statement - Design Document},pdfauthor={Do Chi Hai, Pham Duy Phat, Nguyen Vu Nhat Minh}}
+\begin{document}
+\begin{titlepage}\centering
+\vspace*{35mm}
+{\Huge\bfseries Donation Statement\par}\vspace{4mm}
+{\Large Charity cash-flow transparency platform\par}\vspace{2mm}
+{\Large Design Document\par}\vspace{14mm}
+{\large COMP3030 Database Systems --- Final Group Project, Fall 2026\par}\vspace{12mm}
+\begin{tabular}{lll}\toprule
+\textbf{Member} & \textbf{Role} & \textbf{GitHub}\\\midrule
+Do Chi Hai & Database Architect & TheNameisSea\\
+Pham Duy Phat & DB Logic \& Security & phamduyphat\\
+Nguyen Vu Nhat Minh & Web \& Integration & garan1610\\\bottomrule
+\end{tabular}\par\vspace{12mm}
+\url{https://github.com/TheNameisSea/donation-statement}\par\vspace{4mm}
+{\small Version """ + md2tex.esc(version()) + r"""\par}
+\vfill
+{\small Generated from the repository by \texttt{docs/design/build\_design\_doc.py --tex}\par}
+\end{titlepage}
+{\setlength{\parskip}{1pt}\tableofcontents}
+\vspace{6mm}
+""" + body + "\n\\end{document}\n"
+    out = os.path.join(ROOT, "docs", "report", "design-report.tex")
+    with open(out, "w", encoding="utf-8", newline="\n") as f:
+        f.write(tex)
+    tectonic = os.environ.get("TECTONIC") or shutil.which("tectonic")
+    if not tectonic:
+        print("Tectonic not found (set TECTONIC=path); wrote the .tex only")
+        return out
+    subprocess.run([tectonic, "-X", "compile", "design-report.tex"], cwd=os.path.dirname(out), check=True)
+    return out[:-4] + ".pdf"
+
+
 if __name__ == "__main__":
     out, md_text = build_markdown()
     print("wrote", out)
     if "--pdf" in sys.argv:
         print("wrote", build_pdf(md_text))
+    if "--tex" in sys.argv:
+        print("wrote", build_tex(md_text))

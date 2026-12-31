@@ -146,7 +146,8 @@ function adminCampaigns(panel, data) {
     }],
     owner_name:['Chủ quỹ / Người gửi', (name, row) => escapeHtml(name) +
       (row.organization_name ? `<br><small>${escapeHtml(row.organization_name)}</small>` : '')],
-    status:['Trạng thái', (status, row) => statusLabel(status) + reviewReason(row.review_note)],
+    status:['Trạng thái', (status, row) => statusLabel(status) + reviewReason(row.review_note) +
+      (row.reviewer_name ? `<br><small>${escapeHtml(row.reviewer_name)} · ${displayDate(row.reviewed_at)}</small>` : '')],
     bank_status:['Tài khoản ngân hàng', (_, row) => row.request_id ? '—' :
       `${verification(row.is_account_verified,row)}<br><small>${escapeHtml(row.account_number)} · BIN ${escapeHtml(row.bank_bin)}<br>${escapeHtml(row.holder_name)}</small>`],
     held:['Số dư', (amount, row) => row.request_id ? `<small>Mục tiêu</small><br>${money(row.target_amount)}` : money(amount)]
