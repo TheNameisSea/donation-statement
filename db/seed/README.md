@@ -9,7 +9,7 @@ purpose. **Never load this into a real deployment.**
 | `01_reference.sql` | Banks (NAPAS BIN) and `system_config` thresholds | yes |
 | `02_sample_entities.sql` | People, organizations, KYC, campaigns, accounts, projects, revisions, extensions (A4 part 1) | yes |
 | `03_sample_money.sql` | 275 bank transactions, 245 payment intents, allocations, evidence, a budget revision and a campaign close (A4 part 2). **Generated** by `tools/gen_sample_money.py` | yes |
-| `generate_bulk.py` + `bulk_load.sql` | ~1M transactions for performance tests (A6) | **no**, run separately |
+| `db/perf/bulk_data.py` (not in this folder) | ~1M transactions for performance tests (A6), see [`performance.md`](../../docs/design/performance.md) | **no**, run separately |
 
 ## Building with encrypted sample IDs
 
