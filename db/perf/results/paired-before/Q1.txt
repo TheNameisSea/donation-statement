@@ -1,0 +1,54 @@
+-- Q1: Public statement, newest 20 rows of the biggest campaign
+-- label: paired-before; median 353.47 ms of 5; rows returned 20; handler reads 400324
+
+SELECT occurred_at, txn_type, direction, amount, donor_display
+        FROM v_public_statement WHERE campaign_id = %(big)s
+        ORDER BY occurred_at DESC, txn_id DESC LIMIT 20
+
+-- EXPLAIN FORMAT=TREE
+-> Limit: 20 row(s)  (cost=218e+12 rows=20)
+    -> Nested loop left join  (cost=218e+12 rows=2.18e+15)
+        -> Nested loop left join  (cost=2.84e+9 rows=28.4e+9)
+            -> Nested loop left join  (cost=529241 rows=348966)
+                -> Nested loop left join  (cost=407103 rows=348966)
+                    -> Nested loop left join  (cost=284965 rows=348966)
+                        -> Nested loop left join  (cost=162827 rows=348966)
+                            -> Sort: occurred_at DESC, txn_id DESC, limit input to 20 row(s) per chunk  (cost=40689 rows=348966)
+                                -> Index lookup on bt using uq_bank_transaction_idempotent (account_id='369')  (cost=40689 rows=348966)
+                            -> Single-row covering index lookup on cp_mba using PRIMARY (account_id=bt.counterparty_account_id)  (cost=0.25 rows=1)
+                        -> Single-row index lookup on pi using PRIMARY (intent_id=bt.intent_id)  (cost=0.25 rows=1)
+                    -> Single-row index lookup on ua using PRIMARY (user_id=pi.donor_user_id)  (cost=0.25 rows=1)
+                -> Single-row index lookup on dp using PRIMARY (party_id=ua.person_party_id)  (cost=0.25 rows=1)
+            -> Index lookup on al using <auto_key0> (txn_id=bt.txn_id)  (cost=38319..38321 rows=10)
+                -> Materialize  (cost=38318..38318 rows=81360)
+                    -> Group aggregate: sum(outflow_allocation.amount)  (cost=30182 rows=81360)
+                        -> Index scan on outflow_allocation using fk_outflow_allocation_txn  (cost=15175 rows=150071)
+        -> Index lookup on ev using <auto_key0> (txn_id=bt.txn_id)  (cost=23129..23131 rows=10)
+            -> Materialize  (cost=23129..23129 rows=76695)
+                -> Group aggregate: count(0)  (cost=15459 rows=76695)
+                    -> Index scan on evidence using fk_evidence_txn  (cost=7790 rows=76695)
+
+
+-- EXPLAIN ANALYZE
+-> Limit: 20 row(s)  (cost=218e+12 rows=20) (actual time=365..365 rows=20 loops=1)
+    -> Nested loop left join  (cost=218e+12 rows=2.18e+15) (actual time=365..365 rows=20 loops=1)
+        -> Nested loop left join  (cost=2.84e+9 rows=28.4e+9) (actual time=310..310 rows=20 loops=1)
+            -> Nested loop left join  (cost=529241 rows=348966) (actual time=161..161 rows=20 loops=1)
+                -> Nested loop left join  (cost=407103 rows=348966) (actual time=161..161 rows=20 loops=1)
+                    -> Nested loop left join  (cost=284965 rows=348966) (actual time=161..161 rows=20 loops=1)
+                        -> Nested loop left join  (cost=162827 rows=348966) (actual time=161..161 rows=20 loops=1)
+                            -> Sort: occurred_at DESC, txn_id DESC, limit input to 20 row(s) per chunk  (cost=40689 rows=348966) (actual time=161..161 rows=20 loops=1)
+                                -> Index lookup on bt using uq_bank_transaction_idempotent (account_id='369')  (cost=40689 rows=348966) (actual time=0.0583..142 rows=172774 loops=1)
+                            -> Single-row covering index lookup on cp_mba using PRIMARY (account_id=bt.counterparty_account_id)  (cost=0.25 rows=1) (actual time=420e-6..420e-6 rows=0 loops=20)
+                        -> Single-row index lookup on pi using PRIMARY (intent_id=bt.intent_id)  (cost=0.25 rows=1) (actual time=0.00148..0.0015 rows=0.55 loops=20)
+                    -> Single-row index lookup on ua using PRIMARY (user_id=pi.donor_user_id)  (cost=0.25 rows=1) (actual time=925e-6..930e-6 rows=0.55 loops=20)
+                -> Single-row index lookup on dp using PRIMARY (party_id=ua.person_party_id)  (cost=0.25 rows=1) (actual time=920e-6..925e-6 rows=0.55 loops=20)
+            -> Index lookup on al using <auto_key0> (txn_id=bt.txn_id)  (cost=38319..38321 rows=10) (actual time=7.44..7.44 rows=0.15 loops=20)
+                -> Materialize  (cost=38318..38318 rows=81360) (actual time=149..149 rows=81144 loops=1)
+                    -> Group aggregate: sum(outflow_allocation.amount)  (cost=30182 rows=81360) (actual time=1.69..102 rows=81144 loops=1)
+                        -> Index scan on outflow_allocation using fk_outflow_allocation_txn  (cost=15175 rows=150071) (actual time=1.69..90.2 rows=150495 loops=1)
+        -> Index lookup on ev using <auto_key0> (txn_id=bt.txn_id)  (cost=23129..23131 rows=10) (actual time=2.75..2.75 rows=0.15 loops=20)
+            -> Materialize  (cost=23129..23129 rows=76695) (actual time=54.9..54.9 rows=76963 loops=1)
+                -> Group aggregate: count(0)  (cost=15459 rows=76695) (actual time=0.411..12.8 rows=76963 loops=1)
+                    -> Covering index scan on evidence using fk_evidence_txn  (cost=7790 rows=76695) (actual time=0.409..8.14 rows=76970 loops=1)
+

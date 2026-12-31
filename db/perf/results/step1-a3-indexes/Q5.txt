@@ -1,0 +1,81 @@
+-- Q5: Campaign list with balances (v_campaign_balance, the home page)
+-- label: step1-a3-indexes; median 1104.39 ms of 5; rows returned 20; handler reads 1170538
+
+SELECT campaign_id, title, status, received, total_out, held
+        FROM v_campaign_balance WHERE status = 'ACTIVE' ORDER BY held DESC LIMIT 20
+
+-- EXPLAIN FORMAT=TREE
+-> Limit: 20 row(s)
+    -> Sort: held DESC, limit input to 20 row(s) per chunk
+        -> Stream results  (cost=1.25e+9 rows=0)
+            -> Nested loop left join  (cost=1.25e+9 rows=0)
+                -> Left hash join (ext.campaign_id = c.campaign_id)  (cost=872907 rows=0)
+                    -> Nested loop left join  (cost=24.7e+6 rows=0)
+                        -> Nested loop left join  (cost=276934 rows=255500)
+                            -> Nested loop inner join  (cost=411 rows=511)
+                                -> Nested loop inner join  (cost=232 rows=511)
+                                    -> Filter: (c.`status` = 'ACTIVE')  (cost=53.1 rows=511)
+                                        -> Table scan on c  (cost=53.1 rows=514)
+                                    -> Single-row covering index lookup on mba using uq_monitored_bank_account_campaign (campaign_id=c.campaign_id)  (cost=0.25 rows=1)
+                                -> Single-row covering index lookup on p using PRIMARY (party_id=c.owner_party_id)  (cost=0.25 rows=1)
+                            -> Index lookup on tx using <auto_key0> (account_id=mba.account_id)  (cost=203939..204430 rows=1965)
+                                -> Materialize  (cost=203938..203938 rows=500)
+                                    -> Group aggregate: sum((case when (bank_transaction.direction = 'IN') then bank_transaction.amount else 0 end)), sum((case when (bank_transaction.direction = 'OUT') then bank_transaction.amount else 0 end))  (cost=203888 rows=500)
+                                        -> Index scan on bank_transaction using uq_bank_transaction_idempotent  (cost=102910 rows=1.01e+6)
+                        -> Index lookup on rf using <auto_key0> (account_id=mba.account_id)  (cost=0.25..24.3 rows=97.3)
+                            -> Materialize  (cost=0..0 rows=0)
+                                -> Table scan on <temporary>
+                                    -> Aggregate using temporary table
+                                        -> Nested loop inner join  (cost=32684 rows=50024)
+                                            -> Filter: (oa.purpose = 'REFUND')  (cost=15175 rows=50024)
+                                                -> Table scan on oa  (cost=15175 rows=150071)
+                                            -> Single-row index lookup on bt using PRIMARY (txn_id=oa.txn_id)  (cost=0.25 rows=1)
+                    -> Hash
+                        -> Table scan on ext  (cost=2.6..4 rows=2.24)
+                            -> Materialize  (cost=1.47..1.47 rows=2.24)
+                                -> Group aggregate: count(0)  (cost=1.25 rows=2.24)
+                                    -> Index scan on campaign_period_history using fk_campaign_period_history_campaign  (cost=0.75 rows=5)
+                -> Index lookup on fl using <auto_key0> (campaign_id=c.campaign_id)  (cost=85.1..87.4 rows=10.2)
+                    -> Materialize  (cost=84.9..84.9 rows=165)
+                        -> Group aggregate: count(0)  (cost=68.4 rows=165)
+                            -> Filter: ((flag.`status` = 'OPEN') and (flag.campaign_id is not null))  (cost=51.9 rows=165)
+                                -> Index scan on flag using fk_flag_campaign  (cost=51.9 rows=496)
+
+
+-- EXPLAIN ANALYZE
+-> Limit: 20 row(s)  (actual time=1069..1069 rows=20 loops=1)
+    -> Sort: v_campaign_balance.held DESC, limit input to 20 row(s) per chunk  (actual time=1069..1069 rows=20 loops=1)
+        -> Stream results  (cost=1.25e+9 rows=0) (actual time=1066..1069 rows=511 loops=1)
+            -> Nested loop left join  (cost=1.25e+9 rows=0) (actual time=1066..1068 rows=511 loops=1)
+                -> Left hash join (ext.campaign_id = c.campaign_id)  (cost=872907 rows=0) (actual time=1065..1067 rows=511 loops=1)
+                    -> Nested loop left join  (cost=24.7e+6 rows=0) (actual time=1065..1067 rows=511 loops=1)
+                        -> Nested loop left join  (cost=276934 rows=255500) (actual time=1037..1038 rows=511 loops=1)
+                            -> Nested loop inner join  (cost=411 rows=511) (actual time=0.024..1.02 rows=511 loops=1)
+                                -> Nested loop inner join  (cost=232 rows=511) (actual time=0.0215..0.716 rows=511 loops=1)
+                                    -> Filter: (c.`status` = 'ACTIVE')  (cost=53.1 rows=511) (actual time=0.015..0.181 rows=511 loops=1)
+                                        -> Table scan on c  (cost=53.1 rows=514) (actual time=0.0141..0.134 rows=514 loops=1)
+                                    -> Single-row covering index lookup on mba using uq_monitored_bank_account_campaign (campaign_id=c.campaign_id)  (cost=0.25 rows=1) (actual time=913e-6..930e-6 rows=1 loops=511)
+                                -> Single-row covering index lookup on p using PRIMARY (party_id=c.owner_party_id)  (cost=0.25 rows=1) (actual time=483e-6..499e-6 rows=1 loops=511)
+                            -> Index lookup on tx using <auto_key0> (account_id=mba.account_id)  (cost=203939..204430 rows=1965) (actual time=2.03..2.03 rows=1 loops=511)
+                                -> Materialize  (cost=203938..203938 rows=500) (actual time=1037..1037 rows=512 loops=1)
+                                    -> Group aggregate: sum((case when (bank_transaction.direction = 'IN') then bank_transaction.amount else 0 end)), sum((case when (bank_transaction.direction = 'OUT') then bank_transaction.amount else 0 end))  (cost=203888 rows=500) (actual time=0.534..1036 rows=512 loops=1)
+                                        -> Index scan on bank_transaction using uq_bank_transaction_idempotent  (cost=102910 rows=1.01e+6) (actual time=0.522..914 rows=1.02e+6 loops=1)
+                        -> Index lookup on rf using <auto_key0> (account_id=mba.account_id)  (cost=0.25..24.3 rows=97.3) (actual time=0.0557..0.0557 rows=0.00196 loops=511)
+                            -> Materialize  (cost=0..0 rows=0) (actual time=28.4..28.4 rows=1 loops=1)
+                                -> Table scan on <temporary>  (actual time=28.4..28.4 rows=1 loops=1)
+                                    -> Aggregate using temporary table  (actual time=28.4..28.4 rows=1 loops=1)
+                                        -> Nested loop inner join  (cost=32684 rows=50024) (actual time=0.302..28.4 rows=2 loops=1)
+                                            -> Filter: (oa.purpose = 'REFUND')  (cost=15175 rows=50024) (actual time=0.296..28.3 rows=2 loops=1)
+                                                -> Table scan on oa  (cost=15175 rows=150071) (actual time=0.293..23.2 rows=150495 loops=1)
+                                            -> Single-row index lookup on bt using PRIMARY (txn_id=oa.txn_id)  (cost=0.25 rows=1) (actual time=0.0036..0.00365 rows=1 loops=2)
+                    -> Hash
+                        -> Table scan on ext  (cost=2.6..4 rows=2.24) (actual time=0.0215..0.0218 rows=2 loops=1)
+                            -> Materialize  (cost=1.47..1.47 rows=2.24) (actual time=0.021..0.021 rows=2 loops=1)
+                                -> Group aggregate: count(0)  (cost=1.25 rows=2.24) (actual time=0.0133..0.0152 rows=2 loops=1)
+                                    -> Covering index scan on campaign_period_history using fk_campaign_period_history_campaign  (cost=0.75 rows=5) (actual time=0.0108..0.0128 rows=5 loops=1)
+                -> Index lookup on fl using <auto_key0> (campaign_id=c.campaign_id)  (cost=85.1..87.4 rows=10.2) (actual time=0.00229..0.00238 rows=0.967 loops=511)
+                    -> Materialize  (cost=84.9..84.9 rows=165) (actual time=0.998..0.998 rows=495 loops=1)
+                        -> Group aggregate: count(0)  (cost=68.4 rows=165) (actual time=0.103..0.839 rows=495 loops=1)
+                            -> Filter: ((flag.`status` = 'OPEN') and (flag.campaign_id is not null))  (cost=51.9 rows=165) (actual time=0.0991..0.802 rows=495 loops=1)
+                                -> Index scan on flag using fk_flag_campaign  (cost=51.9 rows=496) (actual time=0.096..0.76 rows=496 loops=1)
+

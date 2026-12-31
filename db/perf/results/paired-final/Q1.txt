@@ -1,0 +1,54 @@
+-- Q1: Public statement, newest 20 rows of the biggest campaign
+-- label: paired-final; median 1.37 ms of 5; rows returned 20; handler reads 109
+
+SELECT occurred_at, txn_type, direction, amount, donor_display
+        FROM v_public_statement WHERE campaign_id = %(big)s
+        ORDER BY occurred_at DESC, txn_id DESC LIMIT 20
+
+-- EXPLAIN FORMAT=TREE
+-> Limit: 20 row(s)  (cost=1.44e+6 rows=20)
+    -> Nested loop inner join  (cost=1.44e+6 rows=346612)
+        -> Nested loop left join  (cost=525710 rows=346612)
+            -> Nested loop left join  (cost=404396 rows=346612)
+                -> Nested loop left join  (cost=283082 rows=346612)
+                    -> Nested loop left join  (cost=161768 rows=346612)
+                        -> Invalidate materialized tables (row from bt)  (cost=40453 rows=346612)
+                            -> Index lookup on bt using idx_bank_transaction_account_occurred (account_id='369') (reverse)  (cost=40453 rows=346612)
+                        -> Single-row covering index lookup on cp_mba using PRIMARY (account_id=bt.counterparty_account_id)  (cost=0.25 rows=1)
+                    -> Single-row index lookup on pi using PRIMARY (intent_id=bt.intent_id)  (cost=0.25 rows=1)
+                -> Single-row index lookup on ua using PRIMARY (user_id=pi.donor_user_id)  (cost=0.25 rows=1)
+            -> Single-row index lookup on dp using PRIMARY (party_id=ua.person_party_id)  (cost=0.25 rows=1)
+        -> Table scan on al  (cost=2.61..2.61 rows=1)
+            -> Materialize (invalidate on row from bt)  (cost=0.1..0.1 rows=1)
+                -> Rows fetched before execution  (cost=0..0 rows=1)
+                -> Select #5 (subquery in projection; dependent)
+                    -> Aggregate: sum(oa.amount)  (cost=0.83 rows=1)
+                        -> Index lookup on oa using fk_outflow_allocation_txn (txn_id=bt.txn_id)  (cost=0.646 rows=1.84)
+                -> Select #4 (subquery in projection; dependent)
+                    -> Aggregate: count(0)  (cost=0.45 rows=1)
+                        -> Covering index lookup on e using fk_evidence_txn (txn_id=bt.txn_id)  (cost=0.35 rows=1)
+
+
+-- EXPLAIN ANALYZE
+-> Limit: 20 row(s)  (cost=1.44e+6 rows=20) (actual time=0.139..0.273 rows=20 loops=1)
+    -> Nested loop inner join  (cost=1.44e+6 rows=346612) (actual time=0.138..0.271 rows=20 loops=1)
+        -> Nested loop left join  (cost=525710 rows=346612) (actual time=0.0911..0.168 rows=20 loops=1)
+            -> Nested loop left join  (cost=404396 rows=346612) (actual time=0.0899..0.147 rows=20 loops=1)
+                -> Nested loop left join  (cost=283082 rows=346612) (actual time=0.0884..0.124 rows=20 loops=1)
+                    -> Nested loop left join  (cost=161768 rows=346612) (actual time=0.0871..0.0988 rows=20 loops=1)
+                        -> Invalidate materialized tables (row from bt)  (cost=40453 rows=346612) (actual time=0.0843..0.0914 rows=20 loops=1)
+                            -> Index lookup on bt using idx_bank_transaction_account_occurred (account_id='369') (reverse)  (cost=40453 rows=346612) (actual time=0.0839..0.0896 rows=20 loops=1)
+                        -> Single-row covering index lookup on cp_mba using PRIMARY (account_id=bt.counterparty_account_id)  (cost=0.25 rows=1) (actual time=205e-6..205e-6 rows=0 loops=20)
+                    -> Single-row index lookup on pi using PRIMARY (intent_id=bt.intent_id)  (cost=0.25 rows=1) (actual time=0.00109..0.0011 rows=0.55 loops=20)
+                -> Single-row index lookup on ua using PRIMARY (user_id=pi.donor_user_id)  (cost=0.25 rows=1) (actual time=0.00102..0.00102 rows=0.55 loops=20)
+            -> Single-row index lookup on dp using PRIMARY (party_id=ua.person_party_id)  (cost=0.25 rows=1) (actual time=905e-6..920e-6 rows=0.55 loops=20)
+        -> Table scan on al  (cost=2.61..2.61 rows=1) (actual time=0.00475..0.00484 rows=1 loops=20)
+            -> Materialize (invalidate on row from bt)  (cost=0.1..0.1 rows=1) (actual time=0.00453..0.00453 rows=1 loops=20)
+                -> Rows fetched before execution  (cost=0..0 rows=1) (actual time=65e-6..85e-6 rows=1 loops=20)
+                -> Select #5 (subquery in projection; dependent)
+                    -> Aggregate: sum(oa.amount)  (cost=0.83 rows=1) (actual time=0.00865..0.00873 rows=1 loops=4)
+                        -> Index lookup on oa using fk_outflow_allocation_txn (txn_id=bt.txn_id)  (cost=0.646 rows=1.84) (actual time=0.00655..0.00723 rows=1.25 loops=4)
+                -> Select #4 (subquery in projection; dependent)
+                    -> Aggregate: count(0)  (cost=0.45 rows=1) (actual time=0.00448..0.00448 rows=1 loops=4)
+                        -> Covering index lookup on e using fk_evidence_txn (txn_id=bt.txn_id)  (cost=0.35 rows=1) (actual time=0.00352..0.00405 rows=0.75 loops=4)
+

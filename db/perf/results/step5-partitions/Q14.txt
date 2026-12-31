@@ -1,0 +1,5 @@
+-- Q14: Flex checker by name prefix or exact ref code (sp_flex_lookup, A6)
+-- label: step5-partitions; median 1.51 ms of 5; rows returned 50; handler reads 335
+
+CALL sp_flex_lookup('Ngô Bảo Linh',)
+

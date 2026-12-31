@@ -1,0 +1,5 @@
+-- Q9: Donation trace from the biggest campaign (recursive CTE, sp_trace_donation)
+-- label: paired-before; median 27.55 ms of 5; rows returned 4; handler reads 41321
+
+CALL sp_trace_donation(369,)
+

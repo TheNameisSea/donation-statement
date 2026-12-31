@@ -1,0 +1,5 @@
+-- Q4: Monthly totals for 2025 from the summary table (sp_report_totals)
+-- label: before; median 20.21 ms of 5; rows returned 14; handler reads 52743
+
+CALL sp_report_totals('MONTHLY', 2025, None)
+

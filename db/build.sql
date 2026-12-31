@@ -58,6 +58,7 @@ SOURCE db/procedures/sp_trace_donation.sql;
 SOURCE db/procedures/sp_report_totals.sql;
 SOURCE db/procedures/sp_campaign_running_balance.sql;
 SOURCE db/procedures/sp_rankings.sql;
+SOURCE db/procedures/sp_flex_lookup.sql;        -- A6
 SOURCE db/procedures/sp_get_my_profile.sql;
 SOURCE db/procedures/sp_detect_flags.sql;      -- A5 red flags
 SOURCE db/procedures/sp_resolve_flag.sql;

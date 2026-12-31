@@ -1,0 +1,17 @@
+-- Q13: Change history of one row (audit log)
+-- label: before; median 137.37 ms of 5; rows returned 1; handler reads 570710
+
+SELECT changed_at, action, db_user FROM audit_log
+        WHERE table_name = 'campaign' AND row_pk = %(row)s ORDER BY changed_at
+
+-- EXPLAIN FORMAT=TREE
+-> Sort: audit_log.changed_at  (cost=57406 rows=556902)
+    -> Filter: ((audit_log.row_pk = '1') and (audit_log.`table_name` = 'campaign'))  (cost=57406 rows=556902)
+        -> Table scan on audit_log  (cost=57406 rows=556902)
+
+
+-- EXPLAIN ANALYZE
+-> Sort: audit_log.changed_at  (cost=57406 rows=556902) (actual time=150..150 rows=1 loops=1)
+    -> Filter: ((audit_log.row_pk = '1') and (audit_log.`table_name` = 'campaign'))  (cost=57406 rows=556902) (actual time=54.2..150 rows=1 loops=1)
+        -> Table scan on audit_log  (cost=57406 rows=556902) (actual time=0.0491..121 rows=570702 loops=1)
+

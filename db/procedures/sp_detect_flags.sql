@@ -82,22 +82,35 @@ BEGIN
             WHERE c.status IN ('ACTIVE', 'CLOSED')
               AND CURDATE() > c.disburse_deadline + INTERVAL v_grace_days DAY
         ),
-        tx AS (
-            SELECT p.owner_party_id, bt.direction, bt.amount,
-                   (bt.txn_type IN ('TRANSFER_IN', 'TRANSFER_OUT')
-                    AND COALESCE(cpc.owner_party_id = p.owner_party_id, FALSE)) AS internal
+        -- A6: totals come from the covering index; internal transfers are read separately through the
+        -- counterparty index (only transfers have counterparty_account_id, chk_bank_transaction_transfer),
+        -- instead of joining every transaction to its counterparty campaign.
+        totals AS (
+            SELECT p.owner_party_id,
+                   SUM(IF(bt.direction = 'IN', bt.amount, 0))                AS total_in,
+                   SUM(IF(bt.direction = 'IN', bt.amount, -bt.amount))       AS total_net
             FROM past p
             JOIN bank_transaction bt ON bt.account_id = p.account_id
-            LEFT JOIN monitored_bank_account cpa ON cpa.account_id = bt.counterparty_account_id
-            LEFT JOIN campaign cpc ON cpc.campaign_id = cpa.campaign_id
+            GROUP BY p.owner_party_id
+        ),
+        internal AS (
+            SELECT p.owner_party_id,
+                   SUM(IF(bt.direction = 'IN', bt.amount, 0))                AS internal_in,
+                   SUM(IF(bt.direction = 'OUT', bt.amount, 0))               AS internal_out
+            FROM bank_transaction bt
+            JOIN past p ON p.account_id = bt.account_id
+            JOIN monitored_bank_account cpa ON cpa.account_id = bt.counterparty_account_id
+            JOIN campaign cpc ON cpc.campaign_id = cpa.campaign_id AND cpc.owner_party_id = p.owner_party_id
+            WHERE bt.counterparty_account_id IS NOT NULL
+            GROUP BY p.owner_party_id
         ),
         per_owner AS (
-            SELECT owner_party_id,
-                   SUM(IF(direction = 'IN' AND NOT internal, amount, 0))                 AS received,
-                   SUM(IF(NOT internal, IF(direction = 'IN', amount, -amount), 0))      AS held_past,
-                   SUM(IF(internal AND direction = 'OUT', amount, 0))                   AS moved_out
-            FROM tx
-            GROUP BY owner_party_id
+            SELECT t.owner_party_id,
+                   t.total_in - COALESCE(i.internal_in, 0)                                       AS received,
+                   t.total_net - COALESCE(i.internal_in, 0) + COALESCE(i.internal_out, 0)         AS held_past,
+                   COALESCE(i.internal_out, 0)                                                   AS moved_out
+            FROM totals t
+            LEFT JOIN internal i ON i.owner_party_id = t.owner_party_id
         ),
         owner_now AS (
             SELECT owner_party_id, SUM(held) AS held_all
@@ -150,6 +163,7 @@ BEGIN
         FROM bank_transaction o
         JOIN monitored_bank_account mba ON mba.account_id = o.account_id
         WHERE o.txn_type = 'TRANSFER_OUT'
+          AND o.counterparty_account_id IS NOT NULL    -- always true for transfers; lets the counterparty index find them (A6)
           AND o.paired_txn_id IS NULL
           AND NOT EXISTS (SELECT 1 FROM bank_transaction i WHERE i.paired_txn_id = o.txn_id)
           AND o.occurred_at < NOW() - INTERVAL v_unpaired_days DAY

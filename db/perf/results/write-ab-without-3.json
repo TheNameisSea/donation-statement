@@ -1,0 +1,19 @@
+{
+  "label": "ab-without-3",
+  "rows": 10000,
+  "median_s": 0.474,
+  "rows_per_s": 21096,
+  "runs_s": [
+    0.471,
+    0.492,
+    0.474
+  ],
+  "indexes": [
+    "fk_bank_transaction_counterparty",
+    "fk_bank_transaction_cp_bank",
+    "PRIMARY",
+    "uq_bank_transaction_idempotent",
+    "uq_bank_transaction_intent",
+    "uq_bank_transaction_pair"
+  ]
+}

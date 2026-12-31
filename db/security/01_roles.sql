@@ -33,6 +33,7 @@ GRANT EXECUTE ON PROCEDURE donation_statement.sp_trace_donation           TO 'r_
 GRANT EXECUTE ON PROCEDURE donation_statement.sp_report_totals            TO 'r_public';
 GRANT EXECUTE ON PROCEDURE donation_statement.sp_campaign_running_balance TO 'r_public';
 GRANT EXECUTE ON PROCEDURE donation_statement.sp_rankings                 TO 'r_public';
+GRANT EXECUTE ON PROCEDURE donation_statement.sp_flex_lookup              TO 'r_public';   -- A6
 
 -- ───────────────────── r_user (logged-in donor / authorized person / org manager) ─────────────────────
 GRANT 'r_public' TO 'r_user';

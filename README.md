@@ -43,7 +43,7 @@ Anyone can open a campaign's statement, look up whether a claimed donation reall
 - **Integrity:** append-only ledger enforced by triggers; full constraint set (PK/FK/UNIQUE/CHECK); idempotent webhook ingestion.
 - **Security:** least-privilege MySQL roles; AES-encrypted sensitive fields (national ID, phone, bank account numbers); hashed passwords; prepared statements only.
 - **Auditability:** trigger-based audit log of every change to mutable data.
-- **Performance:** indexing and partitioning, with before/after evidence on ≥ 1M transactions.
+- **Performance:** indexing and partitioning, with before/after evidence on ≥ 1M transactions ([`docs/design/performance.md`](docs/design/performance.md): e.g. the public statement 353 ms → 1.4 ms, reproducible with `db/perf/`).
 - **Privacy:** only dedicated campaign accounts are monitored; donors may stay anonymous publicly.
 - **Reproducibility:** one script rebuilds the database with sample data from scratch.
 

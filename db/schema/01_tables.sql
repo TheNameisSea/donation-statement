@@ -357,7 +357,8 @@ CREATE TABLE audit_log (
         (action = 'UPDATE' AND old_data IS NOT NULL AND new_data IS NOT NULL) OR
         (action = 'DELETE' AND old_data IS NOT NULL AND new_data IS NULL))
 ) ENGINE = InnoDB
-PARTITION BY RANGE (YEAR(changed_at)) (
+PARTITION BY RANGE (YEAR(changed_at)) (        -- one partition per year; add next year's before it starts (A6)
+    PARTITION p2024 VALUES LESS THAN (2025),
     PARTITION p2025 VALUES LESS THAN (2026),
     PARTITION p2026 VALUES LESS THAN (2027),
     PARTITION p2027 VALUES LESS THAN (2028),

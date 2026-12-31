@@ -1,0 +1,41 @@
+-- Q8: Flex checker by name, as the web app searches (substring, OR ref code)
+-- label: before; median 2032.94 ms of 5; rows returned 80; handler reads 3353141
+
+SELECT txn_id, ref_code, donor_display, campaign_id, campaign_title, amount, occurred_at
+        FROM v_flex_lookup
+        WHERE ref_code = %(donor)s OR (is_anonymous = 0 AND LOCATE(%(donor)s, donor_display) > 0)
+        ORDER BY occurred_at DESC, txn_id DESC
+
+-- EXPLAIN FORMAT=TREE
+-> Sort: occurred_at DESC, txn_id DESC
+    -> Stream results  (cost=169525 rows=14057)
+        -> Nested loop inner join  (cost=169525 rows=14057)
+            -> Nested loop inner join  (cost=144925 rows=70285)
+                -> Nested loop inner join  (cost=120325 rows=70285)
+                    -> Nested loop inner join  (cost=95725 rows=70285)
+                        -> Filter: ((pi.ref_code = 'Ngô Bảo Linh') or (pi.is_anonymous = 0))  (cost=71126 rows=70285)
+                            -> Table scan on pi  (cost=71126 rows=702841)
+                        -> Single-row index lookup on c using PRIMARY (campaign_id=pi.campaign_id)  (cost=0.25 rows=1)
+                    -> Single-row index lookup on ua using PRIMARY (user_id=pi.donor_user_id)  (cost=0.25 rows=1)
+                -> Filter: ((pi.ref_code = 'Ngô Bảo Linh') or ((pi.is_anonymous = 0) and (locate('Ngô Bảo Linh',(case when pi.is_anonymous then 'Anonymous' else dp.display_name end)) > 0)))  (cost=0.25 rows=1)
+                    -> Single-row index lookup on dp using PRIMARY (party_id=ua.person_party_id)  (cost=0.25 rows=1)
+            -> Filter: (bt.txn_type = 'DONATION')  (cost=0.25 rows=0.2)
+                -> Single-row index lookup on bt using uq_bank_transaction_intent (intent_id=pi.intent_id)  (cost=0.25 rows=1)
+
+
+-- EXPLAIN ANALYZE
+-> Sort: v_flex_lookup.occurred_at DESC, v_flex_lookup.txn_id DESC  (actual time=1485..1485 rows=80 loops=1)
+    -> Stream results  (cost=169525 rows=14057) (actual time=12.7..1484 rows=80 loops=1)
+        -> Nested loop inner join  (cost=169525 rows=14057) (actual time=12.7..1484 rows=80 loops=1)
+            -> Nested loop inner join  (cost=144925 rows=70285) (actual time=12.7..1483 rows=80 loops=1)
+                -> Nested loop inner join  (cost=120325 rows=70285) (actual time=0.245..952 rows=600150 loops=1)
+                    -> Nested loop inner join  (cost=95725 rows=70285) (actual time=0.242..504 rows=600150 loops=1)
+                        -> Filter: ((pi.ref_code = 'Ngô Bảo Linh') or (pi.is_anonymous = 0))  (cost=71126 rows=70285) (actual time=0.232..186 rows=600150 loops=1)
+                            -> Table scan on pi  (cost=71126 rows=702841) (actual time=0.23..138 rows=706041 loops=1)
+                        -> Single-row index lookup on c using PRIMARY (campaign_id=pi.campaign_id)  (cost=0.25 rows=1) (actual time=419e-6..437e-6 rows=1 loops=600150)
+                    -> Single-row index lookup on ua using PRIMARY (user_id=pi.donor_user_id)  (cost=0.25 rows=1) (actual time=633e-6..652e-6 rows=1 loops=600150)
+                -> Filter: ((pi.ref_code = 'Ngô Bảo Linh') or ((pi.is_anonymous = 0) and (locate('Ngô Bảo Linh',(case when pi.is_anonymous then 'Anonymous' else dp.display_name end)) > 0)))  (cost=0.25 rows=1) (actual time=824e-6..824e-6 rows=133e-6 loops=600150)
+                    -> Single-row index lookup on dp using PRIMARY (party_id=ua.person_party_id)  (cost=0.25 rows=1) (actual time=568e-6..586e-6 rows=1 loops=600150)
+            -> Filter: (bt.txn_type = 'DONATION')  (cost=0.25 rows=0.2) (actual time=0.015..0.015 rows=1 loops=80)
+                -> Single-row index lookup on bt using uq_bank_transaction_intent (intent_id=pi.intent_id)  (cost=0.25 rows=1) (actual time=0.0143..0.0143 rows=1 loops=80)
+

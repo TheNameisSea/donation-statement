@@ -1,0 +1,12 @@
+-- Q7: Flex checker by ref code (v_flex_lookup)
+-- label: paired-before; median 0.32 ms of 5; rows returned 1; handler reads 5
+
+SELECT * FROM v_flex_lookup WHERE ref_code = %(ref)s
+
+-- EXPLAIN FORMAT=TREE
+-> Rows fetched before execution  (cost=0..0 rows=1)
+
+
+-- EXPLAIN ANALYZE
+-> Rows fetched before execution  (cost=0..0 rows=1) (actual time=100e-6..200e-6 rows=1 loops=1)
+

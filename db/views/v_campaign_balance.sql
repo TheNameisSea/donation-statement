@@ -1,6 +1,9 @@
 -- db/views/v_campaign_balance.sql : per-campaign cash-flow totals & metadata (task B4, FR-P01, FR-P03).
 -- Uses pre-aggregated subqueries to avoid fan-out and satisfy ONLY_FULL_GROUP_BY.
 -- Publicly readable (r_public). Re-runnable.
+-- A6: also returns `donations` (money from donors, without transfers in), from the same per-account sum over the
+-- covering index idx_bank_transaction_account_occurred. The campaign list used to get it by scanning
+-- v_public_statement (about 3 s on 1M transactions); from this view it costs nothing extra.
 
 CREATE OR REPLACE VIEW v_campaign_balance AS
 SELECT c.campaign_id,
@@ -28,14 +31,16 @@ SELECT c.campaign_id,
        COALESCE(tx.total_out, 0) - COALESCE(rf.refunded, 0)      AS disbursed,
        COALESCE(tx.received, 0) - COALESCE(tx.total_out, 0)      AS held,
        COALESCE(ext.extension_count, 0)                          AS extension_count,
-       COALESCE(fl.open_flag_count, 0)                           AS open_flag_count
+       COALESCE(fl.open_flag_count, 0)                           AS open_flag_count,
+       COALESCE(tx.donations, 0)                                 AS donations      -- A6: DONATION + ANONYMOUS_IN
 FROM campaign c
 JOIN party p ON p.party_id = c.owner_party_id
 JOIN monitored_bank_account mba ON mba.campaign_id = c.campaign_id
 LEFT JOIN (
     SELECT account_id,
            SUM(CASE WHEN direction = 'IN'  THEN amount ELSE 0 END) AS received,
-           SUM(CASE WHEN direction = 'OUT' THEN amount ELSE 0 END) AS total_out
+           SUM(CASE WHEN direction = 'OUT' THEN amount ELSE 0 END) AS total_out,
+           SUM(CASE WHEN txn_type IN ('DONATION', 'ANONYMOUS_IN') THEN amount ELSE 0 END) AS donations
     FROM bank_transaction
     GROUP BY account_id
 ) tx ON tx.account_id = mba.account_id

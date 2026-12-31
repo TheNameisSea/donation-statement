@@ -1,0 +1,5 @@
+-- Q11: Red-flag detection over all campaigns (sp_detect_flags)
+-- label: step3-views; median 9111.22 ms of 5; rows returned 1; handler reads 7166372
+
+CALL sp_detect_flags()
+

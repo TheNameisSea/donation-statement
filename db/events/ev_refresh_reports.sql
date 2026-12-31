@@ -10,7 +10,16 @@ CREATE TABLE IF NOT EXISTS report_daily_campaign (
     total_out    DECIMAL(15,0) NOT NULL DEFAULT 0,
     n_donations  INT UNSIGNED NOT NULL DEFAULT 0,
     PRIMARY KEY (campaign_id, day)
-) ENGINE = InnoDB;
+) ENGINE = InnoDB
+-- A6: one partition per year (the partition column `day` is in the primary key, and the table has no FKs, D-012);
+-- sp_report_totals filters by a date range, so a yearly report reads only that year's partition.
+PARTITION BY RANGE (YEAR(day)) (
+    PARTITION p2024 VALUES LESS THAN (2025),
+    PARTITION p2025 VALUES LESS THAN (2026),
+    PARTITION p2026 VALUES LESS THAN (2027),
+    PARTITION p2027 VALUES LESS THAN (2028),
+    PARTITION pmax  VALUES LESS THAN MAXVALUE
+);
 
 DROP PROCEDURE IF EXISTS sp_refresh_reports;
 DROP EVENT IF EXISTS ev_refresh_reports;

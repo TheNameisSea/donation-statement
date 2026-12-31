@@ -1,0 +1,144 @@
+{
+  "meta": {
+    "label": "step3-views",
+    "mysql": "8.0.46",
+    "params": {
+      "big": 369,
+      "ref": "DNEA6D1BC4",
+      "donor": "Ngô Bảo Linh",
+      "row": "1"
+    },
+    "sizes": {
+      "bank_transaction": 1015496,
+      "payment_intent": 706041,
+      "outflow_allocation": 150495,
+      "evidence": 76970,
+      "campaign": 514,
+      "audit_log": 570702
+    },
+    "runs": 5,
+    "when": "2026-12-30 15:37"
+  },
+  "results": [
+    {
+      "id": "Q1",
+      "title": "Public statement, newest 20 rows of the biggest campaign",
+      "median_ms": 1.32,
+      "min_ms": 1.16,
+      "rows": 20,
+      "handler_reads": 109
+    },
+    {
+      "id": "Q2",
+      "title": "Running balance of the biggest campaign, latest 20 (window over all its rows)",
+      "median_ms": 232.18,
+      "min_ms": 216.93,
+      "rows": 20,
+      "handler_reads": 345551
+    },
+    {
+      "id": "Q3",
+      "title": "Monthly in/out totals for 2025, live from the ledger (GROUP BY ... WITH ROLLUP)",
+      "median_ms": 554.32,
+      "min_ms": 511.31,
+      "rows": 14,
+      "handler_reads": 1015498
+    },
+    {
+      "id": "Q4",
+      "title": "Monthly totals for 2025 from the summary table (sp_report_totals)",
+      "median_ms": 32.6,
+      "min_ms": 28.84,
+      "rows": 14,
+      "handler_reads": 52743
+    },
+    {
+      "id": "Q5",
+      "title": "Campaign list with balances (v_campaign_balance, the home page)",
+      "median_ms": 655.17,
+      "min_ms": 624.44,
+      "rows": 20,
+      "handler_reads": 1170538
+    },
+    {
+      "id": "Q6",
+      "title": "Retention per owner, top 10 (v_owner_retention)",
+      "median_ms": 712.87,
+      "min_ms": 670.45,
+      "rows": 10,
+      "handler_reads": 1169823
+    },
+    {
+      "id": "Q7",
+      "title": "Flex checker by ref code (v_flex_lookup)",
+      "median_ms": 0.46,
+      "min_ms": 0.43,
+      "rows": 1,
+      "handler_reads": 5
+    },
+    {
+      "id": "Q8",
+      "title": "Flex checker by name, as the web app searches (substring, OR ref code)",
+      "median_ms": 2819.46,
+      "min_ms": 2816.66,
+      "rows": 80,
+      "handler_reads": 3353141
+    },
+    {
+      "id": "Q9",
+      "title": "Donation trace from the biggest campaign (recursive CTE, sp_trace_donation)",
+      "median_ms": 40.26,
+      "min_ms": 39.27,
+      "rows": 4,
+      "handler_reads": 41321
+    },
+    {
+      "id": "Q10",
+      "title": "Rankings for 2025 (RANK / DENSE_RANK / ROW_NUMBER, sp_rankings)",
+      "median_ms": 6131.82,
+      "min_ms": 6114.65,
+      "rows": 1048,
+      "handler_reads": 5356146
+    },
+    {
+      "id": "Q11",
+      "title": "Red-flag detection over all campaigns (sp_detect_flags)",
+      "median_ms": 9111.22,
+      "min_ms": 8978.2,
+      "rows": 1,
+      "handler_reads": 7166372
+    },
+    {
+      "id": "Q12",
+      "title": "Audit log of one year (partition pruning)",
+      "median_ms": 114.62,
+      "min_ms": 113.18,
+      "rows": 10,
+      "handler_reads": 202312
+    },
+    {
+      "id": "Q13",
+      "title": "Change history of one row (audit log)",
+      "median_ms": 0.38,
+      "min_ms": 0.35,
+      "rows": 1,
+      "handler_reads": 5
+    },
+    {
+      "id": "Q15",
+      "title": "Home page campaign list as the web app builds it (donations summed from v_public_statement)",
+      "median_ms": 4273.4,
+      "min_ms": 4246.41,
+      "rows": 513,
+      "handler_reads": 7765300
+    },
+    {
+      "id": "Q16",
+      "title": "Home page campaign list from v_campaign_balance.donations (A6)",
+      "median_ms": 652.17,
+      "min_ms": 589.66,
+      "rows": 513,
+      "handler_reads": 1170550
+    }
+  ]
+}

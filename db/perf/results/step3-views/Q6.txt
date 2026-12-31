@@ -1,0 +1,61 @@
+-- Q6: Retention per owner, top 10 (v_owner_retention)
+-- label: step3-views; median 712.87 ms of 5; rows returned 10; handler reads 1169823
+
+SELECT owner_party_id, owner_name, external_received, total_held, retention_pct
+        FROM v_owner_retention ORDER BY retention_pct DESC LIMIT 10
+
+-- EXPLAIN FORMAT=TREE
+-> Limit: 10 row(s)  (cost=2.6..2.6 rows=0)
+    -> Sort: v_owner_retention.retention_pct DESC, limit input to 10 row(s) per chunk  (cost=2.6..2.6 rows=0)
+        -> Table scan on v_owner_retention  (cost=2.5..2.5 rows=0)
+            -> Materialize  (cost=0..0 rows=0)
+                -> Table scan on <temporary>
+                    -> Aggregate using temporary table
+                        -> Nested loop left join  (cost=24.8e+6 rows=0)
+                            -> Nested loop left join  (cost=278367 rows=257000)
+                                -> Nested loop inner join  (cost=412 rows=514)
+                                    -> Nested loop inner join  (cost=233 rows=514)
+                                        -> Index scan on mba using uq_monitored_bank_account_campaign  (cost=52.7 rows=514)
+                                        -> Single-row index lookup on c using PRIMARY (campaign_id=mba.campaign_id)  (cost=0.25 rows=1)
+                                    -> Single-row index lookup on p using PRIMARY (party_id=c.owner_party_id)  (cost=0.25 rows=1)
+                                -> Index lookup on tx using <auto_key0> (account_id=mba.account_id)  (cost=203785..204276 rows=1963)
+                                    -> Materialize  (cost=203785..203785 rows=500)
+                                        -> Group aggregate: sum((case when (bank_transaction.txn_type in ('DONATION','ANONYMOUS_IN')) then bank_transaction.amount else 0 end)), sum((case when (bank_transaction.txn_type = 'OUTFLOW') then bank_transaction.amount else 0 end)), sum((case when (bank_transaction.direction = 'IN') then bank_transaction.amount else 0 end)), sum((case when (bank_transaction.direction = 'OUT') then bank_transaction.amount else 0 end))  (cost=203735 rows=500)
+                                            -> Index scan on bank_transaction using idx_bank_transaction_account_occurred  (cost=102833 rows=1.01e+6)
+                            -> Index lookup on rf using <auto_key0> (account_id=mba.account_id)  (cost=0.25..24.3 rows=97.3)
+                                -> Materialize  (cost=0..0 rows=0)
+                                    -> Table scan on <temporary>
+                                        -> Aggregate using temporary table
+                                            -> Nested loop inner join  (cost=32684 rows=50024)
+                                                -> Filter: (oa.purpose = 'REFUND')  (cost=15175 rows=50024)
+                                                    -> Table scan on oa  (cost=15175 rows=150071)
+                                                -> Single-row index lookup on bt using PRIMARY (txn_id=oa.txn_id)  (cost=0.25 rows=1)
+
+
+-- EXPLAIN ANALYZE
+-> Limit: 10 row(s)  (cost=2.6..2.6 rows=0) (actual time=789..789 rows=10 loops=1)
+    -> Sort: v_owner_retention.retention_pct DESC, limit input to 10 row(s) per chunk  (cost=2.6..2.6 rows=0) (actual time=789..789 rows=10 loops=1)
+        -> Table scan on v_owner_retention  (cost=2.5..2.5 rows=0) (actual time=789..789 rows=135 loops=1)
+            -> Materialize  (cost=0..0 rows=0) (actual time=789..789 rows=135 loops=1)
+                -> Table scan on <temporary>  (actual time=789..789 rows=135 loops=1)
+                    -> Aggregate using temporary table  (actual time=789..789 rows=135 loops=1)
+                        -> Nested loop left join  (cost=24.8e+6 rows=0) (actual time=786..788 rows=514 loops=1)
+                            -> Nested loop left join  (cost=278367 rows=257000) (actual time=746..748 rows=514 loops=1)
+                                -> Nested loop inner join  (cost=412 rows=514) (actual time=0.0415..1.21 rows=514 loops=1)
+                                    -> Nested loop inner join  (cost=233 rows=514) (actual time=0.038..0.736 rows=514 loops=1)
+                                        -> Covering index scan on mba using uq_monitored_bank_account_campaign  (cost=52.7 rows=514) (actual time=0.0297..0.12 rows=514 loops=1)
+                                        -> Single-row index lookup on c using PRIMARY (campaign_id=mba.campaign_id)  (cost=0.25 rows=1) (actual time=0.00105..0.00107 rows=1 loops=514)
+                                    -> Single-row index lookup on p using PRIMARY (party_id=c.owner_party_id)  (cost=0.25 rows=1) (actual time=783e-6..804e-6 rows=1 loops=514)
+                                -> Index lookup on tx using <auto_key0> (account_id=mba.account_id)  (cost=203785..204276 rows=1963) (actual time=1.45..1.45 rows=0.996 loops=514)
+                                    -> Materialize  (cost=203785..203785 rows=500) (actual time=746..746 rows=512 loops=1)
+                                        -> Group aggregate: sum((case when (bank_transaction.txn_type in ('DONATION','ANONYMOUS_IN')) then bank_transaction.amount else 0 end)), sum((case when (bank_transaction.txn_type = 'OUTFLOW') then bank_transaction.amount else 0 end)), sum((case when (bank_transaction.direction = 'IN') then bank_transaction.amount else 0 end)), sum((case when (bank_transaction.direction = 'OUT') then bank_transaction.amount else 0 end))  (cost=203735 rows=500) (actual time=0.0444..745 rows=512 loops=1)
+                                            -> Covering index scan on bank_transaction using idx_bank_transaction_account_occurred  (cost=102833 rows=1.01e+6) (actual time=0.0204..238 rows=1.02e+6 loops=1)
+                            -> Index lookup on rf using <auto_key0> (account_id=mba.account_id)  (cost=0.25..24.3 rows=97.3) (actual time=0.0771..0.0771 rows=0.00195 loops=514)
+                                -> Materialize  (cost=0..0 rows=0) (actual time=39.5..39.5 rows=1 loops=1)
+                                    -> Table scan on <temporary>  (actual time=39.5..39.5 rows=1 loops=1)
+                                        -> Aggregate using temporary table  (actual time=39.5..39.5 rows=1 loops=1)
+                                            -> Nested loop inner join  (cost=32684 rows=50024) (actual time=0.405..39.5 rows=2 loops=1)
+                                                -> Filter: (oa.purpose = 'REFUND')  (cost=15175 rows=50024) (actual time=0.391..39.5 rows=2 loops=1)
+                                                    -> Table scan on oa  (cost=15175 rows=150071) (actual time=0.388..32.6 rows=150495 loops=1)
+                                                -> Single-row index lookup on bt using PRIMARY (txn_id=oa.txn_id)  (cost=0.25 rows=1) (actual time=0.00775..0.00775 rows=1 loops=2)
+

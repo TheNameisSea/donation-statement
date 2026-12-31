@@ -294,3 +294,10 @@ Full rules: [`docs/design/requirements.md`](docs/design/requirements.md) §4 · 
 - **Decision (proposed):** The bank sends `X-Webhook-Timestamp` (Unix seconds) and `X-Webhook-Signature: sha256=<HMAC-SHA256(WEBHOOK_SECRET, "<timestamp>." + raw body)>`. The app recomputes it with `hmac.compare_digest`, rejects a timestamp more than 300 s off, and refuses everything while the secret is unset (`change-me`). Only then does it call `sp_ingest_bank_event` as `web_webhook` (BR-22). Replays inside the window are absorbed by idempotency (D-005). This is the scheme real notification services use (for example GitHub and Stripe webhooks).
 - **Consequences:** The mock bank (`python -m web.mock_bank`) signs with the same secret. `interface-contract.md` §5 is updated. The database side is unchanged: grants still allow only `web_webhook` to ingest.
 
+### D-042: Admins review campaign proposals and may delete draft campaigns
+- **Status:** Proposed
+- **Date:** 2026-12-30
+- **Context:** PR #14 (C5) implemented what D-040 listed as future work: an admin approves or rejects a campaign proposal (`sp_review_campaign_request`, with a required note for rejections) and rejects bank-account or organization verifications with a reason (`sp_reject_verification`, new `rejection_reason` columns). It also lets an admin delete any draft campaign (`sp_delete_campaign`); BR-15 only covered the owner.
+- **Decision (proposed):** Accept both. Approving a proposal does not create a campaign; the proposer still completes KYC and calls `sp_create_campaign` (D-040 unchanged otherwise). Admin deletion is limited by the same rules as the owner's: draft only, no money, intents or history (BR-15).
+- **Consequences:** Record who reviewed a proposal and when: add `reviewed_by_user_id` and `reviewed_at` to `campaign_request` (today only the status and note are stored, and the table has no audit trigger). Add a CHECK that `rejection_reason` is NULL once `verified_at` is set. Document the new columns in the ERD and data dictionary.
+
