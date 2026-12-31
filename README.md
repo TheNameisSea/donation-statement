@@ -82,13 +82,14 @@ The web app connects to MySQL as a different least-privilege user per system rol
 | `flag` | Automatically detected red flags on campaigns and owners |
 | `audit_log` | Change history |
 | `system_config` | Thresholds for red flags |
+| `campaign_request` | Campaign proposal from a user not yet verified, reviewed by an admin (D-040, D-042) |
 
 ### Schema
 
 ![ERD](docs/design/erd.png)
 
 - ERD with every relationship and the reasoning: [`docs/design/erd.md`](docs/design/erd.md) (source: [`erd.dbml`](docs/design/erd.dbml))
-- DDL: [`db/schema/01_tables.sql`](db/schema/01_tables.sql) (19 tables, named PK/FK/UNIQUE/CHECK constraints) and [`02_indexes.sql`](db/schema/02_indexes.sql)
+- DDL: [`db/schema/01_tables.sql`](db/schema/01_tables.sql) (19 core tables, named PK/FK/UNIQUE/CHECK constraints), [`03_campaign_request.sql`](db/schema/03_campaign_request.sql) (campaign proposals, D-040) and [`02_indexes.sql`](db/schema/02_indexes.sql)
 - Every column, type and constraint: [`docs/design/data-dictionary.md`](docs/design/data-dictionary.md); 3NF argument: [`normalization.md`](docs/design/normalization.md)
 - Requirements and business rules: [`docs/design/requirements.md`](docs/design/requirements.md); design document: [`docs/design/design-document.pdf`](docs/design/design-document.pdf)
 
@@ -138,29 +139,121 @@ Detailed task division: [`docs/guide/`](docs/guide/README.md)
 
 ## 📅 Project Timeline
 
-| Date (2026) | Milestone |
+| Date | Milestone |
 |---|---|
-| Dec 13 | Team registration, topic, repository and README |
+| Dec 13, 2026 | Team registration, topic, repository and README |
 | Dec 14–16 | Requirements, ERD, 3NF schema, interface contract |
 | Dec 17 | Core DDL merged, web skeleton with authentication |
 | Dec 18 | Peer review of other teams' proposals |
-| Dec 19–21 | Sample data, stored procedures, triggers, security, CRUD UI |
-| Dec 22–23 | Views & analytics, donation flow, red flags, dashboards |
-| Dec 24 | Performance tuning evidence |
+| Dec 19–21 | Sample data, stored procedures, triggers, security, concurrency control, CRUD UI |
+| Dec 22–24 | Views & analytics, donation flow, signed webhook, red flags, dashboards |
 | Dec 25 | **Design document submitted** (ERD, DDL, task division) |
-| Dec 26 | Feature freeze, end-to-end testing |
-| Dec 27 | **Final submission**: report and slides (PDF), code on GitHub |
-| Dec 28 | **Final presentation** |
+| Dec 26–30 | Web integration, admin/auditor pages, performance tuning on 1M transactions |
+| Jan 1, 2027 | **Final submission**: report and slides (PDF), code on GitHub |
+| Jan 11 / Jan 15, 2027 | **Final presentation** and live demo |
+
+## 📦 Final Submission
+
+| Item | Where |
+|---|---|
+| Report summary (PDF) | [`docs/report/final-report.pdf`](docs/report/final-report.pdf) (LaTeX source next to it) |
+| Presentation slides (PDF) | [`docs/slides/final-slides.pdf`](docs/slides/final-slides.pdf) (PowerPoint source next to it) |
+| Design document | [`docs/report/design-report.pdf`](docs/report/design-report.pdf) |
+| Demo walkthrough | [`docs/demo-script.md`](docs/demo-script.md) |
+| Performance evidence | [`docs/design/performance.md`](docs/design/performance.md), raw results in [`db/perf/results/`](db/perf/results/) |
 
 ## 🚀 Getting Started
 
-For an isolated demo, install [the web dependencies](web/requirements.txt) and run `python -m web.demo` with MySQL 8 on PATH. Open [the local site](http://127.0.0.1:5000/) and follow the [role walkthrough](docs/demo-script.md). The admin menu appears under the account name after administrator login. See [web tests](tests/web/README.md) for fresh-database verification.
+Everything below runs on Windows, macOS or Linux. Commands are run from the repository root. Windows users can use
+PowerShell or Git Bash; where they differ, both are shown.
 
-1. Copy `.env.example` to `.env` and fill in real secrets (never commit `.env`).
-2. Rebuild the database, schema and sample data from an empty MySQL 8 server (passwords and keys are passed as session variables; see [`db/security/README.md`](db/security/README.md) for the full command):
+### Prerequisites
+
+- **MySQL 8.0** (tested on 8.0.46) with `mysql` and `mysqld` on `PATH`
+- **Python 3.11+**
+- Git
+
+```bash
+git clone https://github.com/TheNameisSea/donation-statement.git
+cd donation-statement
+python -m venv .venv
+# PowerShell: .\.venv\Scripts\Activate.ps1      Git Bash: source .venv/Scripts/activate      macOS/Linux: source .venv/bin/activate
+pip install -r web/requirements.txt
+```
+
+### Option A: one-command demo (recommended)
+
+```bash
+python -m web.demo
+```
+
+This starts a **private MySQL server** on port 3317 (data in `.mysql-demo/web`, git-ignored), generates random
+secrets and MySQL passwords, builds the whole database with the sample data from `db/build.sql`, and runs the web app
+at <http://127.0.0.1:5000/>. Your own MySQL server is not touched. The first start takes about a minute; later starts
+reuse the data. Press Ctrl+C to stop. On Windows, `web\start.cmd` does the same.
+
+Log in with any [demo account](db/seed/README.md#demo-accounts); every account uses the password `Demo@2026`
+(for example `admin@example.com`, `auditor@example.com`, `lananh.vlog@example.com`, `an.nguyen@example.com`).
+Then follow the [demo walkthrough](docs/demo-script.md). The web interface is in Vietnamese; the
+[web guide](web/README.md) explains every page.
+
+### Option B: your own MySQL server
+
+1. **Configure.** Copy `.env.example` to `.env` (git-ignored) and replace every `change-me`. Generate secrets with
+   `python -c "import secrets; print(secrets.token_hex(32))"`.
+2. **Build the database and load the sample data.** `db/build.sql` drops and recreates the `donation_statement`
+   database: schema, indexes, functions, procedures, triggers, views, events, roles, MySQL users and the sample data
+   (24 people, 4 organizations, 14 campaigns covering every lifecycle state and red-flag scenario, 275 bank transactions). Keys and passwords
+   are passed as session variables, so they are never written to a file. Use the same values as in `.env`:
 
    ```bash
-   mysql -u root -p --init-command="SET @aes_key = UNHEX(SHA2('<AES_KEY>', 256)), @hash_pepper = '<ID_HASH_PEPPER>', @pw_web_public = '...', ..." < db/build.sql
+   # Git Bash / macOS / Linux
+   mysql -u root -p --init-command="SET @aes_key=UNHEX(SHA2('<AES_KEY>',256)), @hash_pepper='<ID_HASH_PEPPER>', @pw_web_public='<DB_PUBLIC_PASSWORD>', @pw_web_user='<DB_USER_PASSWORD>', @pw_web_auditor='<DB_AUDITOR_PASSWORD>', @pw_web_admin='<DB_ADMIN_PASSWORD>', @pw_web_webhook='<DB_WEBHOOK_PASSWORD>', @pw_analyst='<ANALYST_PASSWORD>'" < db/build.sql
    ```
-3. Run the SQL tests: `mysql -u root -p donation_statement < tests/sql/run_all.sql` (every test prints PASS or FAIL).
-4. Run the web app and the mock bank: see [`web/README.md`](web/README.md) (in Vietnamese; it is the run guide for the demo, this file is the project overview). Demo accounts are listed in [`db/seed/README.md`](db/seed/README.md).
+
+   ```powershell
+   # PowerShell (no `<` redirection)
+   mysql -u root -p --init-command="SET @aes_key=UNHEX(SHA2('<AES_KEY>',256)), @hash_pepper='<ID_HASH_PEPPER>', @pw_web_public='<DB_PUBLIC_PASSWORD>', @pw_web_user='<DB_USER_PASSWORD>', @pw_web_auditor='<DB_AUDITOR_PASSWORD>', @pw_web_admin='<DB_ADMIN_PASSWORD>', @pw_web_webhook='<DB_WEBHOOK_PASSWORD>', @pw_analyst='<ANALYST_PASSWORD>'" -e "source db/build.sql"
+   ```
+
+   The build ends with the red-flag detector, so the sample campaigns already show their flags. To run the hourly
+   detector and the report refresh, enable the event scheduler: `SET GLOBAL event_scheduler = ON;`.
+3. **Run the web app:** `python -m flask --app web.app run --host 127.0.0.1 --port 5000`, then open
+   <http://127.0.0.1:5000/>.
+4. **Simulate the bank.** Create a donation in the web app to get its reference code, then send the signed bank
+   notification (or use *Admin → Giả lập ngân hàng* in the web app):
+
+   ```bash
+   python -m web.mock_bank --bin 970436 --account 1031000001 --amount 500000 --content "<REF_CODE> ung ho"
+   ```
+
+   Sending the same `--txn-id` again returns `DUPLICATE`: a bank event is recorded only once (D-005).
+
+### Running the tests
+
+| What | Command | Expected |
+|---|---|---|
+| SQL tests (constraints, seed, flags, performance, procedures, triggers, views) | `mysql -u root -p donation_statement < tests/sql/run_all.sql` (PowerShell: `-e "source tests/sql/run_all.sql"`) | every line `PASS`, summary with 0 failed |
+| Privileges of each MySQL user | `python tests/security/test_privileges.py` | all checks pass |
+| Flex-checker procedure as `web_public` | `python tests/perf/test_flex_lookup.py` | all checks pass |
+| Web unit tests (mocked database) | `python -m unittest discover -s tests -v` | OK |
+| Web end-to-end tests (own temporary MySQL on port 3319) | `python -m unittest discover -s tests/web -v` | OK, about 2 minutes |
+| Two-session concurrency demos (rebuilds the database) | `MYSQL="mysql -u root -p<pw>" bash tests/concurrency/run_demo.sh` (Git Bash) | each race prevented, see [`concurrency.md`](docs/design/concurrency.md) |
+
+Run the SQL tests on a fresh build: some tests add data. The Python tests read the connection settings from `.env`.
+
+### Performance data (optional, about 20 minutes)
+
+The sample data is small on purpose, so the demo is readable. The performance evidence uses a separate data set of
+**about 1,015,000 bank transactions** over 2024–2026 (500 campaigns, 20,000 donors), generated with a fixed seed.
+Load it only into a throwaway server:
+
+```bash
+# after a fresh db/build.sql on a test server at port 3307 (Git Bash)
+python db/perf/bulk_data.py --port 3307                                                       # generate and load ~1M rows
+MYSQL="mysql -h127.0.0.1 -P3307 -uroot" PY=python ARGS="--port 3307" bash db/perf/run_all.sh  # every tuning step
+MYSQL="mysql -h127.0.0.1 -P3307 -uroot" PY=python ARGS="--port 3307" bash db/perf/paired.sh   # headline before/after
+```
+
+The loader uses `LOAD DATA LOCAL INFILE` (it turns `local_infile` on if the user may). See
+[`docs/design/performance.md`](docs/design/performance.md) §8 for details.
