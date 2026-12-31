@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS campaign_request (
     submitted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     reviewed_by_user_id BIGINT UNSIGNED NULL,           -- D-042: the admin who decided; NULL while PENDING
     reviewed_at DATETIME NULL,
+    -- title while PENDING, else NULL => one pending proposal per user and title (C-19, same technique as flag.open_key)
     pending_title VARCHAR(200) AS (IF(status = 'PENDING', title, NULL)) STORED,
     CONSTRAINT fk_campaign_request_user FOREIGN KEY (user_id) REFERENCES user_account(user_id),
     CONSTRAINT fk_campaign_request_reviewed_by FOREIGN KEY (reviewed_by_user_id) REFERENCES user_account(user_id),
@@ -31,5 +32,8 @@ CREATE TABLE IF NOT EXISTS campaign_request (
     CONSTRAINT chk_campaign_request_reject_note CHECK (status <> 'REJECTED' OR review_note IS NOT NULL),
     CONSTRAINT uq_campaign_request_pending UNIQUE (user_id, pending_title),
     CONSTRAINT chk_campaign_request_title CHECK (CHAR_LENGTH(TRIM(title)) > 0),
-    CONSTRAINT chk_campaign_request_target CHECK (target_amount > 0)
+    CONSTRAINT chk_campaign_request_target CHECK (target_amount > 0),
+    -- both set when proposed on behalf of an organization
+    CONSTRAINT chk_campaign_request_org CHECK ((organization_name IS NULL) = (registration_no IS NULL)),
+    CONSTRAINT chk_campaign_request_url CHECK (document_url IS NULL OR document_url LIKE 'http://%' OR document_url LIKE 'https://%')
 ) ENGINE = InnoDB;

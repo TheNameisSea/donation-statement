@@ -1,0 +1,14 @@
+% Screenshots of the web application on the sample data (taken with headless Chrome, 1400 px wide).
+\newcommand{\shot}[2]{\begin{minipage}[t]{0.485\linewidth}\centering
+  \includegraphics[width=\linewidth]{#1}\par\vspace{1mm}{\footnotesize #2}\end{minipage}}
+\begin{figure}[p]\centering
+\shot{web-statement}{\textbf{Public statement} of campaign 1: received, spent, refunded, held; filters and CSV export (\code{v\_public\_statement}).}\hfill
+\shot{web-lookup}{\textbf{Flex checker}: name-prefix search, accent-insensitive (\code{sp\_flex\_lookup}).}\\[4mm]
+\shot{web-donate}{\textbf{Donor}: VietQR code with the unique reference \code{DN\ldots}; the bank notification confirms it (\code{sp\_create\_payment\_intent}).}\hfill
+\shot{web-trace}{\textbf{Donation trace}: campaign 8 $\rightarrow$ 9 $\rightarrow$ 10 and each campaign's project spending (recursive CTE).}\\[4mm]
+\shot{web-manage}{\textbf{Campaign manager}: edit, extend, cancel or close; projects with original and current budget, spent and remaining.}\hfill
+\shot{web-reports}{\textbf{Reports}: monthly in/out totals from the summary table, chart and table (\code{sp\_report\_totals}).}\\[4mm]
+\shot{web-auditor}{\textbf{Auditor}: open red flags with severity and details; resolve with a note; transactions and audit log tabs.}\hfill
+\shot{web-admin}{\textbf{Admin}: campaigns and bank-account verification; tabs for transactions, flags, log, KYC, organizations, users, thresholds and the bank simulator.}
+\caption{The web interface (Vietnamese) on the sample data, one view per role.}
+\end{figure}

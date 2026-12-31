@@ -34,3 +34,8 @@ db/perf/generated/
 .DS_Store
 Thumbs.db
 *.log
+
+# VinUni slide template (not ours to publish)
+docs/slides/template.pptx
+# Office lock files
+~$*

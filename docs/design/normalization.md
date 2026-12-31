@@ -55,6 +55,7 @@ Surrogate keys (`*_id AUTO_INCREMENT`) determine every column of their row; that
 | `monitored_bank_account` | `account_id`; `campaign_id`; `{bank_bin, account_number}` | `campaign_id → account_id` (1:1, BR-10); `{bank_bin, account_number} → account_id` (never reused) | BCNF. **3NF example:** the bank's name is *not* stored here, because `bank_bin → short_name` would be a transitive dependency `account_id → bank_bin → short_name`. It lives in `bank`. |
 | `project` | `project_id`; `{campaign_id, name}` | `{campaign_id, name} → project_id` | BCNF. **Not stored:** current budget (= latest revision), actual spend (= sum of allocations). |
 | `budget_revision` | `revision_id` | one change event | BCNF |
+| `campaign_request` | `request_id`; `{user_id, pending_title}` while pending | `request_id → user, title, description, target, organization name, registration no, document, status, review note, reviewer, reviewed at` | BCNF. The organization name and registration number are what the proposer *typed*, not a reference to `organization`: the organization may not exist on the platform yet, and the proposal is not a campaign (D-040). The reviewer and time depend only on the proposal (one decision per proposal, D-042). `pending_title` is a generated column (§4). |
 
 ### Money
 

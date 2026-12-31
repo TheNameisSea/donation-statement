@@ -1,415 +1,1994 @@
-\documentclass[11pt,a4paper]{article}
-\usepackage[margin=21mm,top=24mm,bottom=23mm,headheight=14pt]{geometry}
-\usepackage{booktabs,tabularx,graphicx,lscape,tikz,fancyhdr,listings,textcomp}
-\usepackage[hidelinks,
-  pdftitle={Donation Statement - Database Design and Project Plan},
-  pdfauthor={Do Chi Hai, Pham Duy Phat, Nguyen Vu Nhat Minh}]{hyperref}
-
-\raggedbottom
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=18mm,top=20mm,bottom=20mm,headheight=14pt]{geometry}
+\usepackage{fontspec}
+\setmainfont{texgyretermes}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\setsansfont{texgyreheros}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\setmonofont{DejaVuSansMono}[Extension=.ttf,BoldFont=*-Bold,Scale=0.86]
+\usepackage{amssymb}
+\usepackage{graphicx,booktabs,longtable,array,xcolor,enumitem,fancyhdr,pdflscape,caption,fvextra}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
 \setlength{\parindent}{0pt}
-\setlength{\parskip}{3pt}
-\setlength{\emergencystretch}{1.5em}
-\setlength{\tabcolsep}{5pt}
-\renewcommand{\arraystretch}{1.1}
-\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
-\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
-\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
-
+\setlength{\parskip}{4pt}
+\setlength{\LTpre}{4pt}
+\setlength{\LTpost}{6pt}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setcounter{tocdepth}{2}
 \pagestyle{fancy}
 \fancyhf{}
 \fancyhead[L]{\small COMP3030 --- Database Systems}
 \fancyhead[R]{\small\itshape Donation Statement}
 \fancyfoot[C]{\small\thepage}
-
-\lstset{language=SQL,basicstyle=\ttfamily\fontsize{8}{10.2}\selectfont,
-  keywordstyle=\bfseries,
-  numbers=left,numberstyle=\tiny,numbersep=7pt,
-  xleftmargin=16pt,columns=fullflexible,keepspaces=true,upquote=true,
-  showstringspaces=false,breaklines=true,breakindent=1.6em,literate={"}{{\char34}}1,
-  aboveskip=6pt,belowskip=5pt}
-
-\title{\textbf{Donation Statement}\\[4pt]
-       \Large Database Design and Project Plan}
-\author{Do Chi Hai\\{\small\texttt{TheNameisSea}}
-   \and Pham Duy Phat\\{\small\texttt{phamduyphat}}
-   \and Nguyen Vu Nhat Minh\\{\small\texttt{garan1610}}}
-\date{\normalsize COMP3030 --- Database Systems\\
-      Final Group Project, Fall 2026\\[5pt]
-      28 December 2026}
-
+\renewcommand{\headrulewidth}{0.4pt}
+\raggedbottom
+\emergencystretch=2em
+\graphicspath{{../design/}}
+\hypersetup{pdftitle={Donation Statement - Design Document},pdfauthor={Do Chi Hai, Pham Duy Phat, Nguyen Vu Nhat Minh}}
 \begin{document}
-\maketitle
-\begin{center}
-  \small\url{https://github.com/TheNameisSea/donation-statement}
-\end{center}
+\begin{titlepage}\centering
+\vspace*{35mm}
+{\Huge\bfseries Donation Statement\par}\vspace{4mm}
+{\Large Charity cash-flow transparency platform\par}\vspace{2mm}
+{\Large Design Document\par}\vspace{14mm}
+{\large COMP3030 Database Systems --- Final Group Project, Fall 2026\par}\vspace{12mm}
+\begin{tabular}{lll}\toprule
+\textbf{Member} & \textbf{Role} & \textbf{GitHub}\\\midrule
+Do Chi Hai & Database Architect & TheNameisSea\\
+Pham Duy Phat & DB Logic \& Security & phamduyphat\\
+Nguyen Vu Nhat Minh & Web \& Integration & garan1610\\\bottomrule
+\end{tabular}\par\vspace{12mm}
+\url{https://github.com/TheNameisSea/donation-statement}\par\vspace{4mm}
+{\small Version 2026-12-31 (commit 6a5b381)\par}
+\vfill
+{\small Generated from the repository by \texttt{docs/design/build\_design\_doc.py --tex}\par}
+\end{titlepage}
+{\setlength{\parskip}{1pt}\tableofcontents}
+\vspace{6mm}
+\begin{quote}\small\color{black!70}
+This document is generated from the repository (\texttt{python docs/\allowbreak{}design/\allowbreak{}build\_\allowbreak{}design\_\allowbreak{}doc.\allowbreak{}py}). Requirements, business rules, the entity catalog, the key/index tables, the decision list, the task table and the DDL are copied from their source files, so the document always matches the code. Full details: \texttt{docs/\allowbreak{}design/\allowbreak{}} (requirements, ERD, data dictionary, normalization, concurrency) and \texttt{DECISION.\allowbreak{}md}.
+\end{quote}
 
-\begingroup
-\setlength{\parskip}{0pt}
-\tableofcontents
-\endgroup
-\clearpage
-
-\section{Conceptual \& Logical Design}
-Donation Statement lets the public verify donations and trace charity spending in Vietnam.
-Each active campaign has a dedicated bank account. The platform reads its bank feed
-and never holds funds. A bank credit confirms the amount received, even when it differs
-from the donor's pledge.
-
-\subsection{Functional requirements}
-\begingroup\small
-\begin{tabularx}{\linewidth}{@{}L{29mm}Y@{}}
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.565\linewidth}>{\raggedright\arraybackslash}p{0.411\linewidth}@{}}
 \toprule
-\textbf{Actor} & \textbf{Required capabilities}\\
+\textbf{Required by the brief} & \textbf{Where} \\
 \midrule
-\textbf{Public} & Search campaigns by title, owner, status and flags. View statements and export CSV.
-Check donations by reference or public donor name. Trace transfers, spending, refunds, balances,
-targets, budget revisions and deadlines. Compare daily, monthly and annual totals and rank campaigns and owners.\\
-\addlinespace[4pt]
-\textbf{Donor} & Donate anonymously by static QR code, or register, sign in and request a VietQR
-reference for an active campaign. Choose anonymity, review personal payment history and
-confirmation status, sign out, and submit identity verification (KYC) documents.\\
-\addlinespace[4pt]
-\textbf{Organizer} & Verified users may form organizations. Keep at least one manager per organization.
-Create and edit campaigns, register dedicated accounts, and manage projects. Record reasons for
-extensions and budget changes. Delete only unspent projects. Close a campaign at zero balance or cancel it.\\
-\addlinespace[4pt]
-\textbf{Campaign manager} & Split payments among projects, operating costs and refunds of specific
-receipts. An explained outflow needs full allocation and at least one supporting document. Track unresolved outflows and alerts.\\
-\addlinespace[4pt]
-\textbf{Auditor} & Review the change log. Resolve or dismiss flags with reasons. Correct an incorrect
-payment match or transfer link while preserving the original bank facts.\\
-\addlinespace[4pt]
-\textbf{Administrator} & Review or revoke identity approvals, verify organizations and bank accounts,
-authorize activation, manage accounts and roles, and set alert thresholds.\\
-\addlinespace[4pt]
-\textbf{Bank feed and reporting} & Record each event once, classify movements, match unexpired
-references and pair transfers between monitored accounts. Refresh daily summaries, log changes and
-open at most one flag per issue and target.\\
+\endhead
+Functional and non-functional requirements & \S{}2.1, \S{}2.2 (business rules \S{}2.3) \\
+ERD (20 tables, all relationships) & \S{}3 \\
+Normalization proof up to 3NF & \S{}4.2 (summary), Appendix B (per table) \\
+DDL for all tables: keys, types, constraints & \S{}4.1, \S{}5.1, Appendix A.1–A.2 \\
+Views, indexes, partitioning strategy & \S{}5.3, Appendix A.3–A.5 \\
+Team responsibilities, Gantt chart for Activities 1–5 & \S{}8 \\
+Rationale for tables, keys and indexes & \S{}3.2, \S{}4, \S{}5.3, \S{}7 \\
+Sample data loading approach & \S{}5.8 \\
 \bottomrule
-\end{tabularx}\par\smallskip
-\endgroup
+\end{longtable}
+}
 
-\textbf{Alert conditions.} Detect excessive retained funds at campaign or owner level, repeated
-extensions, unexplained outflows, missing transfer counterparts, budget increases after overspending,
-excessive operating costs and receipts after closure or cancellation.
+\clearpage
+\section*{1. Introduction}\addcontentsline{toc}{section}{1. Introduction}
 
-\subsection{Non-functional requirements}
-\textbf{Integrity and concurrency.} Enforce rules in the database. Reject changes to bank facts
-and deletions of ledger or history entries. Concurrent requests must preserve uniqueness and
-allocation limits. Readers must allow ingestion to proceed. Retry transient locking failures.
+\subsection*{1.1 Problem}\addcontentsline{toc}{subsection}{1.1 Problem}
 
-\textbf{Privacy and auditability.} Encrypt identity numbers, phone numbers and donor account numbers.
-Hide anonymous identities. Use salted password hashes, external secrets, parameterized queries and
-least-privilege roles. Record the actor, time and before/after values of every mutable change.
+In Vietnam, donating to charity often means transferring money to an influencer's personal account or to a newly created fund, and then trusting them. Three problems keep recurring:
 
-\textbf{Performance targets.} With one million transactions, return 50 statement rows in under
-200\,ms, twelve monthly totals in under 500\,ms and a donation lookup in under 100\,ms.
-Ingest one event in under 100\,ms.
+\begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=2pt]
+\item \textbf{Influencers (KOLs) keep donations.} When questioned, they publish a hand-made ``statement'' that nobody can verify.
+\item \textbf{Funds collect but don't spend as promised}, or hold the money for months.
+\item \textbf{Fake donation flexing:} people claim large donations they never made, or inflate the amount.
+\end{enumerate}
 
-\textbf{Reproducibility and usability.} A single build should recreate the same sample scenarios.
-Support accent-insensitive Vietnamese search, whole VND, local dates (dd/mm/yyyy, UTC+7)
-and readable explanations for rejected operations.
+\subsection*{1.2 Solution}\addcontentsline{toc}{subsection}{1.2 Solution}
 
-% In landscape, the portrait top and bottom margins become the side margins.
-\newgeometry{left=14mm,right=14mm,top=8mm,bottom=8mm}
+\textbf{Donation Statement} turns these claims into checkable data:
+
+\begin{itemize}[leftmargin=*,itemsep=1pt,topsep=2pt]
+\item Every campaign registers one \textbf{dedicated bank account} that the platform monitors read-only. The platform never holds money.
+\item Donors pay with a \textbf{VietQR} code carrying a unique reference (\texttt{DN} + 8 hex characters). The \textbf{bank's notification} (webhook) confirms the payment, so a donation exists only if the bank says so.
+\item Every incoming and outgoing bank transaction becomes an \textbf{immutable row} of a public statement.
+\item Owners must \textbf{explain each outflow}: split it across projects, operating cost or refunds, and attach evidence.
+\item The system raises \textbf{red flags} automatically: money held long after the deadline, unexplained spending, repeated deadline extensions, transfers that never arrive, budgets raised after overspending, high overhead, and money arriving after a campaign closed.
+\end{itemize}
+
+Anyone can open a campaign's statement, check whether a claimed donation really happened, and trace where a campaign's money went.
+
+\subsection*{1.3 Architecture}\addcontentsline{toc}{subsection}{1.3 Architecture}
+
+\begin{Verbatim}[fontsize=\scriptsize,breaklines,breakanywhere,frame=single,framerule=0.3pt,rulecolor=\color{black!25}]
+ Donor ──VietQR──▶ Bank ──webhook──▶ Flask app ──CALL sp_ingest_bank_event──▶ MySQL 8
+                                      │  (one MySQL user per role, D-026)      │ procedures, triggers,
+ Public / KOL / auditor / admin ──────┘  parameterized SQL only, no ORM        │ views, events, roles
+\end{Verbatim}
+
+All business rules live in the database (constraints, triggers, stored procedures); the web application only calls procedures and reads views. The bank is mocked for the course demo, with a payload modelled on SePay/Casso.
+
+\subsection*{1.4 Scope}\addcontentsline{toc}{subsection}{1.4 Scope}
+
+The system monitors charity money for campaigns run by individuals (KOLs, celebrities) and organizations in Vietnam. It \textbf{never holds money}: each campaign registers a dedicated bank account, and the platform records that account's incoming and outgoing transactions from the bank feed (mocked in the course demo). It provides a public, queryable statement and automatic red flags.
+
+\subsubsection*{Actors}
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.123\linewidth}>{\raggedright\arraybackslash}p{0.381\linewidth}>{\raggedright\arraybackslash}p{0.460\linewidth}@{}}
+\toprule
+\textbf{Actor} & \textbf{Who} & \textbf{How identified} \\
+\midrule
+\endhead
+Public & Anyone, not logged in & — \\
+Donor & Any registered user & \texttt{user\_\allowbreak{}account.\allowbreak{}role =\allowbreak{} USER} \\
+Authorized person & A user whose identity (KYC) an admin approved & derived: latest decided KYC request = \texttt{APPROVED} (D-027) \\
+Org manager & A user who manages an organization & derived: \texttt{org\_\allowbreak{}member.\allowbreak{}member\_\allowbreak{}role =\allowbreak{} MANAGER} \\
+Auditor & Independent reviewer & \texttt{role =\allowbreak{} AUDITOR} \\
+Admin & Platform operator & \texttt{role =\allowbreak{} ADMIN} \\
+Bank feed & Bank notification service (mocked) & webhook secret; MySQL user \texttt{web\_\allowbreak{}webhook} \\
+\bottomrule
+\end{longtable}
+}
+
+A single person can be a donor, an authorized person and an org manager at the same time.
+
+\clearpage
+\section*{2. Requirements}\addcontentsline{toc}{section}{2. Requirements}
+
+\subsection*{2.1 Functional requirements}\addcontentsline{toc}{subsection}{2.1 Functional requirements}
+
+\subsubsection*{Public}
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.069\linewidth}>{\raggedright\arraybackslash}p{0.907\linewidth}@{}}
+\toprule
+\textbf{ID} & \textbf{Requirement} \\
+\midrule
+\endhead
+FR-P01 & As the public, I can list and search campaigns by title, owner, status and whether they have open red flags. \\
+FR-P02 & I can open a campaign's \textbf{statement}: every incoming and outgoing transaction, with time, type, amount, donor display name (or ``Anonymous'') and the outflow's explanation. \\
+FR-P03 & I can see each campaign's totals: target, received, disbursed, refunded, \textbf{held}, and its collection and disbursement deadlines. \\
+FR-P04 & I can see each project's original budget, current budget, actual spending and its revision history. \\
+FR-P05 & I can see the full history of a campaign's deadline extensions, with reasons. \\
+FR-P06 & I can \textbf{look up a claimed donation} by ref code or donor display name and see whether it was confirmed by the bank, and for how much (``flex checker''). \\
+FR-P07 & I can \textbf{trace} where a campaign's money went: transfers to other campaigns and spending by project. \\
+FR-P08 & I can see open red flags on campaigns and owners. \\
+FR-P09 & I can view statistics: daily / monthly / yearly inflow and outflow, rankings of campaigns and owners. \\
+FR-P10 & I can export a campaign statement as CSV. \\
+FR-P11 & I can donate without an account using a campaign's static QR; the donation appears as anonymous (D-030). \\
+\bottomrule
+\end{longtable}
+}
+
+\subsubsection*{Donor (registered user)}
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.069\linewidth}>{\raggedright\arraybackslash}p{0.907\linewidth}@{}}
+\toprule
+\textbf{ID} & \textbf{Requirement} \\
+\midrule
+\endhead
+FR-D01 & I can register with email and password, log in and log out. \\
+FR-D02 & I can create a donation for an active campaign: choose amount and anonymity, receive a VietQR with a unique ref code. \\
+FR-D03 & After I pay in my bank app, I see the donation confirmed automatically, at the amount the bank reports. \\
+FR-D04 & I can see all my donations, including anonymous ones, with their confirmation status. \\
+FR-D05 & I can submit a KYC request (national ID, phone, document link) to become an authorized person. \\
+FR-D06 & Before I am verified, I can propose a campaign (title, description, target, optional organization and document link) and see the status of my proposals (D-040). \\
+\bottomrule
+\end{longtable}
+}
+
+\subsubsection*{Authorized person / org manager (campaign managers)}
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.069\linewidth}>{\raggedright\arraybackslash}p{0.907\linewidth}@{}}
+\toprule
+\textbf{ID} & \textbf{Requirement} \\
+\midrule
+\endhead
+FR-M01 & As an authorized person, I can create an organization; I become its first manager. \\
+FR-M02 & As an org manager, I can add and remove members and managers (an organization always keeps at least one manager). \\
+FR-M03 & As an authorized person or org manager, I can create a campaign (owned by me or my organization) with its dedicated bank account. \\
+FR-M04 & I can edit a campaign's title and description; I can extend its collection end or disbursement deadline only with a reason, which is shown publicly. \\
+FR-M05 & I can create, edit and delete projects (sub-budgets) of my campaign; deleting is only possible if nothing has been spent on it. \\
+FR-M06 & I can change a project budget only with a reason; the old value is kept in history. \\
+FR-M07 & I can explain each outgoing transaction by splitting it into allocations (project spending, operating cost, or refund of a specific incoming transaction). \\
+FR-M08 & I can attach several evidence items (invoice, receipt, photo, contract) with document number and link to an outgoing transaction. \\
+FR-M09 & I see my campaigns' unexplained outflows and open flags. \\
+FR-M10 & I can close a campaign once it holds no money, or cancel it. \\
+\bottomrule
+\end{longtable}
+}
+
+\subsubsection*{Auditor}
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.069\linewidth}>{\raggedright\arraybackslash}p{0.907\linewidth}@{}}
+\toprule
+\textbf{ID} & \textbf{Requirement} \\
+\midrule
+\endhead
+FR-A01 & I can view all flags, filter them, and resolve or dismiss each with a note. \\
+FR-A02 & I can view the audit log (who changed what, when, old and new values). \\
+FR-A03 & I can correct a wrongly linked transaction (intent match or transfer pair); the correction is audit-logged and money facts never change. \\
+\bottomrule
+\end{longtable}
+}
+
+\subsubsection*{Admin}
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.069\linewidth}>{\raggedright\arraybackslash}p{0.907\linewidth}@{}}
+\toprule
+\textbf{ID} & \textbf{Requirement} \\
+\midrule
+\endhead
+FR-X01 & I can review KYC requests (seeing decrypted identity data), approve, reject, or later revoke them. \\
+FR-X02 & I can verify organizations. \\
+FR-X03 & I can verify a campaign's bank account, which allows the campaign to become active. \\
+FR-X04 & I can list, search and filter users; lock, deactivate and change their role. \\
+FR-X05 & I can edit red-flag thresholds in the system configuration. \\
+FR-X06 & (Demo) I can use the bank simulator to send incoming and outgoing transactions to the webhook. \\
+FR-X07 & I can approve or reject another user's campaign proposal (a rejection needs a note), reject an organization or bank-account verification with a reason, and delete a draft campaign; who decided and when is kept (D-042). \\
+\bottomrule
+\end{longtable}
+}
+
+\subsubsection*{System (automatic)}
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.069\linewidth}>{\raggedright\arraybackslash}p{0.907\linewidth}@{}}
+\toprule
+\textbf{ID} & \textbf{Requirement} \\
+\midrule
+\endhead
+FR-S01 & Record every bank transaction of a monitored account exactly once, even if the bank resends it. \\
+FR-S02 & Classify each transaction: donation (matched ref code), anonymous income, transfer in/out (counterparty is another monitored account), or outflow. \\
+FR-S03 & Pair the two halves of an inter-campaign transfer. \\
+FR-S04 & Detect red flags periodically (\S{}2.7) and never open duplicate flags. \\
+FR-S05 & Refresh reporting summaries periodically. \\
+FR-S06 & Log every change to mutable data in the audit log. \\
+\bottomrule
+\end{longtable}
+}
+
+\subsubsection*{Red flags}
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.206\linewidth}>{\raggedright\arraybackslash}p{0.087\linewidth}>{\raggedright\arraybackslash}p{0.672\linewidth}@{}}
+\toprule
+\textbf{Flag} & \textbf{Target} & \textbf{Raised when (thresholds in \texttt{system\_\allowbreak{}config})} \\
+\midrule
+\endhead
+\texttt{HIGH\_\allowbreak{}RETENTION} & campaign & held / received \textgreater{} X\% more than N days after \texttt{disburse\_\allowbreak{}deadline} \\
+\texttt{OWNER\_\allowbreak{}HIGH\_\allowbreak{}RETENTION} & owner party & the same, aggregated across all the owner's campaigns \\
+\texttt{REPEATED\_\allowbreak{}EXTENSION} & campaign & deadline extended more than K times \\
+\texttt{UNEXPLAINED\_\allowbreak{}OUTFLOW} & campaign & an outflow is not fully explained (allocations = amount and $\geq$ 1 evidence) N days after it occurred \\
+\texttt{TRANSFER\_\allowbreak{}MISMATCH} & campaign & a \texttt{TRANSFER\_\allowbreak{}OUT} has no paired \texttt{TRANSFER\_\allowbreak{}IN} after N days \\
+\texttt{BUDGET\_\allowbreak{}PATCHED} & campaign & a project budget was raised after spending already exceeded it \\
+\texttt{HIGH\_\allowbreak{}OVERHEAD} & campaign & operating cost \textgreater{} Y\% of total outflow \\
+\texttt{MONEY\_\allowbreak{}AFTER\_\allowbreak{}CLOSE} & campaign & money arrives at a \texttt{CLOSED} or \texttt{CANCELLED} campaign \\
+\bottomrule
+\end{longtable}
+}
+
+\subsection*{2.2 Non-functional requirements}\addcontentsline{toc}{subsection}{2.2 Non-functional requirements}
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.069\linewidth}>{\raggedright\arraybackslash}p{0.097\linewidth}>{\raggedright\arraybackslash}p{0.798\linewidth}@{}}
+\toprule
+\textbf{ID} & \textbf{Category} & \textbf{Requirement (measurable)} \\
+\midrule
+\endhead
+NFR-01 & Integrity & No MySQL account, including root via normal DML, can UPDATE money facts or DELETE any bank transaction or history row; attempts fail with an error. \\
+NFR-02 & Integrity & Every business rule in \S{}4 is enforced in the database (constraint, trigger or procedure), not only in the web app. \\
+NFR-03 & Idempotency & Delivering the same bank event N times creates exactly one transaction. \\
+NFR-04 & Privacy & National ID, phone and donor bank account numbers are unreadable in the tables without the key; only the admin KYC review decrypts. \\
+NFR-05 & Privacy & No public page or public view reveals an anonymous donor's identity. \\
+NFR-06 & Security & Each web role connects with its own MySQL user holding only EXECUTE on its procedures and SELECT on its views (no direct table writes). \\
+NFR-07 & Security & All SQL is parameterized; SQL-injection test strings in every input are treated as data. \\
+NFR-08 & Security & Passwords are stored salted and hashed; secrets (DB passwords, AES key, webhook secret) are never in the repository. \\
+NFR-09 & Auditability & 100\% of changes to mutable tables produce an audit-log row with old/new values, MySQL user and application user. \\
+NFR-10 & Performance & With $\geq$ 1,000,000 transactions: a campaign statement page (50 rows) \textless{} 200 ms; monthly statistics for a year \textless{} 500 ms; flex-checker lookup \textless{} 100 ms (measured in A6). \\
+NFR-11 & Performance & Webhook ingestion of one event \textless{} 100 ms. \\
+NFR-12 & Reproducibility & One script (\texttt{db/\allowbreak{}build.\allowbreak{}sql}) rebuilds schema, logic, security and sample data on an empty MySQL 8.0.16+ server; running it twice gives the same result. \\
+NFR-13 & Usability & Amounts are shown in VND format (\texttt{500.\allowbreak{}000 ₫}), dates as \texttt{dd/\allowbreak{}mm/\allowbreak{}yyyy} in UTC+7; Vietnamese text is stored and searched correctly (accent-insensitive search). \\
+NFR-14 & Usability & Every business-rule violation shows the user a readable message, not a database error. \\
+NFR-15 & Concurrency & Concurrent requests never break a business rule: each race in concurrency.md (C-01 to C-17) is prevented by a named lock or constraint. Readers never block the webhook. A deadlock or lock timeout is retried, not shown as a failure (D-039). \\
+\bottomrule
+\end{longtable}
+}
+
+\subsection*{2.3 Business rules and where each is enforced}\addcontentsline{toc}{subsection}{2.3 Business rules and where each is enforced}
+
+Each rule names its enforcement point: a constraint (\texttt{CHECK}, \texttt{UNIQUE}, FK) where the rule involves one row, a \textbf{trigger} (B2) where it involves other rows and must hold even if a procedure is bypassed, a \textbf{procedure} (B1) for workflow rules, and \textbf{grants} (B3) for who may do what.
+
+Each rule states where it is enforced. ``Procedure'' means inside the stored procedure that performs the action (B1); ``trigger'' means B2; ``grants'' means B3.
+
+\subsubsection*{Identity \& access}
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.068\linewidth}>{\raggedright\arraybackslash}p{0.602\linewidth}>{\raggedright\arraybackslash}p{0.294\linewidth}@{}}
+\toprule
+\textbf{\#} & \textbf{Rule} & \textbf{Enforced by} \\
+\midrule
+\endhead
+BR-01 & A person has at most one user account; every account belongs to exactly one person. & \texttt{UNIQUE} + \texttt{NOT NULL} FK \\
+BR-02 & Email addresses are unique. & \texttt{UNIQUE} \\
+BR-03 & A national ID belongs to at most one person. & \texttt{UNIQUE} on \texttt{national\_\allowbreak{}id\_\allowbreak{}hash} \\
+BR-04 & A person has at most one \texttt{PENDING} KYC request at a time. & \texttt{UNIQUE} on generated column \texttt{pending\_\allowbreak{}person\_\allowbreak{}id} \\
+BR-05 & KYC requests and organizations are verified only by an admin; an admin cannot decide their own KYC request. & procedure \\
+BR-06 & A person is \emph{authorized} when their latest decided KYC request is \texttt{APPROVED}; an admin can later \texttt{REVOKE} it. & derived (function / view) \\
+BR-07 & An organization always has at least one manager. & procedure \\
+BR-44 & Every party is exactly one of person or organization, matching its \texttt{party\_\allowbreak{}type}. & composite FK \texttt{(\allowbreak{}party\_\allowbreak{}id,\allowbreak{} party\_\allowbreak{}type)} + \texttt{CHECK} on subtype \\
+\bottomrule
+\end{longtable}
+}
+
+\subsubsection*{Campaigns}
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.068\linewidth}>{\raggedright\arraybackslash}p{0.667\linewidth}>{\raggedright\arraybackslash}p{0.230\linewidth}@{}}
+\toprule
+\textbf{\#} & \textbf{Rule} & \textbf{Enforced by} \\
+\midrule
+\endhead
+BR-08 & A campaign's owner is an authorized person or a verified organization. & procedure \\
+BR-09 & \texttt{collect\_\allowbreak{}start $\leq$ collect\_\allowbreak{}end $\leq$ disburse\_\allowbreak{}deadline}. & \texttt{CHECK} \\
+BR-10 & Each campaign has exactly one monitored bank account; an account (\texttt{bank\_\allowbreak{}bin}, \texttt{account\_\allowbreak{}number}) is never reused by another campaign. & \texttt{UNIQUE (\allowbreak{}campaign\_\allowbreak{}id)}, \texttt{UNIQUE (\allowbreak{}bank\_\allowbreak{}bin,\allowbreak{} account\_\allowbreak{}number)}, both rows created in one transaction \\
+BR-11 & A campaign becomes \texttt{ACTIVE} only after an admin has verified its bank account. & procedure \\
+BR-12 & Status only moves forward: \texttt{DRAFT $\rightarrow$ ACTIVE $\rightarrow$ CLOSED}; \texttt{DRAFT} or \texttt{ACTIVE $\rightarrow$ CANCELLED}. & trigger (compares OLD/NEW) \\
+BR-13 & Collection end and disbursement deadline change only through the extension procedure; each change is recorded with a reason; a date cannot be moved into the past. & procedure + append-only history \\
+BR-14 & A campaign can be \texttt{CLOSED} only when its held balance is 0. & procedure \\
+BR-15 & Only a \texttt{DRAFT} campaign with no transactions or intents can be deleted; others are closed or cancelled. & procedure + FK \texttt{RESTRICT} \\
+\bottomrule
+\end{longtable}
+}
+
+\subsubsection*{Projects \& budgets}
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.068\linewidth}>{\raggedright\arraybackslash}p{0.740\linewidth}>{\raggedright\arraybackslash}p{0.156\linewidth}@{}}
+\toprule
+\textbf{\#} & \textbf{Rule} & \textbf{Enforced by} \\
+\midrule
+\endhead
+BR-16 & A project belongs to one campaign; its budget is \textgreater{} 0; project names are unique within a campaign. & FK + \texttt{CHECK} + \texttt{UNIQUE} \\
+BR-17 & Budget changes create an append-only revision with a mandatory reason. & procedure + trigger \\
+BR-18 & A project that has allocations cannot be deleted. & FK \texttt{RESTRICT} \\
+\bottomrule
+\end{longtable}
+}
+
+\subsubsection*{Donations \& bank transactions}
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.068\linewidth}>{\raggedright\arraybackslash}p{0.621\linewidth}>{\raggedright\arraybackslash}p{0.276\linewidth}@{}}
+\toprule
+\textbf{\#} & \textbf{Rule} & \textbf{Enforced by} \\
+\midrule
+\endhead
+BR-19 & Payment intents are created only for \texttt{ACTIVE} campaigns during the collection period, by logged-in donors; amount \textgreater{} 0. & procedure + \texttt{CHECK} \\
+BR-20 & Ref codes are unique; an intent is matched by at most one transaction. & \texttt{UNIQUE (\allowbreak{}ref\_\allowbreak{}code)}, \texttt{UNIQUE (\allowbreak{}intent\_\allowbreak{}id)} on \texttt{bank\_\allowbreak{}transaction} \\
+BR-21 & A transaction matches an intent only if it is incoming, to the intent's campaign, and occurred before the intent expired; it is recorded at the bank amount. A late or unmatched payment is \texttt{ANONYMOUS\_\allowbreak{}IN}. & procedure \\
+BR-22 & Bank transactions are created only by the bank-ingestion procedure. & grants (only \texttt{web\_\allowbreak{}webhook} may execute it) \\
+BR-23 & \texttt{(\allowbreak{}account\_\allowbreak{}id,\allowbreak{} bank\_\allowbreak{}txn\_\allowbreak{}id)} is unique; repeated deliveries are ignored. & \texttt{UNIQUE} \\
+BR-24 & Fact columns (account, bank txn id, direction, amount, content, counterparty, time) are never updated and no transaction is ever deleted. Only the interpretation may be corrected: \texttt{intent\_\allowbreak{}id} together with \texttt{txn\_\allowbreak{}type} (\texttt{DONATION} $\leftrightarrow$ \texttt{ANONYMOUS\_\allowbreak{}IN}, keeping BR-26), and \texttt{paired\_\allowbreak{}txn\_\allowbreak{}id}. Corrections are made only by an auditor, and every correction is audited. & trigger + procedure \\
+BR-25 & The type matches the direction: IN $\rightarrow$ \texttt{DONATION}, \texttt{ANONYMOUS\_\allowbreak{}IN}, \texttt{TRANSFER\_\allowbreak{}IN}; OUT $\rightarrow$ \texttt{OUTFLOW}, \texttt{TRANSFER\_\allowbreak{}OUT}. & \texttt{CHECK} \\
+BR-26 & A transaction is a \texttt{DONATION} if and only if it references an intent. & \texttt{CHECK} \\
+BR-27 & A transaction is a transfer if and only if its counterparty is another monitored account. A transfer pair is one \texttt{TRANSFER\_\allowbreak{}OUT} and one \texttt{TRANSFER\_\allowbreak{}IN} with the same amount, on different campaigns, each side's counterparty being the other's account; a transaction is in at most one pair. & \texttt{CHECK} + \texttt{UNIQUE (\allowbreak{}paired\_\allowbreak{}txn\_\allowbreak{}id)} + trigger \\
+BR-28 & Money arriving at a \texttt{CLOSED} or \texttt{CANCELLED} campaign is still recorded and raises \texttt{MONEY\_\allowbreak{}AFTER\_\allowbreak{}CLOSE}. & procedure + flag \\
+\bottomrule
+\end{longtable}
+}
+
+\subsubsection*{Outflow explanations}
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.068\linewidth}>{\raggedright\arraybackslash}p{0.701\linewidth}>{\raggedright\arraybackslash}p{0.195\linewidth}@{}}
+\toprule
+\textbf{\#} & \textbf{Rule} & \textbf{Enforced by} \\
+\midrule
+\endhead
+BR-29 & Allocations attach only to \texttt{OUTFLOW} transactions. & trigger \\
+BR-30 & The allocations of an outflow total \textbf{at most} its amount. An outflow is \emph{fully explained} when they equal the amount and it has $\geq$ 1 evidence item. & trigger ($\leq$) + derived view \\
+BR-31 & Purpose fields: \texttt{PROJECT\_\allowbreak{}SPEND} needs \texttt{project\_\allowbreak{}id} and no \texttt{refunded\_\allowbreak{}txn\_\allowbreak{}id}; \texttt{OPERATING\_\allowbreak{}COST} needs neither; \texttt{REFUND} needs \texttt{refunded\_\allowbreak{}txn\_\allowbreak{}id} and no \texttt{project\_\allowbreak{}id}. & \texttt{CHECK} \\
+BR-32 & A project allocation's project belongs to the same campaign as the outflow. & trigger \\
+BR-33 & A refund points to a \texttt{DONATION} or \texttt{ANONYMOUS\_\allowbreak{}IN} of the same campaign; total refunds of a transaction $\leq$ its amount. & trigger \\
+BR-34 & Evidence belongs to exactly one outflow; an outflow may have many evidence items. & FK \\
+BR-35 & Only the campaign's managers allocate or attach evidence; every edit is audited. & procedure + audit trigger \\
+\bottomrule
+\end{longtable}
+}
+
+\subsubsection*{Flags, privacy, audit}
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.068\linewidth}>{\raggedright\arraybackslash}p{0.718\linewidth}>{\raggedright\arraybackslash}p{0.177\linewidth}@{}}
+\toprule
+\textbf{\#} & \textbf{Rule} & \textbf{Enforced by} \\
+\midrule
+\endhead
+BR-36 & A flag targets exactly one campaign or one owner party. & \texttt{CHECK} \\
+BR-37 & At most one \texttt{OPEN} flag per (target, type). & \texttt{UNIQUE} on generated column \texttt{open\_\allowbreak{}key} \\
+BR-38 & Only auditors resolve or dismiss flags, with a note; flags are never deleted. & procedure + trigger \\
+BR-39 & Flag thresholds come from \texttt{system\_\allowbreak{}config}. & procedure \\
+BR-40 & Anonymous donors are never named in public data. & views \\
+BR-41 & Sensitive fields are stored encrypted and decrypted only in the admin KYC review. & functions + grants \\
+BR-42 & Application MySQL accounts have no direct table writes. & grants \\
+BR-43 & Every change to mutable tables is audit-logged; the audit log is append-only. & triggers \\
+\bottomrule
+\end{longtable}
+}
+
+\subsection*{2.4 Assumptions and out of scope}\addcontentsline{toc}{subsection}{2.4 Assumptions and out of scope}
+
+\begin{itemize}[leftmargin=*,itemsep=1pt,topsep=2pt]
+\item The bank feed is simulated; the payload format is ours (defined in B0), modelled on SePay/Casso.
+\item Money sent to accounts that are not monitored is invisible to the platform.
+\item Evidence is a link to a file hosted elsewhere; the platform does not store files.
+\item Whether goods were really delivered is not verified; evidence makes the claim checkable.
+\item KYC is an admin approval of submitted data, not a legal identity check.
+\item Amounts are VND only.
+\end{itemize}
 \begin{landscape}
-\pdfpageattr{/Rotate 90}
-\thispagestyle{empty}
-\subsection{Entity--relationship diagram}
-\setlength{\intextsep}{4pt}
-\begin{figure}[!ht]
-\centering
-% Use one bp per pixel for the trim values on this PNG, which has no stored DPI.
-\pdfimageresolution=72
-\includegraphics[width=\linewidth,trim=56 76 63 45,clip]{figures/core-schema.png}
-\caption{The 19 core entities. The \(\rightarrow\)user labels mark foreign keys to
-\code{user_account} that identify who performed an action.}
-\label{fig:erd}
-\end{figure}
+\section*{3. Conceptual design (ERD)}\addcontentsline{toc}{section}{3. Conceptual design (ERD)}
+\begin{center}
+\includegraphics[width=\linewidth,height=0.78\textheight,keepaspectratio]{erd.png}
+\end{center}
+\captionof*{figure}{\small Entity-relationship diagram (20 tables). Lines join an FK column to the key it references; ``$\rightarrow$user'' marks FKs to user\_account that record who did something (lines omitted for readability).}
 \end{landscape}
-\pdfpageattr{}
-\restoregeometry
 
-\subsection{Normalization through Third Normal Form (3NF)}
-\textbf{First normal form.} Each column holds one value in its domain. An organization with
-three members has three membership rows. An outflow with two allocations and three receipts
-has two allocation rows and three evidence rows. Deadline and budget changes each have their own
-history rows. Each audit snapshot is one immutable document.
+\subsection*{3.1 Entities}\addcontentsline{toc}{subsection}{3.1 Entities}
 
-\textbf{Functional dependencies.} The table lists the determinants for the independent facts
-in each relation. The first key is primary. A slash separates alternate keys and a plus joins
-columns in a composite key. Each listed key determines all attributes in its row.
-
-\begingroup
-\footnotesize
-\renewcommand{\arraystretch}{1.15}
-\begin{tabularx}{\linewidth}{@{}L{41mm}L{62mm}Y@{}}
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.200\linewidth}>{\raggedright\arraybackslash}p{0.551\linewidth}>{\raggedright\arraybackslash}p{0.213\linewidth}@{}}
 \toprule
-\textbf{Relation} & \textbf{Candidate keys} & \textbf{Facts determined (examples)}\\
+\textbf{Entity} & \textbf{Purpose} & \textbf{Justified by} \\
 \midrule
-\code{party} & \code{party_id} & Type, display name, creation time\\
-\code{person} & \code{party_id} & Personal identity, birth date\\
-\code{organization} & \code{party_id} / \code{registration_no} & Legal name, contact, verification\\
-\code{user_account} & \code{user_id} / \code{person_party_id} / \code{email} & Credentials, role, account status\\
-\code{kyc_request} & \code{request_id} & Applicant, document, decision\\
-\code{org_member} & \code{org_party_id} + \code{person_party_id} & Role in this group, date joined\\
-\midrule
-\code{campaign} & \code{campaign_id} & Owner, title, dates, target, status\\
-\code{campaign_period_history} & \code{history_id} & Old and new dates, reason, actor\\
-\code{bank} & \code{bank_bin} / \code{short_name} & Bank identity and full name\\
-\code{monitored_bank_account} & \code{account_id} / \code{campaign_id} / \newline
-\code{bank_bin} + \code{account_number} & Holder and verification details\\
-\code{project} & \code{project_id} / (\code{campaign_id} + \code{name}) & Original budget and status\\
-\code{budget_revision} & \code{revision_id} & Project, amounts, reason, actor\\
-\midrule
-\code{payment_intent} & \code{intent_id} / \code{ref_code} & Donor, campaign, pledge, expiry\\
-\code{bank_transaction} & \code{txn_id} / (\code{account_id} + \code{bank_txn_id}) & Amount, time and payment links\\
-\code{outflow_allocation} & \code{allocation_id} & Outflow, amount and destination\\
-\code{evidence} & \code{evidence_id} & Outflow, document link, uploader\\
-\code{flag} & \code{flag_id} & Target, issue, severity, resolution\\
-\code{audit_log} & \code{log_id} + \code{changed_at} & Action, actors, row snapshots\\
-\code{system_config} & \code{config_key} & Setting value, type, last editor\\
-\midrule
-\code{campaign_request} & \code{request_id} & Submitted proposal and decision\\
-\code{report_daily_campaign} & \code{campaign_id} + \code{day} & Daily cash flows and donation count\\
+\endhead
+\texttt{party} & Supertype: anyone who can own a campaign & FR-M03, D-010 \\
+\texttt{person} & Individual; holds encrypted identity data & FR-D05, BR-03 \\
+\texttt{organization} & Charity organization & FR-M01, FR-X02 \\
+\texttt{user\_\allowbreak{}account} & Login credentials and system role & FR-D01, D-027 \\
+\texttt{kyc\_\allowbreak{}request} & Identity verification requests and decisions (history) & FR-D05, FR-X01, BR-04–06 \\
+\texttt{org\_\allowbreak{}member} & Person $\leftrightarrow$ organization membership (M:N) & FR-M02, BR-07 \\
+\texttt{campaign\_\allowbreak{}request} & A campaign proposal from a user who is not yet verified; never holds money & FR-D06, D-040 \\
+\texttt{campaign} & A call for donations: the unit of accountability & FR-M03, D-008 \\
+\texttt{campaign\_\allowbreak{}period\_\allowbreak{}history} & Every deadline change with reason & FR-P05, BR-13 \\
+\texttt{bank} & Bank lookup (BIN $\rightarrow$ name) & 3NF, VietQR needs the BIN \\
+\texttt{monitored\_\allowbreak{}bank\_\allowbreak{}account} & The campaign's dedicated account (1:1) & D-001, BR-10, BR-11 \\
+\texttt{project} & Sub-budget of a campaign & FR-M05, D-009 \\
+\texttt{budget\_\allowbreak{}revision} & Every budget change with reason & FR-P04, BR-17 \\
+\texttt{payment\_\allowbreak{}intent} & A donor's donation request with a ref code & FR-D02, BR-19–21 \\
+\texttt{bank\_\allowbreak{}transaction} & One bank transaction: facts + classification & FR-S01–S03, D-031 \\
+\texttt{outflow\_\allowbreak{}allocation} & How an outflow is split (project / overhead / refund) & FR-M07, BR-29–33 \\
+\texttt{evidence} & Invoices, receipts, photos for an outflow & FR-M08, BR-34 \\
+\texttt{flag} & Red flags on a campaign or an owner & \S{}2.7 of requirements, BR-36–38 \\
+\texttt{audit\_\allowbreak{}log} & Change history of mutable tables & NFR-09, BR-43 \\
+\texttt{system\_\allowbreak{}config} & Red-flag thresholds & BR-39, FR-X05 \\
 \bottomrule
-\end{tabularx}\par\smallskip
-\endgroup
+\end{longtable}
+}
 
-\textbf{Second normal form.} No proper subset of a candidate key determines an independent
-non-key fact. A role belongs to a person in a particular organization. An account number needs
-its bank, a project name needs its campaign, and an external transaction ID needs its account.
-Daily totals vary by both campaign and date. For the partitioned log, the declared event key
-uses both sequence and timestamp. Neither column alone has a uniqueness constraint.
-Single-column keys have no partial dependency.
+\subsection*{3.2 Key modelling decisions}\addcontentsline{toc}{subsection}{3.2 Key modelling decisions}
 
-\textbf{Third normal form.} For each nontrivial dependency \(X\to A\), \(X\) must be a superkey
-or \(A\) part of a candidate key. In the logical relations above, each determinant of an independent
-non-key fact is a key. For example, \code{account_id} determines \code{bank_bin}, which determines
-the bank name. Keeping the name in \code{bank} removes that transitive dependency. Similarly,
-the account supplies the campaign for a transaction, and the intent supplies its donor.
-Neither fact is copied onto the ledger. Thus the logical relations satisfy 3NF.
+\textbf{Specialization: party $\rightarrow$ person / organization (disjoint, total; D-010).} A campaign owner is either a person or an organization. \texttt{party} holds what they share; \texttt{person} and \texttt{organization} share its primary key. A composite FK \texttt{(\allowbreak{}party\_\allowbreak{}id,\allowbreak{} party\_\allowbreak{}type) $\rightarrow$ party(\allowbreak{}party\_\allowbreak{}id,\allowbreak{} party\_\allowbreak{}type)} plus a \texttt{CHECK} on each subtype's \texttt{party\_\allowbreak{}type} makes it impossible for a party to be both, or to have the wrong subtype row (BR-44).
 
-\textbf{Physical distinctions.} The proof excludes fixed subtype tags, generated uniqueness
-columns and redundant classifications. In the physical ledger, \code{txn_type} determines
-\code{direction}. The logical ledger derives direction from type, while a physical check enforces
-their agreement. Nullable unique references apply only when present. The last two rows describe
-a proposed extension and a derived summary outside Figure~\ref{fig:erd}.
+\textbf{Campaign $\leftrightarrow$ monitored bank account (1:1, never reused; D-001, D-034).} \texttt{UNIQUE (\allowbreak{}campaign\_\allowbreak{}id)} makes it 1:1 and \texttt{UNIQUE (\allowbreak{}bank\_\allowbreak{}bin,\allowbreak{} account\_\allowbreak{}number)} forbids reusing an account for another campaign, so a statement can never mix two campaigns' money.
+
+**One \texttt{bank\_\allowbreak{}transaction} table for facts and interpretation (D-031).** The first draft had a bank event and a ledger entry, 1:1, both storing amount, direction and time: the same fact twice. The merged table stores the bank facts (immutable, enforced by trigger) and our classification (\texttt{txn\_\allowbreak{}type}, \texttt{intent\_\allowbreak{}id}, \texttt{paired\_\allowbreak{}txn\_\allowbreak{}id}), which only an auditor may correct. There is no ``reversal'' type: a mistake in the facts can't happen (they come from the bank), and a misinterpretation is corrected in place with an audit trail.
+
+\textbf{Self-relationships.} \texttt{bank\_\allowbreak{}transaction.\allowbreak{}paired\_\allowbreak{}txn\_\allowbreak{}id $\rightarrow$ bank\_\allowbreak{}transaction} links the two halves of an inter-campaign transfer (1:1, \texttt{UNIQUE}). \texttt{counterparty\_\allowbreak{}account\_\allowbreak{}id $\rightarrow$ monitored\_\allowbreak{}bank\_\allowbreak{}account} records that the other side is another campaign; it is set at ingestion, while the counterparty account number is still plaintext, because afterwards it is encrypted with a random IV and can no longer be compared.
+
+\textbf{Outflow allocation with an exclusive arc (D-032).} One payment can cover several projects, overhead and refunds. \texttt{outflow\_\allowbreak{}allocation} resolves outflow M:N project and outflow M:N refunded donation; each row points to a project \textbf{or} a refunded transaction, never both (\texttt{CHECK}, BR-31). Evidence is a separate child table (several documents per outflow).
+
+\textbf{History instead of overwriting (D-014, D-017, D-033).} \texttt{campaign\_\allowbreak{}period\_\allowbreak{}history}, \texttt{budget\_\allowbreak{}revision}, \texttt{kyc\_\allowbreak{}request} and \texttt{audit\_\allowbreak{}log} are append-only; the current value lives in the main row or is derived.
+
+\textbf{Partial uniqueness with generated columns.} MySQL has no \texttt{UNIQUE .\allowbreak{}.\allowbreak{}.\allowbreak{} WHERE}. ``At most one pending KYC request per person'' and ``at most one open flag per target and type'' are \texttt{UNIQUE} indexes on STORED generated columns that are \texttt{NULL} except in the restricted state (NULLs never collide).
+
+\textbf{Ternary relationships.} None remains. Every place where three entities meet was checked:
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.181\linewidth}>{\raggedright\arraybackslash}p{0.343\linewidth}>{\raggedright\arraybackslash}p{0.440\linewidth}@{}}
+\toprule
+\textbf{Where three entities meet} & \textbf{Resolved as} & \textbf{Why it is not a true ternary} \\
+\midrule
+\endhead
+Donor \textperiodcentered{} Campaign \textperiodcentered{} Bank transaction & \texttt{payment\_\allowbreak{}intent} (donor M:N campaign) + \texttt{bank\_\allowbreak{}transaction.\allowbreak{}intent\_\allowbreak{}id} (1:1) & \texttt{txn $\rightarrow$ account $\rightarrow$ campaign} and \texttt{intent $\rightarrow$ donor,\allowbreak{} campaign}: a three-key table would repeat the campaign and could contradict the account's campaign \\
+Outflow \textperiodcentered{} Project \textperiodcentered{} Refunded donation & \texttt{outflow\_\allowbreak{}allocation} with an exclusive arc & two binary M:N relationships sharing one table; a row never links all three \\
+Person \textperiodcentered{} Organization \textperiodcentered{} Role & \texttt{org\_\allowbreak{}member}, role as attribute & one role per person per organization: \texttt{\{org,\allowbreak{} person\} $\rightarrow$ role} \\
+Campaign A \textperiodcentered{} Campaign B \textperiodcentered{} Transaction & \texttt{account\_\allowbreak{}id} + \texttt{counterparty\_\allowbreak{}account\_\allowbreak{}id}, \texttt{paired\_\allowbreak{}txn\_\allowbreak{}id} & each row has one account and one counterparty; the pair links two rows \\
+\bottomrule
+\end{longtable}
+}
+
 \clearpage
+\section*{4. Logical design}\addcontentsline{toc}{section}{4. Logical design}
 
-\begingroup
-\small
-\section{Physical Schema Definition}
-\subsection{Table definitions and constraints}
-The design targets MySQL 8.0.16 or later with InnoDB and \code{utf8mb4_0900_ai_ci}.
-Appendix~\ref{app:tables} gives all 21 table definitions in dependency order, including
-column types, defaults, primary and foreign keys, unique constraints and checks.
-Most surrogate keys are unsigned \code{BIGINT} values. Monetary amounts use
-\code{DECIMAL(15,0)} for exact whole VND. Collection and disbursement deadlines use
-\code{DATE}. Event times use \code{DATETIME}, with milliseconds for audit entries.
+\subsection*{4.1 Tables, keys and indexes}\addcontentsline{toc}{subsection}{4.1 Tables, keys and indexes}
 
-\textbf{Ownership and accounts.} A type check and composite foreign key distinguish people
-from organizations. A party may own many campaigns. Each campaign has at most one account,
-which requires verification before activation. A unique bank and account number pair prevents
-reuse. Dates satisfy collection start \(\leq\) collection end \(\leq\) disbursement deadline.
+Every surrogate key is \texttt{BIGINT UNSIGNED AUTO\_\allowbreak{}INCREMENT}. Money is \texttt{DECIMAL(\allowbreak{}15,\allowbreak{}0)} VND, always positive (direction comes from the row's type, D-011). Times are \texttt{DATETIME} in Vietnam time (+07:00). All 37 foreign keys use the default \texttt{RESTRICT}: nothing is ever cascade-deleted. InnoDB automatically indexes every primary key, unique key and foreign key; the secondary indexes in the last column are added for known access paths (tuning with \texttt{EXPLAIN} evidence is task A6). Column-level detail for every table is in \texttt{docs/\allowbreak{}design/\allowbreak{}data-dictionary.\allowbreak{}md}.
 
-\textbf{Receipts and spending.} Each monitored account can receive many bank entries.
-The account and bank transaction ID reject duplicate deliveries. A unique nullable intent
-reference allows at most one confirmed receipt per intent. Checks constrain amounts, direction
-and allocation purpose. A refund references its original receipt. Foreign keys restrict
-deletion of referenced parents. Cross-row rules, including the allocation ceiling and matching
-transfer amounts, require transactional enforcement during implementation.
-
-\textbf{Additional tables.} The proposed \code{campaign_request} table (D-040) lets a user submit a
-proposal before verification. A pending title is unique per user. The rebuildable
-\code{report_daily_campaign} table stores one summary per campaign and day.
-
-\subsection{Views}
-Appendix~\ref{app:views} gives the full SQL for the eleven views.
-\par
-\begingroup\small
-\begin{tabularx}{\linewidth}{@{}L{58mm}Y@{}}
+{\scriptsize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.086\linewidth}>{\raggedright\arraybackslash}p{0.070\linewidth}>{\raggedright\arraybackslash}p{0.151\linewidth}>{\raggedright\arraybackslash}p{0.432\linewidth}>{\raggedright\arraybackslash}p{0.200\linewidth}@{}}
 \toprule
-\textbf{View} & \textbf{Purpose}\\
+\textbf{Table} & \textbf{Primary key} & \textbf{Unique keys} & \textbf{Foreign keys} & \textbf{Secondary indexes} \\
 \midrule
-\code{v_campaign_balance} & Campaign totals, refunds and funds held.\\
-\code{v_public_statement} & Ledger entries with donor display, transfers and evidence counts.\\
-\code{v_outflow_status} & Allocation totals and evidence completeness for each outflow.\\
-\code{v_flex_lookup} & Bank-confirmed donations with anonymous names masked.\\
-\code{v_budget_vs_actual} & Original and revised budgets, actual spending and balance.\\
-\code{v_campaign_history} & Combined timeline of deadline and budget changes.\\
-\code{v_owner_retention} & Retention by owner, excluding internal transfers from receipts.\\
-\code{v_flags_open_public} & Open alerts with internal descriptions omitted.\\
-\code{v_flags_open} & Open alerts with details for reviewers.\\
-\code{v_organization_list} & Organization directory and verification information.\\
-\code{v_audit_log} & Change records for auditors and administrators.\\
+\endhead
+\texttt{party} & (party\_id) & (party\_id, party\_type) & - & \texttt{idx\_\allowbreak{}party\_\allowbreak{}display\_\allowbreak{}name} (display\_name) \\
+\texttt{person} & (party\_id) & (national\_id\_hash) & party\_id, party\_type $\rightarrow$ party & - \\
+\texttt{user\_\allowbreak{}account} & (user\_id) & (person\_party\_id)\newline{}(email) & person\_party\_id $\rightarrow$ person & - \\
+\texttt{organization} & (party\_id) & (registration\_no) & party\_id, party\_type $\rightarrow$ party\newline{}created\_by\_user\_id $\rightarrow$ user\_account\newline{}verified\_by\_user\_id $\rightarrow$ user\_account & - \\
+\texttt{kyc\_\allowbreak{}request} & (request\_id) & (pending\_person\_id) \emph{(generated)} & person\_party\_id $\rightarrow$ person\newline{}reviewed\_by\_user\_id $\rightarrow$ user\_account & \texttt{idx\_\allowbreak{}kyc\_\allowbreak{}request\_\allowbreak{}person\_\allowbreak{}submitted} (person\_party\_id, submitted\_at) \\
+\texttt{org\_\allowbreak{}member} & (org\_party\_id, person\_party\_id) & - & org\_party\_id $\rightarrow$ organization\newline{}person\_party\_id $\rightarrow$ person & - \\
+\texttt{campaign} & (campaign\_id) & - & owner\_party\_id $\rightarrow$ party\newline{}created\_by\_user\_id $\rightarrow$ user\_account & \texttt{idx\_\allowbreak{}campaign\_\allowbreak{}status} (status, collect\_end) \\
+\texttt{campaign\_\allowbreak{}period\_\allowbreak{}history} & (history\_id) & - & campaign\_id $\rightarrow$ campaign\newline{}changed\_by\_user\_id $\rightarrow$ user\_account & - \\
+\texttt{bank} & (bank\_bin) & (short\_name) & - & - \\
+\texttt{monitored\_\allowbreak{}bank\_\allowbreak{}account} & (account\_id) & (campaign\_id)\newline{}(bank\_bin, account\_number) & campaign\_id $\rightarrow$ campaign\newline{}bank\_bin $\rightarrow$ bank\newline{}verified\_by\_user\_id $\rightarrow$ user\_account & - \\
+\texttt{project} & (project\_id) & (campaign\_id, name) & campaign\_id $\rightarrow$ campaign & - \\
+\texttt{budget\_\allowbreak{}revision} & (revision\_id) & - & project\_id $\rightarrow$ project\newline{}revised\_by\_user\_id $\rightarrow$ user\_account & - \\
+\texttt{payment\_\allowbreak{}intent} & (intent\_id) & (ref\_code) & campaign\_id $\rightarrow$ campaign\newline{}donor\_user\_id $\rightarrow$ user\_account & - \\
+\texttt{bank\_\allowbreak{}transaction} & (txn\_id) & (account\_id, bank\_txn\_id)\newline{}(intent\_id)\newline{}(paired\_txn\_id) & account\_id $\rightarrow$ monitored\_bank\_account\newline{}counterparty\_account\_id $\rightarrow$ monitored\_bank\_account\newline{}counterparty\_bank\_bin $\rightarrow$ bank\newline{}intent\_id $\rightarrow$ payment\_intent\newline{}paired\_txn\_id $\rightarrow$ bank\_transaction & - \\
+\texttt{outflow\_\allowbreak{}allocation} & (allocation\_id) & - & txn\_id $\rightarrow$ bank\_transaction\newline{}project\_id $\rightarrow$ project\newline{}refunded\_txn\_id $\rightarrow$ bank\_transaction\newline{}created\_by\_user\_id $\rightarrow$ user\_account & - \\
+\texttt{evidence} & (evidence\_id) & - & txn\_id $\rightarrow$ bank\_transaction\newline{}uploaded\_by\_user\_id $\rightarrow$ user\_account & - \\
+\texttt{flag} & (flag\_id) & (open\_key) \emph{(generated)} & campaign\_id $\rightarrow$ campaign\newline{}party\_id $\rightarrow$ party\newline{}resolved\_by\_user\_id $\rightarrow$ user\_account & - \\
+\texttt{audit\_\allowbreak{}log} & (log\_id, changed\_at) & - & - & \texttt{idx\_\allowbreak{}audit\_\allowbreak{}log\_\allowbreak{}table\_\allowbreak{}row} (table\_name, row\_pk) \\
+\texttt{system\_\allowbreak{}config} & (config\_key) & - & updated\_by\_user\_id $\rightarrow$ user\_account & - \\
 \bottomrule
-\end{tabularx}
-\endgroup
+\end{longtable}
+}
 
-\subsection{Indexes}
-In addition to primary, unique and foreign-key indexes, four secondary indexes support the
-following lookups. Appendix~\ref{app:indexes} gives the definitions.
+\subsection*{4.2 Normalization (3NF)}\addcontentsline{toc}{subsection}{4.2 Normalization (3NF)}
 
-{\small
-\begin{tabularx}{\linewidth}{@{}L{42mm}L{68mm}Y@{}}
-\toprule
-\textbf{Table} & \textbf{Index columns in order} & \textbf{Lookup}\\
-\midrule
-\code{bank_transaction} & \code{account_id}, \code{occurred_at} & Chronological statement\\
-\code{kyc_request} & \code{person_party_id}, \code{submitted_at} & Latest identity request\\
-\code{audit_log} & \code{table_name}, \code{row_pk} & Changes to a single row\\
-\code{campaign} & \code{status}, \code{collect_end} & Campaigns by closing date\\
-\bottomrule
-\end{tabularx}}
+Every table is in 3NF; all are in fact in BCNF (the left side of every non-trivial functional dependency is a candidate key). The full proof, table by table, is Appendix B; the decisive points:
 
-\subsection{Partitioning strategy}
-Only \code{audit_log} uses \code{RANGE (YEAR(changed_at))}. The four partitions cover years
-through 2025, 2026, 2027 and later years. The primary key includes the partition column.
-The log has no foreign keys. InnoDB tables with foreign keys and the daily summary remain
-unpartitioned.
-\endgroup
+\begin{itemize}[leftmargin=*,itemsep=1pt,topsep=2pt]
+\item \textbf{1NF:} no lists in columns. Several evidence files, allocations, members, extensions and budget changes are child tables. The only non-scalar values are the \texttt{audit\_\allowbreak{}log} JSON snapshots, which are written once and never queried by field (accepted, documented exception).
+\item \textbf{2NF:} only \texttt{org\_\allowbreak{}member} has a composite key; its non-key attributes (\texttt{member\_\allowbreak{}role}, \texttt{added\_\allowbreak{}at}) describe the membership, i.e. the whole key.
+\item \textbf{3NF, examples of dependencies removed:} \texttt{bank\_\allowbreak{}bin $\rightarrow$ bank name} (bank names live in \texttt{bank}, not in every account and transaction); \texttt{account\_\allowbreak{}id $\rightarrow$ campaign\_\allowbreak{}id} (so \texttt{bank\_\allowbreak{}transaction} stores no \texttt{campaign\_\allowbreak{}id}); \texttt{intent\_\allowbreak{}id $\rightarrow$ donor} (no donor column on transactions); the merged \texttt{bank\_\allowbreak{}transaction} (no fact stored twice).
+\item \textbf{Derived, not stored:} balances and totals, campaign phase, current project budget, actual spend, ``fully explained'', intent matched/expired, authorized person, org manager, retention and overhead percentages. Storing any of them would create update anomalies. The single deliberate denormalization is the reporting summary table refreshed by the event scheduler (B4), a cache that is never the source of truth.
+\item \textbf{ENUM vs lookup table:} fixed code-driven value sets are \texttt{ENUM}; banks are a table because they are data.
+\end{itemize}
+
 \clearpage
+\section*{5. Physical design}\addcontentsline{toc}{section}{5. Physical design}
 
-\begingroup
-\small
-\section{Task Division \& Project Plan}
-\subsection{Team responsibilities}
-\begin{tabularx}{\linewidth}{@{}L{43mm}Y@{}}
+\subsection*{5.1 Integrity constraints}\addcontentsline{toc}{subsection}{5.1 Integrity constraints}
+
+The DDL (Appendix A) declares 20 tables plus the reporting summary table, 52 named \texttt{CHECK} constraints, 38 foreign keys and the unique keys listed in \S{}4.1. What a \texttt{CHECK} cannot do in MySQL (read other rows, call \texttt{NOW(\allowbreak{})}, reference the \texttt{AUTO\_\allowbreak{}INCREMENT} column) is done by triggers: bank facts immutable, history tables append-only, allocations only on outflows and never above the outflow amount, refunds never above the refunded transaction, project and outflow in the same campaign, campaign status only moving forward, and an audit row for every change to a mutable table.
+
+Testing: \texttt{tests/\allowbreak{}sql/\allowbreak{}test\_\allowbreak{}constraints.\allowbreak{}sql} runs \textbf{93} cases inside a rolled-back transaction. Each negative case expects a \textbf{specific MySQL error number} (3819 CHECK, 1062 duplicate, 1452/1451 foreign key, 1265 bad ENUM value), so a typo cannot pass as a constraint failure; dropping a constraint makes its tests fail (checked). \texttt{tests/\allowbreak{}sql/\allowbreak{}test\_\allowbreak{}seed.\allowbreak{}sql} checks that the sample data obeys the cross-row rules (15 cases).
+
+\subsection*{5.2 Database objects}\addcontentsline{toc}{subsection}{5.2 Database objects}
+
+Implemented in the repository (\texttt{db/\allowbreak{}}) and rebuilt by \texttt{db/\allowbreak{}build.\allowbreak{}sql}. The web app never writes a table directly: every write is a stored procedure, every read a view or a read procedure (D-026).
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.067\linewidth}>{\raggedright\arraybackslash}p{0.067\linewidth}>{\raggedright\arraybackslash}p{0.599\linewidth}>{\raggedright\arraybackslash}p{0.220\linewidth}@{}}
 \toprule
-\textbf{Team member} & \textbf{Responsibilities and handoffs}\\
+\textbf{Kind} & \textbf{Count} & \textbf{Objects (owner)} & \textbf{Rules covered} \\
 \midrule
-\textbf{Do Chi Hai}\newline\emph{Database architecture} & Define requirements, ERD, dependencies, data dictionary and DDL.
-Prepare sample data, alert rules and performance comparisons. Coordinate the design
-document and final report.\\
-\addlinespace[5pt]
-\textbf{Pham Duy Phat}\newline\emph{Database logic and security} & Review the schema and specify the database interface.
-Develop procedures, triggers, access rules, reporting views and analytics. Review
-integrity and performance evidence.\\
-\addlinespace[5pt]
-\textbf{Nguyen Vu Nhat Minh}\newline\emph{Web development and integration} & Integrate authentication, campaign management, the simulated bank
-feed, donation flow and public reports. Review sample scenarios, lead end-to-end checks and
-prepare the demonstration.\\
+\endhead
+Stored procedures & 44 & accounts (\texttt{sp\_\allowbreak{}register\_\allowbreak{}user}, \texttt{sp\_\allowbreak{}login}, ...), KYC (\texttt{sp\_\allowbreak{}submit\_\allowbreak{}kyc}, \texttt{sp\_\allowbreak{}review\_\allowbreak{}kyc}, \texttt{sp\_\allowbreak{}revoke\_\allowbreak{}kyc}), organizations, campaigns (\texttt{sp\_\allowbreak{}create\_\allowbreak{}campaign} with its account in one transaction, \texttt{sp\_\allowbreak{}activate\_\allowbreak{}campaign}, \texttt{sp\_\allowbreak{}extend\_\allowbreak{}period}, \texttt{sp\_\allowbreak{}close\_\allowbreak{}campaign}, ...), projects (\texttt{sp\_\allowbreak{}revise\_\allowbreak{}budget}, ...), money (\texttt{sp\_\allowbreak{}create\_\allowbreak{}payment\_\allowbreak{}intent}, \texttt{sp\_\allowbreak{}ingest\_\allowbreak{}bank\_\allowbreak{}event}, \texttt{sp\_\allowbreak{}allocate\_\allowbreak{}outflow}, \texttt{sp\_\allowbreak{}add\_\allowbreak{}evidence}, \texttt{sp\_\allowbreak{}correct\_\allowbreak{}transaction}), reports (\texttt{sp\_\allowbreak{}report\_\allowbreak{}totals}, \texttt{sp\_\allowbreak{}rankings}, \texttt{sp\_\allowbreak{}trace\_\allowbreak{}donation}, ...), red flags (\texttt{sp\_\allowbreak{}detect\_\allowbreak{}flags}, \texttt{sp\_\allowbreak{}resolve\_\allowbreak{}flag}) (B1, B4, A5) & workflow rules BR-05..BR-21, BR-35..BR-39 \\
+Functions & 12 & encryption and keyed hash (\texttt{fn\_\allowbreak{}encrypt}, \texttt{fn\_\allowbreak{}decrypt}, \texttt{fn\_\allowbreak{}hash\_\allowbreak{}id}), access checks (\texttt{fn\_\allowbreak{}is\_\allowbreak{}authorized}, \texttt{fn\_\allowbreak{}can\_\allowbreak{}manage\_\allowbreak{}campaign}, ...), configuration (\texttt{fn\_\allowbreak{}config\_\allowbreak{}int}, \texttt{fn\_\allowbreak{}config\_\allowbreak{}decimal}) (B1) & D-027, D-029 \\
+Triggers & 53 & immutable bank facts, append-only history, allocation/refund caps, evidence only on outflows, forward-only status, audit log on every mutable table (B2) & BR-12, BR-24, BR-29..BR-34, BR-43 \\
+Views & 11 & see \S{}5.3 (B4) & BR-30, BR-40 \\
+Events & 2 & \texttt{ev\_\allowbreak{}refresh\_\allowbreak{}reports} (summary table, every 10 min), \texttt{ev\_\allowbreak{}detect\_\allowbreak{}flags} (red flags, hourly) & BR-37, BR-39 \\
+Analytics &  & daily/monthly/yearly totals (\texttt{GROUP BY .\allowbreak{}.\allowbreak{}.\allowbreak{} WITH ROLLUP}), running balance (\texttt{SUM(\allowbreak{}) OVER}), month-over-month (\texttt{LAG}), rankings (\texttt{RANK}, \texttt{DENSE\_\allowbreak{}RANK}), donation trace (recursive CTE) (B4) & course \S{}5 \\
 \bottomrule
-\end{tabularx}\par\smallskip
+\end{longtable}
+}
 
-All members review the design, incorporate peer feedback, prepare slides, rehearse and
-answer questions.
+\subsection*{5.3 Views, indexes and partitioning}\addcontentsline{toc}{subsection}{5.3 Views, indexes and partitioning}
 
-\subsection{Timeline and deliverables for Activities 1--5}
-\begin{figure}[ht]
-\centering
-\resizebox{\linewidth}{!}{\input{figures/activity-timeline.tex}}
-\caption{Planned work and course milestones, 13/12--31/12.}
+\textbf{Views.} Pages read views, so a reader gets exactly the columns that are safe to show; no public view exposes an encrypted field. The aggregate views sum each child table in its own derived table before joining, so a campaign's totals are never multiplied by the join. Definitions: Appendix A.5.
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.150\linewidth}>{\raggedright\arraybackslash}p{0.744\linewidth}>{\raggedright\arraybackslash}p{0.070\linewidth}@{}}
+\toprule
+\textbf{View} & \textbf{Purpose} & \textbf{Read by} \\
+\midrule
+\endhead
+\texttt{v\_\allowbreak{}campaign\_\allowbreak{}balance} & per campaign: received, total out, refunded, disbursed, held, extension count, open flags & everyone \\
+\texttt{v\_\allowbreak{}public\_\allowbreak{}statement} & the public statement: every transaction with donor display name (``Anonymous'' if hidden) and how much is explained & everyone \\
+\texttt{v\_\allowbreak{}outflow\_\allowbreak{}status} & per outgoing payment: allocated, unallocated, evidence count, fully explained or not & everyone \\
+\texttt{v\_\allowbreak{}flex\_\allowbreak{}lookup} & the flex checker: look up a ref code or donor name to see whether a claimed donation exists & everyone \\
+\texttt{v\_\allowbreak{}budget\_\allowbreak{}vs\_\allowbreak{}actual} & per project: original and current budget, spent, remaining, \% used & everyone \\
+\texttt{v\_\allowbreak{}campaign\_\allowbreak{}history} & one timeline of period extensions and budget revisions & everyone \\
+\texttt{v\_\allowbreak{}owner\_\allowbreak{}retention} & retention per owner across campaigns, internal transfers excluded (D-013) & everyone \\
+\texttt{v\_\allowbreak{}organization\_\allowbreak{}list} & organizations with verification state and member count & everyone \\
+\texttt{v\_\allowbreak{}flags\_\allowbreak{}open\_\allowbreak{}public} & open flags without internal detail & everyone \\
+\texttt{v\_\allowbreak{}flags\_\allowbreak{}open} & open flags with full details & auditor, admin, analyst \\
+\texttt{v\_\allowbreak{}audit\_\allowbreak{}log} & audit log with the actor's name & auditor, admin, analyst \\
+\bottomrule
+\end{longtable}
+}
+
+\textbf{Indexes.} InnoDB already indexes every primary key, unique key and foreign key (\S{}4.1), which covers most lookups. Four secondary indexes are added for access paths the application is known to use (Appendix A.3):
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.269\linewidth}>{\raggedright\arraybackslash}p{0.316\linewidth}>{\raggedright\arraybackslash}p{0.379\linewidth}@{}}
+\toprule
+\textbf{Index} & \textbf{Query it serves} & \textbf{Why this column order} \\
+\midrule
+\endhead
+\texttt{idx\_\allowbreak{}bank\_\allowbreak{}transaction\_\allowbreak{}account\_\allowbreak{}occurred (\allowbreak{}account\_\allowbreak{}id,\allowbreak{} occurred\_\allowbreak{}at)} & the statement page and running balance of one account, newest first & equality column first, then the sort column, so the rows come out of the index already in time order (no filesort) \\
+\texttt{idx\_\allowbreak{}kyc\_\allowbreak{}request\_\allowbreak{}person\_\allowbreak{}submitted (\allowbreak{}person\_\allowbreak{}party\_\allowbreak{}id,\allowbreak{} submitted\_\allowbreak{}at)} & ``latest decided KYC request'' of a person, used by every authorization check & reads one person's requests in time order and stops at the first \\
+\texttt{idx\_\allowbreak{}audit\_\allowbreak{}log\_\allowbreak{}table\_\allowbreak{}row (\allowbreak{}table\_\allowbreak{}name,\allowbreak{} row\_\allowbreak{}pk)} & the change history of one row & the audit log has no FK indexes (it is partitioned) \\
+\texttt{idx\_\allowbreak{}campaign\_\allowbreak{}status (\allowbreak{}status,\allowbreak{} collect\_\allowbreak{}end)} & the public campaign list filtered by status & filter on status, then range/sort on the end date \\
+\bottomrule
+\end{longtable}
+}
+
+The performance task (A6, \S{}5.7) measured these with \texttt{EXPLAIN ANALYZE} on 1,015,221 generated transactions; the statement index became a covering index \texttt{(\allowbreak{}account\_\allowbreak{}id,\allowbreak{} occurred\_\allowbreak{}at,\allowbreak{} txn\_\allowbreak{}id,\allowbreak{} direction,\allowbreak{} txn\_\allowbreak{}type,\allowbreak{} amount)} and a name-prefix index \texttt{idx\_\allowbreak{}party\_\allowbreak{}display\_\allowbreak{}name} was added. The covering index costs 3 \% on inserts (measured).
+
+\textbf{Partitioning (D-012).} InnoDB does not allow foreign keys on partitioned tables, and the partition column must be part of every unique key. So the core tables, which are joined by foreign keys, are not partitioned. Two tables qualify:
+
+\begin{itemize}[leftmargin=*,itemsep=1pt,topsep=2pt]
+\item \texttt{audit\_\allowbreak{}log} is partitioned \texttt{RANGE (\allowbreak{}YEAR(\allowbreak{}changed\_\allowbreak{}at))} (p2025, p2026, p2027, pmax), with the primary key \texttt{(\allowbreak{}log\_\allowbreak{}id,\allowbreak{} changed\_\allowbreak{}at)}. It only grows, is read by time range and has no foreign keys. A query for one year reads one partition (partition pruning), and an old year can be archived with \texttt{ALTER TABLE .\allowbreak{}.\allowbreak{}.\allowbreak{} DROP PARTITION}.
+\item \texttt{report\_\allowbreak{}daily\_\allowbreak{}campaign} (Appendix A.4) has no foreign keys on purpose, so A6 can partition it the same way.
+\end{itemize}
+
+\subsection*{5.4 Concurrency control (D-039)}\addcontentsline{toc}{subsection}{5.4 Concurrency control (D-039)}
+
+The bank webhook, several managers of one campaign, admins, auditors and scheduled events write at the same time. \texttt{docs/\allowbreak{}design/\allowbreak{}concurrency.\allowbreak{}md} lists \textbf{17 situations} where concurrent requests could break a rule, each with its control. InnoDB runs at REPEATABLE READ; readers use snapshot reads and never block the webhook. Writers follow six rules:
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.068\linewidth}>{\raggedright\arraybackslash}p{0.908\linewidth}@{}}
+\toprule
+\textbf{\#} & \textbf{Rule} \\
+\midrule
+\endhead
+L1 & \textbf{Money lock:} any transaction that reads or changes a campaign's money first locks that campaign's \texttt{monitored\_\allowbreak{}bank\_\allowbreak{}account} row (\texttt{SELECT .\allowbreak{}.\allowbreak{}.\allowbreak{} FOR UPDATE}): a per-campaign mutex that leaves other campaigns parallel \\
+L2 & Rules are checked on values read with \textbf{locking reads} after the lock (a plain read before the lock freezes a stale snapshot) \\
+L3 & \textbf{Fixed lock order} (account by ascending id $\rightarrow$ campaign $\rightarrow$ transaction $\rightarrow$ project $\rightarrow$ organization $\rightarrow$ KYC request); a transfer locks both accounts in one statement \\
+L4 & Short transactions; web sessions use \texttt{innodb\_\allowbreak{}lock\_\allowbreak{}wait\_\allowbreak{}timeout =\allowbreak{} 5} \\
+L5 & On deadlock (1213) or lock timeout (1205) the procedure rolls back and the web layer retries up to 3 times \\
+L6 & The cap triggers lock the parent row too, so the rule holds even if a write bypasses the procedure \\
+\bottomrule
+\end{longtable}
+}
+
+Situations with explicit locks or constraints:
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.068\linewidth}>{\raggedright\arraybackslash}p{0.422\linewidth}>{\raggedright\arraybackslash}p{0.474\linewidth}@{}}
+\toprule
+\textbf{\#} & \textbf{Situation} & \textbf{Control} \\
+\midrule
+\endhead
+C-01 & The bank delivers the same webhook twice at once & \texttt{UNIQUE (\allowbreak{}account\_\allowbreak{}id,\allowbreak{} bank\_\allowbreak{}txn\_\allowbreak{}id)} + 1062 handler $\rightarrow$ \texttt{DUPLICATE} \\
+C-02 & Two payments carry the same ref code & money lock; second becomes \texttt{ANONYMOUS\_\allowbreak{}IN}; \texttt{UNIQUE (\allowbreak{}intent\_\allowbreak{}id)} \\
+C-03 & Both halves of a transfer arrive at once & lock both accounts in ascending order; \texttt{UNIQUE (\allowbreak{}paired\_\allowbreak{}txn\_\allowbreak{}id)} \\
+C-04 & Two managers explain the same outflow & money lock + locking sum; trigger re-checks \\
+C-05 & Two refunds of the same donation & money lock; trigger locks the refunded row \\
+C-06 & A campaign is closed while a payment arrives & close and ingestion share the money lock \\
+C-07 & An auditor corrects a transaction during ingestion & money lock, then transaction rows in id order \\
+C-08 & Two ref codes collide & \texttt{UNIQUE (\allowbreak{}ref\_\allowbreak{}code)} + retry \\
+C-09 & Two status changes at once & campaign row \texttt{FOR UPDATE}, re-check status \\
+C-10 & Two period extensions at once & campaign row \texttt{FOR UPDATE} \\
+C-11 & Two budget revisions at once & project row \texttt{FOR UPDATE} \\
+C-12 & Two managers remove each other & organization row \texttt{FOR UPDATE}, count managers \\
+C-13 & Two admins decide one KYC request & request row \texttt{FOR UPDATE}, require \texttt{PENDING} \\
+C-14 & Two pending KYC submissions & \texttt{UNIQUE (\allowbreak{}pending\_\allowbreak{}person\_\allowbreak{}id)} \\
+C-15 & Two sign-ups with one email & \texttt{UNIQUE (\allowbreak{}email)} \\
+C-16 & Flag detection overlaps itself & \texttt{GET\_\allowbreak{}LOCK} + \texttt{UNIQUE (\allowbreak{}open\_\allowbreak{}key)} \\
+C-17 & Report refresh overlaps itself & \texttt{GET\_\allowbreak{}LOCK} \\
+\bottomrule
+\end{longtable}
+}
+
+Verified on MySQL 8.0.46 with two sessions (\texttt{tests/\allowbreak{}concurrency/\allowbreak{}run\_\allowbreak{}demo.\allowbreak{}sh}): without the lock, two concurrent allocations explained \textbf{4,000,000 of a 3,000,000} outflow; with the money lock, 2,000,000. Locking two accounts in opposite orders deadlocked (1213); in the fixed order both committed. A duplicate webhook waited for the first delivery and then failed with 1062, leaving one row.
+
+\subsection*{5.5 Security}\addcontentsline{toc}{subsection}{5.5 Security}
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.192\linewidth}>{\raggedright\arraybackslash}p{0.784\linewidth}@{}}
+\toprule
+\textbf{Mechanism} & \textbf{Design} \\
+\midrule
+\endhead
+Least privilege (D-026) & The web app connects as a different MySQL user per role: \texttt{web\_\allowbreak{}public} (SELECT on public views), \texttt{web\_\allowbreak{}user}, \texttt{web\_\allowbreak{}auditor}, \texttt{web\_\allowbreak{}admin} (EXECUTE on their procedures), \texttt{web\_\allowbreak{}webhook} (EXECUTE on \texttt{sp\_\allowbreak{}ingest\_\allowbreak{}bank\_\allowbreak{}event} only), \texttt{analyst} (read-only views). No application account has direct table writes; procedures and views run with definer rights. \\
+Row-level ownership & ``A KOL edits only their own campaign'' can't be a grant; each procedure checks \texttt{p\_\allowbreak{}actor\_\allowbreak{}user\_\allowbreak{}id} (e.g. \texttt{fn\_\allowbreak{}can\_\allowbreak{}manage\_\allowbreak{}campaign}). \\
+Sensitive data (D-029) & National ID, phone and counterparty account numbers are stored as \texttt{IV + AES\_\allowbreak{}ENCRYPT(\allowbreak{}.\allowbreak{}.\allowbreak{}.\allowbreak{})} in \texttt{aes-256-cbc} with a random IV; the key comes from \texttt{.\allowbreak{}env} via a session variable and is never committed. A keyed SHA-256 hash of the national ID carries the \texttt{UNIQUE} constraint. Only the admin KYC-review procedure decrypts. \\
+Passwords & Random 16-byte salt + \texttt{SHA2(\allowbreak{}salt + password,\allowbreak{} 256)}. Application-side bcrypt/argon2 would be stronger; documented as a limitation. \\
+Bank webhook (D-041) & \texttt{POST /\allowbreak{}webhook/\allowbreak{}bank} accepts only calls signed with HMAC-SHA256(\texttt{WEBHOOK\_\allowbreak{}SECRET}, timestamp + raw body) and a timestamp within 5 minutes; a forged, altered or stale call gets \texttt{401} before any SQL runs. Replays inside the window are absorbed by \texttt{UNIQUE (\allowbreak{}account\_\allowbreak{}id,\allowbreak{} bank\_\allowbreak{}txn\_\allowbreak{}id)} (D-005), and only \texttt{web\_\allowbreak{}webhook} may run \texttt{sp\_\allowbreak{}ingest\_\allowbreak{}bank\_\allowbreak{}event} (BR-22). \\
+SQL injection & Parameterized calls only (\texttt{cursor.\allowbreak{}callproc} / placeholders), no SQL built by string concatenation; sort columns from a whitelist. \\
+Immutability & Triggers block changing bank facts and history rows even for root's normal statements; no app account can drop triggers. \\
+Audit & Trigger-based \texttt{audit\_\allowbreak{}log} with the MySQL user and the web user (\texttt{@app\_\allowbreak{}user\_\allowbreak{}id}), partitioned by year. \\
+\bottomrule
+\end{longtable}
+}
+
+\subsection*{5.6 Red-flag detection (A5)}\addcontentsline{toc}{subsection}{5.6 Red-flag detection (A5)}
+
+\texttt{sp\_\allowbreak{}detect\_\allowbreak{}flags} runs hourly from \texttt{ev\_\allowbreak{}detect\_\allowbreak{}flags} (and once at the end of the build). Each rule is an aggregate over bank facts and explanations; every threshold is a \texttt{system\_\allowbreak{}config} row. A flag is inserted only if no \texttt{OPEN} flag of the same type exists for the same target (\texttt{UNIQUE (\allowbreak{}open\_\allowbreak{}key)}, BR-37) and none was closed within \texttt{flag\_\allowbreak{}reopen\_\allowbreak{}days}. Only an auditor closes a flag, with a note (\texttt{sp\_\allowbreak{}resolve\_\allowbreak{}flag}, BR-38). Full formulas: \texttt{docs/\allowbreak{}design/\allowbreak{}red-flags.\allowbreak{}md}.
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.168\linewidth}>{\raggedright\arraybackslash}p{0.699\linewidth}>{\raggedright\arraybackslash}p{0.097\linewidth}@{}}
+\toprule
+\textbf{Flag} & \textbf{Rule (default threshold)} & \textbf{Sample data} \\
+\midrule
+\endhead
+\texttt{HIGH\_\allowbreak{}RETENTION} & active campaign holds \textgreater{} 30\% of what it received, 30 days after its own deadline & campaign 2 \\
+\texttt{OWNER\_\allowbreak{}HIGH\_\allowbreak{}RETENTION} & same over an owner's past-deadline campaigns, ignoring transfers between the owner's own campaigns; raised only when such transfers exist & owner 5 \\
+\texttt{REPEATED\_\allowbreak{}EXTENSION} & disbursement deadline pushed later \textgreater{} 2 times & campaign 3 \\
+\texttt{UNEXPLAINED\_\allowbreak{}OUTFLOW} & outflow older than 7 days without full allocations and evidence & campaign 4 \\
+\texttt{TRANSFER\_\allowbreak{}MISMATCH} & transfer out with no matching transfer in after 3 days & campaign 5 \\
+\texttt{BUDGET\_\allowbreak{}PATCHED} & budget raised after spending (by payment date) exceeded the old budget & campaign 6 \\
+\texttt{HIGH\_\allowbreak{}OVERHEAD} & operating cost \textgreater{} 15\% of spending & campaign 7 \\
+\texttt{MONEY\_\allowbreak{}AFTER\_\allowbreak{}CLOSE} & money arrives at a closed or cancelled campaign & campaign 12 \\
+\bottomrule
+\end{longtable}
+}
+
+The owner rule closes the main loophole: moving money from an old campaign to a new one makes the old one look spent. Without internal transfers, an owner's ratio can't exceed its worst campaign's, so the owner flag would only repeat a campaign flag. Tests: 33 cases in \texttt{tests/\allowbreak{}sql/\allowbreak{}test\_\allowbreak{}flags.\allowbreak{}sql}, including no flags on the healthy campaign, no duplicates on a second run, and the re-raise window.
+
+\subsection*{5.7 Performance results (A6, S2)}\addcontentsline{toc}{subsection}{5.7 Performance results (A6, S2)}
+
+Measured on \textbf{1,015,221 bank transactions} (500 campaigns, 20,000 donors, 2024–2026, fixed seed) with \texttt{EXPLAIN ANALYZE}, the median of 5 runs and the number of rows read (\texttt{Handler\_\allowbreak{}read\_\allowbreak{}*}, which does not depend on the machine). Full write-up, every plan and the rejected attempts: \texttt{docs/\allowbreak{}design/\allowbreak{}performance.\allowbreak{}md}.
+
+{\scriptsize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.297\linewidth}>{\raggedleft\arraybackslash}p{0.069\linewidth}>{\raggedleft\arraybackslash}p{0.069\linewidth}>{\raggedright\arraybackslash}p{0.168\linewidth}>{\raggedright\arraybackslash}p{0.337\linewidth}@{}}
+\toprule
+\textbf{Query} & \textbf{Before} & \textbf{After} & \textbf{Rows read before $\rightarrow$ after} & \textbf{Change} \\
+\midrule
+\endhead
+Public statement, newest 20 rows & 353 ms & 1.4 ms & 400,324 $\rightarrow$ 109 & covering index + \texttt{LATERAL} view rewrite \\
+Change history of one row (audit log) & 145 ms & 0.37 ms & 570,710 $\rightarrow$ 6 & index \texttt{(\allowbreak{}table\_\allowbreak{}name,\allowbreak{} row\_\allowbreak{}pk)} \\
+Flex checker by name & 2,494 ms & 2.2 ms & 3,353,131 $\rightarrow$ 335 & \texttt{sp\_\allowbreak{}flex\_\allowbreak{}lookup} (name-prefix index) \\
+Statement page visibility check (web) & 1,380 ms & 1.3 ms & 2,806,390 $\rightarrow$ 117 & \texttt{v\_\allowbreak{}campaign\_\allowbreak{}visibility} instead of the balance view \\
+Home page campaign list (web) & 4,713 ms & 465 ms & 7,763,810 $\rightarrow$ 1,169,060 & \texttt{donations} column in \texttt{v\_\allowbreak{}campaign\_\allowbreak{}balance} \\
+Rankings for a year & 5,852 ms & 3,111 ms & 5,508,013 $\rightarrow$ 3,844,292 & sargable date range, aggregate before join \\
+Red-flag detection & 7,729 ms & 5,424 ms & 7,223,746 $\rightarrow$ 6,160,210 & covering index, detector rewrite \\
+Audit log of one year & 71.8 ms & 65.2 ms & 303,252 $\rightarrow$ 100,931 & one partition per year (pruning) \\
+\bottomrule
+\end{longtable}
+}
+
+\begin{itemize}[leftmargin=*,itemsep=1pt,topsep=2pt]
+\item \textbf{Partitioning (D-012):} InnoDB partitioned tables cannot have or be referenced by foreign keys, and the partition column must be in every unique key. So the FK-linked core tables are not partitioned; \texttt{audit\_\allowbreak{}log} (no FKs, PK \texttt{(\allowbreak{}log\_\allowbreak{}id,\allowbreak{} changed\_\allowbreak{}at)}) and the reporting summary table are partitioned \texttt{RANGE (\allowbreak{}YEAR(\allowbreak{}.\allowbreak{}.\allowbreak{}.\allowbreak{}))}, p2024 \ldots{} pmax.
+\item \textbf{Reporting:} monthly/yearly dashboards read the event-refreshed summary table instead of scanning transactions.
+\item \textbf{Targets (NFR-10/11) met:} statement page 1.4 ms (\textless{} 200 ms), monthly statistics for a year 21 ms from the summary table (\textless{} 500 ms); writes lose 3 \% to the covering index.
+\item \textbf{Demo data vs. benchmark data:} the build loads a small, readable sample (275 transactions) for the demo; the numbers above come from the separate 1M-row data set (\texttt{db/\allowbreak{}perf/\allowbreak{}bulk\_\allowbreak{}data.\allowbreak{}py}), which is never part of the build.
+\end{itemize}
+
+\subsection*{5.8 Sample data loading and reproducibility}\addcontentsline{toc}{subsection}{5.8 Sample data loading and reproducibility}
+
+\texttt{db/\allowbreak{}build.\allowbreak{}sql} rebuilds everything on an empty MySQL 8.0.16+ server in dependency order: schema $\rightarrow$ functions $\rightarrow$ procedures $\rightarrow$ triggers $\rightarrow$ views $\rightarrow$ events $\rightarrow$ security $\rightarrow$ reference data $\rightarrow$ sample data $\rightarrow$ first red-flag run. Every file is re-runnable, so running the build twice gives the same database. Keys and passwords are never in the files: they are passed as session variables (\texttt{mysql --init-command=\allowbreak{}"SET @aes\_\allowbreak{}key =\allowbreak{} .\allowbreak{}.\allowbreak{}.\allowbreak{},\allowbreak{} @hash\_\allowbreak{}pepper =\allowbreak{} .\allowbreak{}.\allowbreak{}.\allowbreak{},\allowbreak{} @pw\_\allowbreak{}web\_\allowbreak{}user =\allowbreak{} .\allowbreak{}.\allowbreak{}.\allowbreak{}"}).
+
+Sample data is loaded in four steps (\texttt{db/\allowbreak{}seed/\allowbreak{}}), all fictional:
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.105\linewidth}>{\raggedright\arraybackslash}p{0.430\linewidth}>{\raggedright\arraybackslash}p{0.430\linewidth}@{}}
+\toprule
+\textbf{File} & \textbf{What} & \textbf{How it is loaded} \\
+\midrule
+\endhead
+\texttt{01\_\allowbreak{}reference.\allowbreak{}sql} & 10 banks (NAPAS BIN), 9 \texttt{system\_\allowbreak{}config} thresholds & plain \texttt{INSERT .\allowbreak{}.\allowbreak{}.\allowbreak{} ON DUPLICATE KEY UPDATE} \\
+\texttt{02\_\allowbreak{}sample\_\allowbreak{}entities.\allowbreak{}sql} & 24 people (admin, auditor, 3 KOLs, 2 org managers, 2 pending KYC, 14 donors, 1 locked user), 4 organizations, 14 campaigns with their bank accounts, 24 projects, budget revisions and period extensions & plain \texttt{INSERT}s with fixed IDs; national IDs and phones encrypted with \texttt{fn\_\allowbreak{}encrypt} when the key is passed \\
+\texttt{03\_\allowbreak{}sample\_\allowbreak{}money.\allowbreak{}sql} & 275 bank transactions, 245 payment intents, allocations, evidence, a campaign closed and then paid & \textbf{replayed through the real procedures} (\texttt{sp\_\allowbreak{}create\_\allowbreak{}payment\_\allowbreak{}intent}, \texttt{sp\_\allowbreak{}ingest\_\allowbreak{}bank\_\allowbreak{}event}, \texttt{sp\_\allowbreak{}allocate\_\allowbreak{}outflow}, ...), one timeline step at a time with \texttt{SET SESSION timestamp} so each event happens at its own past time \\
+\texttt{04\_\allowbreak{}detect\_\allowbreak{}flags.\allowbreak{}sql} & the first red-flag run & \texttt{CALL sp\_\allowbreak{}detect\_\allowbreak{}flags(\allowbreak{})} \\
+\bottomrule
+\end{longtable}
+}
+
+Design choices:
+
+\begin{itemize}[leftmargin=*,itemsep=1pt,topsep=2pt]
+\item \textbf{Money only through the procedures.} Inserting bank transactions directly would skip the classification, the intent matching, the transfer pairing and the triggers. Replaying the bank feed proves that the procedures produce every scenario, and that the sample data cannot break a business rule.
+\item \textbf{Dates relative to the build day} (\texttt{@d0 =\allowbreak{} CURDATE(\allowbreak{})}). The scenarios stay true whenever the database is built: a campaign 60 days past its deadline is always 60 days past it, so the red flags always fire the same way.
+\item \textbf{Generated, deterministic.} \texttt{03\_\allowbreak{}sample\_\allowbreak{}money.\allowbreak{}sql} is written by \texttt{db/\allowbreak{}seed/\allowbreak{}tools/\allowbreak{}gen\_\allowbreak{}sample\_\allowbreak{}money.\allowbreak{}py} with a fixed random seed (2026) and checked by \texttt{tests/\allowbreak{}sql/\allowbreak{}test\_\allowbreak{}sample\_\allowbreak{}money.\allowbreak{}sql}. Running the generator again gives the same file.
+\item \textbf{One campaign per scenario.} Each red flag, the healthy case, a completed and a missing transfer, a refund, a wrong-amount and a missing-ref donation all have their own campaign (table in \texttt{db/\allowbreak{}seed/\allowbreak{}README.\allowbreak{}md}).
+\item \textbf{Bulk data for performance (A6), not in the build.} About 1,000,000 transactions over 3 years with a realistic skew, generated with a fixed seed into CSV files and loaded with \texttt{LOAD DATA LOCAL INFILE}. That is about 100$\times$ faster than procedure calls; the bulk data is consistent by construction and is kept out of \texttt{build.\allowbreak{}sql} so the normal build stays fast.
+\end{itemize}
+
+Tests: \texttt{tests/\allowbreak{}sql/\allowbreak{}run\_\allowbreak{}all.\allowbreak{}sql} (347 cases after a fresh build), \texttt{tests/\allowbreak{}security/\allowbreak{}test\_\allowbreak{}privileges.\allowbreak{}py} (30 grant checks), \texttt{tests/\allowbreak{}perf/\allowbreak{}test\_\allowbreak{}flex\_\allowbreak{}lookup.\allowbreak{}py} (8), \texttt{tests/\allowbreak{}test\_\allowbreak{}web\_\allowbreak{}*.\allowbreak{}py} (12 web unit tests) and \texttt{tests/\allowbreak{}web/\allowbreak{}} (7 end-to-end tests on a temporary MySQL server).
+
+\clearpage
+\section*{6. Web application}\addcontentsline{toc}{section}{6. Web application}
+
+Flask with raw parameterized SQL (D-024): one HTML page with plain JavaScript that calls a JSON API. Every request connects as the MySQL user of the visitor's role (\S{}5.5), and every write calls a stored procedure.
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.070\linewidth}>{\raggedright\arraybackslash}p{0.906\linewidth}@{}}
+\toprule
+\textbf{Who} & \textbf{Pages} \\
+\midrule
+\endhead
+Public & campaign list with balances, public statement with CSV export, campaign history, budget vs. actual, flex checker, donation trace, reports (daily/monthly/yearly totals, running balance, rankings) \\
+Donor & register, log in, log out; donation with a VietQR code and a unique ref code; payment status; my donations; KYC submission; campaign proposals (D-040) \\
+Campaign manager & create, edit, activate, extend, close or cancel campaigns; projects and budget revisions; explain outflows (allocations, evidence); refunds; organization members \\
+Auditor & open flags and their resolution, run the detector, correct a transaction's interpretation with a reason, audit log \\
+Admin & KYC review, organization and bank-account verification or rejection with a reason, proposal review (D-042), users, thresholds, bank simulator \\
+\bottomrule
+\end{longtable}
+}
+
+The bank webhook is signed with HMAC-SHA256 (D-041); a mock bank sends signed events. \texttt{docs/\allowbreak{}demo-script.\allowbreak{}md} walks through every role.
+
+\clearpage
+\section*{7. Key design decisions}\addcontentsline{toc}{section}{7. Key design decisions}
+
+The full log with context and consequences is \texttt{DECISION.\allowbreak{}md}; a decision changes only when all three members approve.
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.070\linewidth}>{\raggedright\arraybackslash}p{0.791\linewidth}>{\raggedright\arraybackslash}p{0.104\linewidth}@{}}
+\toprule
+\textbf{ID} & \textbf{Decision} & \textbf{Status} \\
+\midrule
+\endhead
+D-001 & The platform never holds money; it monitors a dedicated bank account per campaign & Accepted \\
+D-002 & Donations are confirmed by VietQR + bank webhook, not by the donor & Accepted \\
+D-003 & Course demo uses a mock bank webhook & Accepted \\
+D-004 & The bank-reported amount is the truth & Accepted \\
+D-005 & Webhook ingestion is idempotent & Accepted \\
+D-006 & The ledger is append-only & Accepted \\
+D-007 & Outflows require an explanation & Accepted \\
+D-008 & Campaign is the central unit; funds and KOLs use the same mechanism & Accepted \\
+D-009 & Projects are sub-budgets of a campaign & Accepted \\
+D-010 & Party supertype with Person / Organization specialization & Accepted \\
+D-011 & Money type is DECIMAL(15,0), always positive & Accepted \\
+D-012 & Partitioning target & Accepted \\
+D-013 & Retention is measured against the campaign's own deadline & Accepted \\
+D-014 & Period extensions are logged and public & Accepted \\
+D-015 & Refunds are tracked and capped & Accepted \\
+D-016 & Inter-campaign transfers are tracked as linked pairs & Accepted \\
+D-017 & Budget increases (e.g. overfunding) are logged & Accepted \\
+D-018 & Who may receive inter-campaign transfers & Accepted \\
+D-019 & Campaign-level operating costs are allowed & Accepted \\
+D-020 & Spending is allowed during the collection period & Accepted \\
+D-021 & Partial payments are recorded at the actual amount & Accepted \\
+D-022 & Donors may be anonymous publicly but self-verifiable & Accepted \\
+D-023 & Authorized persons are approved by an admin (KYC) & Accepted \\
+D-024 & Web stack: Python Flask + raw parameterized SQL & Accepted \\
+D-025 & Repository rules & Accepted \\
+D-026 & The web app connects with a different MySQL user per role & Accepted \\
+D-027 & Only system roles are stored; ``authorized person'' and ``org manager'' are derived & Accepted \\
+D-028 & Outflow purpose lives in the explanation, not the ledger type & Accepted \\
+D-029 & Encrypted identifiers get a keyed hash for uniqueness & Accepted \\
+D-030 & Guests may donate without an account & Accepted \\
+D-031 & One \texttt{bank\_\allowbreak{}transaction} table holds bank facts and our classification & Accepted \\
+D-032 & Outflows are explained by allocation lines plus evidence items & Accepted \\
+D-033 & KYC is a request history; admin verifies people, organizations and bank accounts & Accepted \\
+D-034 & A bank account is never reused by another campaign & Accepted \\
+D-035 & Statuses that can be derived are not stored & Accepted \\
+D-036 & Flags can target an owner as well as a campaign & Accepted \\
+D-037 & Person and user account are separate 1:1 tables & Accepted \\
+D-038 & Closing rules & Accepted \\
+D-039 & Concurrency control with a per-campaign money lock & Proposed \\
+D-040 & Campaign proposals from users who are not yet verified & Proposed \\
+D-041 & The bank webhook is authenticated with an HMAC signature & Proposed \\
+D-042 & Admins review campaign proposals and may delete draft campaigns & Proposed \\
+\bottomrule
+\end{longtable}
+}
+
+\clearpage
+\section*{8. Task division and project plan}\addcontentsline{toc}{section}{8. Task division and project plan}
+
+\subsection*{8.1 Responsibilities}\addcontentsline{toc}{subsection}{8.1 Responsibilities}
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.168\linewidth}>{\raggedright\arraybackslash}p{0.139\linewidth}>{\raggedright\arraybackslash}p{0.657\linewidth}@{}}
+\toprule
+\textbf{Member} & \textbf{Role} & \textbf{Responsible for} \\
+\midrule
+\endhead
+Do Chi Hai (A) & Database Architect & requirements, ERD, normalization, DDL, concurrency design, sample data, red flags, performance tuning, design document \\
+Pham Duy Phat (B) & DB Logic \& Security & interface contract, stored procedures, triggers, roles and grants, encryption, views and analytics \\
+Nguyen Vu Nhat Minh (C) & Web \& Integration & Flask app, authentication and role-based access, CRUD pages, VietQR and mock bank, dashboards, end-to-end tests, demo \\
+\bottomrule
+\end{longtable}
+}
+
+Every task, its owner, its deadline and who reviews it:
+
+{\scriptsize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.063\linewidth}>{\raggedright\arraybackslash}p{0.487\linewidth}>{\raggedright\arraybackslash}p{0.063\linewidth}>{\raggedright\arraybackslash}p{0.089\linewidth}>{\raggedright\arraybackslash}p{0.089\linewidth}>{\raggedright\arraybackslash}p{0.063\linewidth}>{\raggedright\arraybackslash}p{0.063\linewidth}@{}}
+\toprule
+\textbf{ID} & \textbf{Task} & \textbf{Owner} & \textbf{Depends on} & \textbf{Blocks} & \textbf{Reviewer} & \textbf{Due} \\
+\midrule
+\endhead
+T0 & Repo, README, board, topic registration & All (A: README; C: board/issues) & idea.md & everything & all & Dec 13 \\
+A1 & Requirements \& conceptual ERD & A & T0 & A2 & B & Dec 14 \\
+A2 & Logical schema (3NF) \& data dictionary & A & A1 & A3, B0 & B & Dec 15 \\
+B0 & Interface contract (procedures, views, webhook payload, errors) & B & A2 & B1, B4, C2, C3, C4 & A + C & Dec 16 \\
+A3 & DDL, reference data, \texttt{build.\allowbreak{}sql}, constraint tests & A & A2 & A4, A6, B1–B4, C2–C4 & B & Dec 17 \\
+C1 & Flask skeleton, DB pools, auth, RBAC & C & T0 (stubs until A3) & C2–C5 & A & Dec 17 \\
+A4 & Sample data (part 1: entities; part 2: money via procedures) + bulk generator & A & A3; B1 for part 2 & A5, A6, B4, C4, C5 & C & Dec 19 / Dec 21 \\
+B1 & Core stored procedures (incl. bank-event ingestion) & B & A3, B0 & A4 part 2, A5, B3, B4, C2, C3 & A & Dec 20 \\
+B2 & Triggers (append-only, refund cap, validation, audit) & B & A3 & A5, C5 & A & Dec 20 \\
+B3 & Security: roles, users, grants, encryption, passwords & B & A3, B1 & C5 & C & Dec 21 \\
+C2 & Entity management pages & C & C1, B0, B1 & C5 & B & Dec 21 \\
+B4 & Views, summary table + event, analytics, donation trace & B & A3, B1, A4 & A5, A6, C4 & C & Dec 22 \\
+C3 & Donation flow: VietQR, mock bank, webhook, outflow explanations & C & C1, B0, B1 & C5 & B & Dec 22 \\
+A5 & Red-flag detection + resolve procedure + event & A & A4, B1, B2, B4 & C4 & B & Dec 23 \\
+C4 & Public pages, flex checker, trace, dashboards, auditor pages & C & B4, A5, A4 & C5 & B & Dec 23 \\
+A6 & Indexing, partitioning, before/after evidence & A & A3, A4, B4 & S1 & B & Dec 24 \\
+A7 & Design document (ERD, DDL, task division) & A & A1–A3 & — & all & Dec 25 \\
+C5 & E2E tests, demo script, backup recording & C & C2–C4, B2, B3 & S2 & A & Dec 26 \\
+S1 & Final report PDF + slides PDF & All (A coordinates) & everything & S2 & all & Dec 27 \\
+S2 & Rehearsal + presentation & All (C drives demo) & S1, C5 & — & — & Dec 28 \\
+\bottomrule
+\end{longtable}
+}
+
+Workflow: one branch and pull request per task, reviewed by the member who depends on it (\texttt{docs/\allowbreak{}guide/\allowbreak{}github-workflow.\allowbreak{}md}); the critical path is A1 $\rightarrow$ A2 $\rightarrow$ A3 $\rightarrow$ B1 $\rightarrow$ B4 $\rightarrow$ C4 $\rightarrow$ C5 $\rightarrow$ S1.
+
+\subsection*{8.2 Timeline (Activities 1–5)}\addcontentsline{toc}{subsection}{8.2 Timeline (Activities 1–5)}
+
+The Gantt chart maps every task to the five activities of the course brief. Status as of the final submission (Jan 1, 2027).
+
+\begin{figure}[h!]\centering
+\includegraphics[width=\linewidth]{gantt.png}
+\caption*{\small Gantt chart: tasks per activity, Dec 13 – Jan 15}
 \end{figure}
 
-\begin{tabularx}{\linewidth}{@{}L{39mm}L{25mm}Y@{}}
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.194\linewidth}>{\raggedright\arraybackslash}p{0.623\linewidth}>{\raggedright\arraybackslash}p{0.068\linewidth}>{\raggedright\arraybackslash}p{0.068\linewidth}@{}}
 \toprule
-\textbf{Activity} & \textbf{Dates} & \textbf{Planned deliverables and deadlines}\\
+\textbf{Activity (course brief \S{}8)} & \textbf{Our deliverables} & \textbf{Dates} & \textbf{Status} \\
 \midrule
-\textbf{1. Conceptual \& Logical Design} & 13/12--18/12 &
-Register the topic on 13/12. Draft the requirements, ERD, 3NF proof and DDL for peer review on 18/12.\\
-\addlinespace[3pt]
-& 26/12--28/12 & Check the ERD and DDL against the implemented schema, incorporate peer feedback
-and submit the design document with the task division by \textbf{28/12}.\\
-\addlinespace[5pt]
-\textbf{2. Physical Implementation} & 19/12--23/12 &
-Build the schema, load sample data and connect the application. Define indexes, partitions,
-views, at least two procedures and one trigger.\\
-\addlinespace[5pt]
-\textbf{3. Verification \& Validation} & 21/12--29/12 &
-Test integrity rules, donation matching and access controls as each feature becomes available.
-Record expected and actual results, then repeat end-to-end tests after tuning.\\
-\addlinespace[5pt]
-\textbf{4. Performance Testing} & 24/12--29/12 &
-Measure statement and reporting queries on the bulk dataset. Compare execution plans and
-timings before and after indexing or partitioning changes.\\
-\addlinespace[5pt]
-\textbf{5. Final Presentation} & 27/12--31/12 &
-Draft the report and slides, add test results on 29/12 and rehearse on 30/12.
-On \textbf{31/12}, present the design and demonstrate CRUD operations, reports and
-administration in 10--15 minutes, followed by questions.\\
-\addlinespace[3pt]
-& \textbf{1/1} & Submit the final report, code and presentation slides.\\
+\endhead
+1. Conceptual \& logical design & requirements, ERD, 3NF, keys and indexes, DDL (this document) & Dec 13–25 & done \\
+2. Physical implementation & schema deployed by \texttt{db/\allowbreak{}build.\allowbreak{}sql}, sample data, 53 procedures, 12 functions, 56 triggers, 22 views, 2 events, indexes and partitioning & Dec 17–31 & done \\
+3. Verification \& validation & 347 SQL tests, 30 privilege checks, two-session concurrency demos, 12 web unit and 7 end-to-end tests & Dec 17–31 & done \\
+4. Performance testing & 1M generated transactions, \texttt{EXPLAIN ANALYZE} before/after, partition pruning, write cost (A6, S2) & Dec 24–31 & done \\
+5. Final presentation & peer feedback applied (Dec 18–24), report and slides (Jan 1), 10–15 min live demo (Jan 11 / Jan 15) & Dec 18 – Jan 15 & report and slides done; presentation Jan 11 / 15 \\
 \bottomrule
-\end{tabularx}
-\endgroup
+\end{longtable}
+}
+
 \clearpage
+\section*{Appendix A. DDL}\addcontentsline{toc}{section}{Appendix A. DDL}
 
-\section{Supporting Documentation}
-\subsection{Rationale for design decisions}
-\textbf{One owner reference for both types of organizer.}
-A single \code{owner_party_id} lets campaigns reference a person or an organization through
-the same foreign key. Personal identity documents and login credentials have separate tables.
-Membership records capture a person's role in each organization, so managing one charity
-does not grant authority over another.
+The complete schema as it is executed by \texttt{db/\allowbreak{}build.\allowbreak{}sql}. Procedures, functions and triggers are in \texttt{db/\allowbreak{}procedures/\allowbreak{}} and \texttt{db/\allowbreak{}triggers/\allowbreak{}} (implementation milestone).
 
-\textbf{Stable internal keys and unique business identifiers.}
-Numeric keys keep references stable when a title or email changes. The schema also enforces
-business uniqueness. Two campaigns may each have a project called \emph{School supplies},
-but one campaign cannot have two projects with that name. Generated keys allow a person to
-submit a new identity request after a decision and a campaign to receive a new alert after
-an earlier one is resolved.
+\subsection*{A.1 Tables: \texttt{db/\allowbreak{}schema/\allowbreak{}01\_\allowbreak{}tables.\allowbreak{}sql}}\addcontentsline{toc}{subsection}{A.1 Tables: db/\allowbreak{schema/01\_tables.sql}}
 
-\textbf{Separate a promise from a receipt.}
-If a donor pledges 500,000 VND and the bank reports 450,000 VND, the intent preserves
-the pledge while the statement records 450,000 VND. A bank notification without a matching
-reference still contributes to the balance. If the bank resends the notification, the unique
-account and external transaction ID prevent a second credit.
+\begin{Verbatim}[fontsize=\scriptsize,breaklines,breakanywhere,frame=single,framerule=0.3pt,rulecolor=\color{black!25}]
+-- db/schema/01_tables.sql : core tables (task A3)
+-- Source of truth: docs/design/data-dictionary.md (columns), erd.dbml (diagram), requirements.md (BR-xx).
+-- Parents are created before children. Every constraint is named (conventions.md §2).
+-- Re-runnable: drops all tables first. Rules that need other tables or NOW() are B's triggers/procedures.
+-- All FKs use the default referential action (RESTRICT): nothing is ever cascade-deleted,
+-- which also lets us put CHECKs on FK columns (MySQL forbids that only with CASCADE / SET NULL).
 
-\textbf{Keep spending and evidence independent.}
-An outflow may fund several projects, and a single invoice can support the whole payment.
-Separate child tables let the system sum allocations and count documents independently.
-Joining two allocations directly to three receipts would produce six rows and triple
-the reported spending. The statement view aggregates each set before joining it.
+SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS audit_log, system_config, flag, evidence, outflow_allocation, bank_transaction,
+    payment_intent, budget_revision, project, monitored_bank_account, bank, campaign_period_history,
+    campaign, org_member, kyc_request, organization, user_account, person, party;
+SET FOREIGN_KEY_CHECKS = 1;
 
-\textbf{Preserve revisions and calculate totals.}
-A project keeps its original budget. The latest revision supplies its current budget, while
-the sum of project allocations gives actual spending. Each deadline change preserves the
-previous dates and the reason. A campaign's held balance equals incoming funds less all
-outgoing funds, including refunds. The daily summary can be rebuilt from the ledger.
+-- ───────────────────── Parties & identity ─────────────────────
 
-\textbf{Index according to the query.}
-A statement first selects one account, then orders its entries by time. Placing the account
-first in the index groups a campaign's entries together. The same ordering principle applies
-to a person's verification history. The separate audit index supports investigating one
-record across multiple years.
+CREATE TABLE party (
+    party_id      BIGINT UNSIGNED AUTO_INCREMENT,
+    party_type    ENUM('PERSON','ORGANIZATION') NOT NULL,
+    display_name  VARCHAR(150) NOT NULL,
+    created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT pk_party PRIMARY KEY (party_id),
+    CONSTRAINT uq_party_id_type UNIQUE (party_id, party_type),          -- target of the subtype FKs (BR-44)
+    CONSTRAINT chk_party_display_name CHECK (CHAR_LENGTH(TRIM(display_name)) > 0)
+) ENGINE = InnoDB;
 
-\subsection{Preliminary sample data loading plan}
-Use fictional identities and bank accounts. Load the three seed files in dependency order
-so that each child row has a valid parent when it arrives.
+CREATE TABLE person (
+    party_id         BIGINT UNSIGNED,
+    party_type       ENUM('PERSON','ORGANIZATION') NOT NULL DEFAULT 'PERSON',
+    full_name        VARCHAR(150) NOT NULL,
+    date_of_birth    DATE NULL,
+    phone_enc        VARBINARY(80) NULL,      -- IV + AES-256-CBC ciphertext (D-029)
+    national_id_enc  VARBINARY(80) NULL,
+    national_id_hash CHAR(64) NULL,           -- SHA-256(pepper + normalized ID) (BR-03)
+    CONSTRAINT pk_person PRIMARY KEY (party_id),
+    CONSTRAINT uq_person_national_id_hash UNIQUE (national_id_hash),
+    CONSTRAINT fk_person_party FOREIGN KEY (party_id, party_type) REFERENCES party (party_id, party_type),
+    CONSTRAINT chk_person_type CHECK (party_type = 'PERSON'),                                  -- BR-44
+    CONSTRAINT chk_person_id_pair CHECK ((national_id_enc IS NULL) = (national_id_hash IS NULL))
+) ENGINE = InnoDB;
 
-\begingroup\small
-\begin{tabularx}{\linewidth}{@{}L{49mm}Y@{}}
+CREATE TABLE user_account (
+    user_id          BIGINT UNSIGNED AUTO_INCREMENT,
+    person_party_id  BIGINT UNSIGNED NOT NULL,
+    email            VARCHAR(254) NOT NULL,
+    password_salt    CHAR(32) NOT NULL,
+    password_hash    CHAR(64) NOT NULL,       -- SHA2(salt + password, 256)
+    role             ENUM('USER','AUDITOR','ADMIN') NOT NULL DEFAULT 'USER',   -- system roles only (D-027)
+    status           ENUM('ACTIVE','LOCKED','DEACTIVATED') NOT NULL DEFAULT 'ACTIVE',
+    created_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_login_at    DATETIME NULL,
+    CONSTRAINT pk_user_account PRIMARY KEY (user_id),
+    CONSTRAINT uq_user_account_person UNIQUE (person_party_id),                                 -- BR-01
+    CONSTRAINT uq_user_account_email UNIQUE (email),                                            -- BR-02
+    CONSTRAINT fk_user_account_person FOREIGN KEY (person_party_id) REFERENCES person (party_id),
+    CONSTRAINT chk_user_account_email CHECK (email LIKE '_%@_%._%'),
+    CONSTRAINT chk_user_account_hash CHECK (REGEXP_LIKE(password_hash, '^[0-9a-f]{64}$', 'c'))
+) ENGINE = InnoDB;
+
+CREATE TABLE organization (
+    party_id             BIGINT UNSIGNED,
+    party_type           ENUM('PERSON','ORGANIZATION') NOT NULL DEFAULT 'ORGANIZATION',
+    legal_name           VARCHAR(200) NOT NULL,
+    registration_no      VARCHAR(50) NOT NULL,
+    address              VARCHAR(300) NULL,
+    contact_email        VARCHAR(254) NULL,
+    created_by_user_id   BIGINT UNSIGNED NOT NULL,
+    verified_by_user_id  BIGINT UNSIGNED NULL,          -- NULL = not verified yet (BR-05)
+    verified_at          DATETIME NULL,
+    rejection_reason     VARCHAR(500) NULL,
+    CONSTRAINT pk_organization PRIMARY KEY (party_id),
+    CONSTRAINT uq_organization_registration UNIQUE (registration_no),
+    CONSTRAINT fk_organization_party FOREIGN KEY (party_id, party_type) REFERENCES party (party_id, party_type),
+    CONSTRAINT fk_organization_created_by FOREIGN KEY (created_by_user_id) REFERENCES user_account (user_id),
+    CONSTRAINT fk_organization_verified_by FOREIGN KEY (verified_by_user_id) REFERENCES user_account (user_id),
+    CONSTRAINT chk_organization_type CHECK (party_type = 'ORGANIZATION'),                      -- BR-44
+    CONSTRAINT chk_organization_verified CHECK ((verified_by_user_id IS NULL) = (verified_at IS NULL)),
+    CONSTRAINT chk_organization_rejection CHECK (verified_at IS NULL OR rejection_reason IS NULL),     -- D-042
+    CONSTRAINT chk_organization_email CHECK (contact_email IS NULL OR contact_email LIKE '_%@_%._%')
+) ENGINE = InnoDB;
+
+CREATE TABLE kyc_request (
+    request_id           BIGINT UNSIGNED AUTO_INCREMENT,
+    person_party_id      BIGINT UNSIGNED NOT NULL,
+    document_url         VARCHAR(500) NOT NULL,
+    submitted_at         DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    status               ENUM('PENDING','APPROVED','REJECTED','REVOKED') NOT NULL DEFAULT 'PENDING',
+    reviewed_by_user_id  BIGINT UNSIGNED NULL,
+    reviewed_at          DATETIME NULL,
+    review_note          VARCHAR(500) NULL,
+    -- person_party_id while PENDING, else NULL; UNIQUE ignores NULLs => one pending request per person (BR-04)
+    pending_person_id    BIGINT UNSIGNED AS (IF(status = 'PENDING', person_party_id, NULL)) STORED,
+    CONSTRAINT pk_kyc_request PRIMARY KEY (request_id),
+    CONSTRAINT uq_kyc_request_one_pending UNIQUE (pending_person_id),
+    CONSTRAINT fk_kyc_request_person FOREIGN KEY (person_party_id) REFERENCES person (party_id),
+    CONSTRAINT fk_kyc_request_reviewed_by FOREIGN KEY (reviewed_by_user_id) REFERENCES user_account (user_id),
+    CONSTRAINT chk_kyc_request_review CHECK ((status = 'PENDING') = (reviewed_at IS NULL)),
+    CONSTRAINT chk_kyc_request_reviewer CHECK ((reviewed_at IS NULL) = (reviewed_by_user_id IS NULL)),
+    CONSTRAINT chk_kyc_request_order CHECK (reviewed_at IS NULL OR reviewed_at >= submitted_at)
+) ENGINE = InnoDB;
+
+CREATE TABLE org_member (
+    org_party_id     BIGINT UNSIGNED NOT NULL,
+    person_party_id  BIGINT UNSIGNED NOT NULL,
+    member_role      ENUM('MANAGER','MEMBER') NOT NULL DEFAULT 'MEMBER',
+    added_at         DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT pk_org_member PRIMARY KEY (org_party_id, person_party_id),
+    CONSTRAINT fk_org_member_org FOREIGN KEY (org_party_id) REFERENCES organization (party_id),
+    CONSTRAINT fk_org_member_person FOREIGN KEY (person_party_id) REFERENCES person (party_id)
+) ENGINE = InnoDB;
+
+-- ───────────────────── Campaigns & budgets ─────────────────────
+
+CREATE TABLE campaign (
+    campaign_id         BIGINT UNSIGNED AUTO_INCREMENT,
+    owner_party_id      BIGINT UNSIGNED NOT NULL,      -- person or organization (BR-08)
+    title               VARCHAR(200) NOT NULL,
+    description         TEXT NULL,
+    target_amount       DECIMAL(15,0) NULL,            -- NULL = no target
+    collect_start       DATE NOT NULL,
+    collect_end         DATE NOT NULL,
+    disburse_deadline   DATE NOT NULL,
+    status              ENUM('DRAFT','ACTIVE','CLOSED','CANCELLED') NOT NULL DEFAULT 'DRAFT',
+    created_by_user_id  BIGINT UNSIGNED NOT NULL,
+    created_at          DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    activated_at        DATETIME NULL,
+    closed_at           DATETIME NULL,
+    CONSTRAINT pk_campaign PRIMARY KEY (campaign_id),
+    CONSTRAINT fk_campaign_owner FOREIGN KEY (owner_party_id) REFERENCES party (party_id),
+    CONSTRAINT fk_campaign_created_by FOREIGN KEY (created_by_user_id) REFERENCES user_account (user_id),
+    CONSTRAINT chk_campaign_title CHECK (CHAR_LENGTH(TRIM(title)) > 0),
+    CONSTRAINT chk_campaign_target CHECK (target_amount IS NULL OR target_amount > 0),
+    CONSTRAINT chk_campaign_dates CHECK (collect_start <= collect_end AND collect_end <= disburse_deadline),  -- BR-09
+    -- timestamps agree with status: DRAFT never activated; ACTIVE/CLOSED were activated;
+    -- closed_at set exactly when CLOSED or CANCELLED (CANCELLED may come from DRAFT, so activated_at is free)
+    CONSTRAINT chk_campaign_activated CHECK (
+        (status <> 'DRAFT' OR activated_at IS NULL) AND
+        (status NOT IN ('ACTIVE','CLOSED') OR activated_at IS NOT NULL)),
+    CONSTRAINT chk_campaign_closed CHECK ((closed_at IS NOT NULL) = (status IN ('CLOSED','CANCELLED')))
+) ENGINE = InnoDB;
+
+CREATE TABLE campaign_period_history (
+    history_id             BIGINT UNSIGNED AUTO_INCREMENT,
+    campaign_id            BIGINT UNSIGNED NOT NULL,
+    old_collect_end        DATE NOT NULL,
+    new_collect_end        DATE NOT NULL,
+    old_disburse_deadline  DATE NOT NULL,
+    new_disburse_deadline  DATE NOT NULL,
+    reason                 VARCHAR(500) NOT NULL,
+    changed_by_user_id     BIGINT UNSIGNED NOT NULL,
+    changed_at             DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT pk_campaign_period_history PRIMARY KEY (history_id),
+    CONSTRAINT fk_campaign_period_history_campaign FOREIGN KEY (campaign_id) REFERENCES campaign (campaign_id),
+    CONSTRAINT fk_campaign_period_history_changed_by FOREIGN KEY (changed_by_user_id) REFERENCES user_account (user_id),
+    CONSTRAINT chk_campaign_period_history_order CHECK (new_collect_end <= new_disburse_deadline),
+    CONSTRAINT chk_campaign_period_history_change CHECK (
+        new_collect_end <> old_collect_end OR new_disburse_deadline <> old_disburse_deadline),
+    CONSTRAINT chk_campaign_period_history_reason CHECK (CHAR_LENGTH(TRIM(reason)) > 0)          -- BR-13
+) ENGINE = InnoDB;
+
+CREATE TABLE bank (
+    bank_bin    CHAR(6),
+    short_name  VARCHAR(30) NOT NULL,
+    full_name   VARCHAR(200) NOT NULL,
+    CONSTRAINT pk_bank PRIMARY KEY (bank_bin),
+    CONSTRAINT uq_bank_short_name UNIQUE (short_name),
+    CONSTRAINT chk_bank_bin CHECK (REGEXP_LIKE(bank_bin, '^[0-9]{6}$'))
+) ENGINE = InnoDB;
+
+CREATE TABLE monitored_bank_account (
+    account_id           BIGINT UNSIGNED AUTO_INCREMENT,
+    campaign_id          BIGINT UNSIGNED NOT NULL,
+    bank_bin             CHAR(6) NOT NULL,
+    account_number       VARCHAR(20) NOT NULL,
+    holder_name          VARCHAR(150) NOT NULL,
+    verified_by_user_id  BIGINT UNSIGNED NULL,
+    verified_at          DATETIME NULL,
+    rejection_reason     VARCHAR(500) NULL,
+    CONSTRAINT pk_monitored_bank_account PRIMARY KEY (account_id),
+    CONSTRAINT uq_monitored_bank_account_campaign UNIQUE (campaign_id),                           -- 1:1 (BR-10)
+    CONSTRAINT uq_monitored_bank_account_never_reused UNIQUE (bank_bin, account_number),          -- BR-10
+    CONSTRAINT fk_monitored_bank_account_campaign FOREIGN KEY (campaign_id) REFERENCES campaign (campaign_id),
+    CONSTRAINT fk_monitored_bank_account_bank FOREIGN KEY (bank_bin) REFERENCES bank (bank_bin),
+    CONSTRAINT fk_monitored_bank_account_verified_by FOREIGN KEY (verified_by_user_id) REFERENCES user_account (user_id),
+    CONSTRAINT chk_monitored_bank_account_number CHECK (REGEXP_LIKE(account_number, '^[0-9A-Z]{6,20}$', 'c')),
+    CONSTRAINT chk_monitored_bank_account_verified CHECK ((verified_by_user_id IS NULL) = (verified_at IS NULL)),
+    CONSTRAINT chk_monitored_bank_account_rejection CHECK (verified_at IS NULL OR rejection_reason IS NULL) -- D-042
+) ENGINE = InnoDB;
+
+CREATE TABLE project (
+    project_id       BIGINT UNSIGNED AUTO_INCREMENT,
+    campaign_id      BIGINT UNSIGNED NOT NULL,
+    name             VARCHAR(200) NOT NULL,
+    description      TEXT NULL,
+    original_budget  DECIMAL(15,0) NOT NULL,
+    status           ENUM('PLANNED','IN_PROGRESS','COMPLETED','CANCELLED') NOT NULL DEFAULT 'PLANNED',
+    created_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT pk_project PRIMARY KEY (project_id),
+    CONSTRAINT uq_project_campaign_name UNIQUE (campaign_id, name),                               -- BR-16
+    CONSTRAINT fk_project_campaign FOREIGN KEY (campaign_id) REFERENCES campaign (campaign_id),
+    CONSTRAINT chk_project_budget CHECK (original_budget > 0),
+    CONSTRAINT chk_project_name CHECK (CHAR_LENGTH(TRIM(name)) > 0)
+) ENGINE = InnoDB;
+
+CREATE TABLE budget_revision (
+    revision_id         BIGINT UNSIGNED AUTO_INCREMENT,
+    project_id          BIGINT UNSIGNED NOT NULL,
+    old_budget          DECIMAL(15,0) NOT NULL,
+    new_budget          DECIMAL(15,0) NOT NULL,
+    reason              VARCHAR(500) NOT NULL,
+    revised_by_user_id  BIGINT UNSIGNED NOT NULL,
+    revised_at          DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT pk_budget_revision PRIMARY KEY (revision_id),
+    CONSTRAINT fk_budget_revision_project FOREIGN KEY (project_id) REFERENCES project (project_id),
+    CONSTRAINT fk_budget_revision_revised_by FOREIGN KEY (revised_by_user_id) REFERENCES user_account (user_id),
+    CONSTRAINT chk_budget_revision_amounts CHECK (old_budget > 0 AND new_budget > 0 AND new_budget <> old_budget),
+    CONSTRAINT chk_budget_revision_reason CHECK (CHAR_LENGTH(TRIM(reason)) > 0)                  -- BR-17
+) ENGINE = InnoDB;
+
+-- ───────────────────── Money ─────────────────────
+
+CREATE TABLE payment_intent (
+    intent_id        BIGINT UNSIGNED AUTO_INCREMENT,
+    ref_code         CHAR(10) NOT NULL,             -- DN + 8 uppercase hex, e.g. DN8F3K2A9C (BR-20)
+    campaign_id      BIGINT UNSIGNED NOT NULL,
+    donor_user_id    BIGINT UNSIGNED NOT NULL,
+    expected_amount  DECIMAL(15,0) NOT NULL,        -- informational only; the bank amount is recorded (D-004)
+    is_anonymous     BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at       DATETIME NOT NULL,
+    CONSTRAINT pk_payment_intent PRIMARY KEY (intent_id),
+    CONSTRAINT uq_payment_intent_ref_code UNIQUE (ref_code),                                     -- BR-20
+    CONSTRAINT fk_payment_intent_campaign FOREIGN KEY (campaign_id) REFERENCES campaign (campaign_id),
+    CONSTRAINT fk_payment_intent_donor FOREIGN KEY (donor_user_id) REFERENCES user_account (user_id),
+    CONSTRAINT chk_payment_intent_ref_code CHECK (REGEXP_LIKE(ref_code, '^DN[0-9A-F]{8}$', 'c')),
+    CONSTRAINT chk_payment_intent_amount CHECK (expected_amount > 0),                            -- BR-19
+    CONSTRAINT chk_payment_intent_expiry CHECK (expires_at > created_at)
+) ENGINE = InnoDB;
+
+CREATE TABLE bank_transaction (
+    txn_id                    BIGINT UNSIGNED AUTO_INCREMENT,
+    account_id                BIGINT UNSIGNED NOT NULL,     -- monitored account = campaign
+    bank_txn_id               VARCHAR(64) NOT NULL,
+    direction                 ENUM('IN','OUT') NOT NULL,
+    amount                    DECIMAL(15,0) NOT NULL,
+    content                   VARCHAR(500) NULL,
+    counterparty_bank_bin     CHAR(6) NULL,
+    counterparty_account_enc  VARBINARY(80) NULL,            -- encrypted; plaintext only during ingestion
+    counterparty_name         VARCHAR(150) NULL,
+    counterparty_account_id   BIGINT UNSIGNED NULL,          -- set iff the counterparty is another monitored account
+    occurred_at               DATETIME NOT NULL,
+    received_at               DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    txn_type                  ENUM('DONATION','ANONYMOUS_IN','TRANSFER_IN','OUTFLOW','TRANSFER_OUT') NOT NULL,
+    intent_id                 BIGINT UNSIGNED NULL,
+    paired_txn_id             BIGINT UNSIGNED NULL,          -- set on the second half of a transfer to arrive
+    CONSTRAINT pk_bank_transaction PRIMARY KEY (txn_id),
+    CONSTRAINT uq_bank_transaction_idempotent UNIQUE (account_id, bank_txn_id),                  -- BR-23
+    CONSTRAINT uq_bank_transaction_intent UNIQUE (intent_id),                                    -- BR-20
+    CONSTRAINT uq_bank_transaction_pair UNIQUE (paired_txn_id),                                  -- BR-27
+    CONSTRAINT fk_bank_transaction_account FOREIGN KEY (account_id) REFERENCES monitored_bank_account (account_id),
+    CONSTRAINT fk_bank_transaction_counterparty FOREIGN KEY (counterparty_account_id) REFERENCES monitored_bank_account (account_id),
+    CONSTRAINT fk_bank_transaction_cp_bank FOREIGN KEY (counterparty_bank_bin) REFERENCES bank (bank_bin),
+    CONSTRAINT fk_bank_transaction_intent FOREIGN KEY (intent_id) REFERENCES payment_intent (intent_id),
+    CONSTRAINT fk_bank_transaction_pair FOREIGN KEY (paired_txn_id) REFERENCES bank_transaction (txn_id),
+    CONSTRAINT chk_bank_transaction_amount CHECK (amount > 0),
+    CONSTRAINT chk_bank_transaction_type_dir CHECK (                                             -- BR-25
+        (direction = 'IN'  AND txn_type IN ('DONATION','ANONYMOUS_IN','TRANSFER_IN')) OR
+        (direction = 'OUT' AND txn_type IN ('OUTFLOW','TRANSFER_OUT'))),
+    CONSTRAINT chk_bank_transaction_donation CHECK ((txn_type = 'DONATION') = (intent_id IS NOT NULL)),       -- BR-26
+    CONSTRAINT chk_bank_transaction_transfer CHECK (                                             -- BR-27
+        (txn_type IN ('TRANSFER_IN','TRANSFER_OUT')) = (counterparty_account_id IS NOT NULL)),
+    CONSTRAINT chk_bank_transaction_not_self CHECK (counterparty_account_id IS NULL OR counterparty_account_id <> account_id),
+    CONSTRAINT chk_bank_transaction_pair_type CHECK (paired_txn_id IS NULL OR txn_type IN ('TRANSFER_IN','TRANSFER_OUT'))
+    -- "not paired with itself / pair is opposite type, same amount" needs the other row: trigger (B2).
+    -- (MySQL also forbids CHECKs on the AUTO_INCREMENT column txn_id.)
+) ENGINE = InnoDB;
+
+CREATE TABLE outflow_allocation (
+    allocation_id       BIGINT UNSIGNED AUTO_INCREMENT,
+    txn_id              BIGINT UNSIGNED NOT NULL,       -- must be an OUTFLOW (BR-29, trigger)
+    purpose             ENUM('PROJECT_SPEND','OPERATING_COST','REFUND') NOT NULL,
+    project_id          BIGINT UNSIGNED NULL,
+    refunded_txn_id     BIGINT UNSIGNED NULL,           -- a DONATION or ANONYMOUS_IN (BR-33, trigger)
+    amount              DECIMAL(15,0) NOT NULL,         -- SUM per txn <= outflow amount (BR-30, trigger)
+    description         VARCHAR(500) NULL,
+    created_by_user_id  BIGINT UNSIGNED NOT NULL,
+    created_at          DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT pk_outflow_allocation PRIMARY KEY (allocation_id),
+    CONSTRAINT fk_outflow_allocation_txn FOREIGN KEY (txn_id) REFERENCES bank_transaction (txn_id),
+    CONSTRAINT fk_outflow_allocation_project FOREIGN KEY (project_id) REFERENCES project (project_id),
+    CONSTRAINT fk_outflow_allocation_refunded FOREIGN KEY (refunded_txn_id) REFERENCES bank_transaction (txn_id),
+    CONSTRAINT fk_outflow_allocation_created_by FOREIGN KEY (created_by_user_id) REFERENCES user_account (user_id),
+    CONSTRAINT chk_outflow_allocation_amount CHECK (amount > 0),
+    CONSTRAINT chk_outflow_allocation_purpose CHECK (                                            -- BR-31
+        (purpose = 'PROJECT_SPEND'  AND project_id IS NOT NULL AND refunded_txn_id IS NULL) OR
+        (purpose = 'OPERATING_COST' AND project_id IS NULL     AND refunded_txn_id IS NULL) OR
+        (purpose = 'REFUND'         AND project_id IS NULL     AND refunded_txn_id IS NOT NULL))
+) ENGINE = InnoDB;
+
+CREATE TABLE evidence (
+    evidence_id          BIGINT UNSIGNED AUTO_INCREMENT,
+    txn_id               BIGINT UNSIGNED NOT NULL,      -- the outflow this supports (BR-34)
+    evidence_type        ENUM('INVOICE','RECEIPT','PHOTO','CONTRACT','OTHER') NOT NULL,
+    document_no          VARCHAR(64) NULL,
+    url                  VARCHAR(500) NOT NULL,
+    description          VARCHAR(300) NULL,
+    uploaded_by_user_id  BIGINT UNSIGNED NOT NULL,
+    uploaded_at          DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT pk_evidence PRIMARY KEY (evidence_id),
+    CONSTRAINT fk_evidence_txn FOREIGN KEY (txn_id) REFERENCES bank_transaction (txn_id),
+    CONSTRAINT fk_evidence_uploaded_by FOREIGN KEY (uploaded_by_user_id) REFERENCES user_account (user_id),
+    CONSTRAINT chk_evidence_url CHECK (url LIKE 'http://%' OR url LIKE 'https://%')
+) ENGINE = InnoDB;
+
+-- ───────────────────── Oversight ─────────────────────
+
+CREATE TABLE flag (
+    flag_id              BIGINT UNSIGNED AUTO_INCREMENT,
+    campaign_id          BIGINT UNSIGNED NULL,
+    party_id             BIGINT UNSIGNED NULL,          -- owner-level flags (D-036)
+    flag_type            ENUM('HIGH_RETENTION','OWNER_HIGH_RETENTION','REPEATED_EXTENSION','UNEXPLAINED_OUTFLOW',
+                              'TRANSFER_MISMATCH','BUDGET_PATCHED','HIGH_OVERHEAD','MONEY_AFTER_CLOSE') NOT NULL,
+    severity             ENUM('LOW','MEDIUM','HIGH') NOT NULL,
+    details              VARCHAR(1000) NOT NULL,
+    status               ENUM('OPEN','RESOLVED','DISMISSED') NOT NULL DEFAULT 'OPEN',
+    created_at           DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    resolved_by_user_id  BIGINT UNSIGNED NULL,
+    resolved_at          DATETIME NULL,
+    resolution_note      VARCHAR(500) NULL,
+    -- 'TYPE:C<campaign_id>' or 'TYPE:P<party_id>' while OPEN, else NULL => one open flag per target and type (BR-37)
+    open_key             VARCHAR(80) AS (IF(status = 'OPEN',
+                             CONCAT(flag_type, ':', IF(campaign_id IS NULL, CONCAT('P', party_id), CONCAT('C', campaign_id))),
+                             NULL)) STORED,
+    CONSTRAINT pk_flag PRIMARY KEY (flag_id),
+    CONSTRAINT uq_flag_open_key UNIQUE (open_key),
+    CONSTRAINT fk_flag_campaign FOREIGN KEY (campaign_id) REFERENCES campaign (campaign_id),
+    CONSTRAINT fk_flag_party FOREIGN KEY (party_id) REFERENCES party (party_id),
+    CONSTRAINT fk_flag_resolved_by FOREIGN KEY (resolved_by_user_id) REFERENCES user_account (user_id),
+    CONSTRAINT chk_flag_target CHECK ((campaign_id IS NULL) <> (party_id IS NULL)),            -- BR-36
+    CONSTRAINT chk_flag_resolution CHECK (
+        (status = 'OPEN') = (resolved_at IS NULL) AND
+        (resolved_at IS NULL) = (resolved_by_user_id IS NULL) AND
+        (status = 'OPEN' OR (resolution_note IS NOT NULL AND CHAR_LENGTH(TRIM(resolution_note)) > 0)))                            -- BR-38
+) ENGINE = InnoDB;
+
+-- Append-only change log written by B's audit triggers. Partitioned by year (D-012), so no FKs in or out.
+CREATE TABLE audit_log (
+    log_id       BIGINT UNSIGNED AUTO_INCREMENT,
+    table_name   VARCHAR(64) NOT NULL,
+    row_pk       VARCHAR(100) NOT NULL,
+    action       ENUM('INSERT','UPDATE','DELETE') NOT NULL,
+    old_data     JSON NULL,
+    new_data     JSON NULL,
+    db_user      VARCHAR(100) NOT NULL,           -- CURRENT_USER()
+    app_user_id  BIGINT UNSIGNED NULL,            -- @app_user_id set by the web app
+    changed_at   DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    CONSTRAINT pk_audit_log PRIMARY KEY (log_id, changed_at),   -- partition column must be in every unique key
+    CONSTRAINT chk_audit_log_data CHECK (
+        (action = 'INSERT' AND old_data IS NULL AND new_data IS NOT NULL) OR
+        (action = 'UPDATE' AND old_data IS NOT NULL AND new_data IS NOT NULL) OR
+        (action = 'DELETE' AND old_data IS NOT NULL AND new_data IS NULL))
+) ENGINE = InnoDB
+PARTITION BY RANGE (YEAR(changed_at)) (        -- one partition per year; add next year's before it starts (A6)
+    PARTITION p2024 VALUES LESS THAN (2025),
+    PARTITION p2025 VALUES LESS THAN (2026),
+    PARTITION p2026 VALUES LESS THAN (2027),
+    PARTITION p2027 VALUES LESS THAN (2028),
+    PARTITION pmax  VALUES LESS THAN MAXVALUE
+);
+
+CREATE TABLE system_config (
+    config_key          VARCHAR(64),
+    config_value        VARCHAR(255) NOT NULL,
+    value_type          ENUM('INT','DECIMAL','STRING') NOT NULL,
+    description         VARCHAR(300) NULL,
+    updated_by_user_id  BIGINT UNSIGNED NULL,
+    updated_at          DATETIME NULL,
+    CONSTRAINT pk_system_config PRIMARY KEY (config_key),
+    CONSTRAINT fk_system_config_updated_by FOREIGN KEY (updated_by_user_id) REFERENCES user_account (user_id),
+    CONSTRAINT chk_system_config_value CHECK (
+        (value_type = 'INT'     AND REGEXP_LIKE(config_value, '^-?[0-9]+$')) OR
+        (value_type = 'DECIMAL' AND REGEXP_LIKE(config_value, '^-?[0-9]+(\\.[0-9]+)?$')) OR
+        value_type = 'STRING')
+) ENGINE = InnoDB;
+\end{Verbatim}
+
+\subsection*{A.2 Campaign proposals (D-040): \texttt{db/\allowbreak{}schema/\allowbreak{}03\_\allowbreak{}campaign\_\allowbreak{}request.\allowbreak{}sql}}\addcontentsline{toc}{subsection}{A.2 Campaign proposals (D-040): db/\allowbreak{schema/03\_campaign\_request.sql}}
+
+\begin{Verbatim}[fontsize=\scriptsize,breaklines,breakanywhere,frame=single,framerule=0.3pt,rulecolor=\color{black!25}]
+-- db/schema/03_campaign_request.sql : campaign proposals from not-yet-verified users (web, task C2).
+-- D-040: a proposal is not a campaign; nothing public reads it and it never holds money.
+-- D-042: an admin approves or rejects it; who reviewed it and when is stored and audited.
+-- Re-runnable.
+
+DROP TABLE IF EXISTS campaign_request;
+-- A proposal can be submitted before the organizer and bank account are verified.
+-- Public campaign queries only read the separate campaign table.
+CREATE TABLE IF NOT EXISTS campaign_request (
+    request_id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT UNSIGNED NOT NULL,
+    title VARCHAR(200) NOT NULL,
+    description TEXT NOT NULL,
+    target_amount DECIMAL(15,0) NOT NULL,
+    organization_name VARCHAR(200) NULL,
+    registration_no VARCHAR(50) NULL,
+    document_url VARCHAR(500) NULL,
+    review_note VARCHAR(500) NULL,
+    status ENUM('PENDING','APPROVED','REJECTED') NOT NULL DEFAULT 'PENDING',
+    submitted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    reviewed_by_user_id BIGINT UNSIGNED NULL,           -- D-042: the admin who decided; NULL while PENDING
+    reviewed_at DATETIME NULL,
+    -- title while PENDING, else NULL => one pending proposal per user and title (C-19, same technique as flag.open_key)
+    pending_title VARCHAR(200) AS (IF(status = 'PENDING', title, NULL)) STORED,
+    CONSTRAINT fk_campaign_request_user FOREIGN KEY (user_id) REFERENCES user_account(user_id),
+    CONSTRAINT fk_campaign_request_reviewed_by FOREIGN KEY (reviewed_by_user_id) REFERENCES user_account(user_id),
+    -- PENDING <=> not reviewed; a decided proposal always names its reviewer and time
+    CONSTRAINT chk_campaign_request_review CHECK (
+        (status = 'PENDING') = (reviewed_by_user_id IS NULL) AND (status = 'PENDING') = (reviewed_at IS NULL)),
+    CONSTRAINT chk_campaign_request_not_self CHECK (reviewed_by_user_id IS NULL OR reviewed_by_user_id <> user_id),
+    CONSTRAINT chk_campaign_request_review_after CHECK (reviewed_at IS NULL OR reviewed_at >= submitted_at),
+    CONSTRAINT chk_campaign_request_reject_note CHECK (status <> 'REJECTED' OR review_note IS NOT NULL),
+    CONSTRAINT uq_campaign_request_pending UNIQUE (user_id, pending_title),
+    CONSTRAINT chk_campaign_request_title CHECK (CHAR_LENGTH(TRIM(title)) > 0),
+    CONSTRAINT chk_campaign_request_target CHECK (target_amount > 0),
+    -- both set when proposed on behalf of an organization
+    CONSTRAINT chk_campaign_request_org CHECK ((organization_name IS NULL) = (registration_no IS NULL)),
+    CONSTRAINT chk_campaign_request_url CHECK (document_url IS NULL OR document_url LIKE 'http://%' OR document_url LIKE 'https://%')
+) ENGINE = InnoDB;
+\end{Verbatim}
+
+\subsection*{A.3 Secondary indexes: \texttt{db/\allowbreak{}schema/\allowbreak{}02\_\allowbreak{}indexes.\allowbreak{}sql}}\addcontentsline{toc}{subsection}{A.3 Secondary indexes: db/\allowbreak{schema/02\_indexes.sql}}
+
+\begin{Verbatim}[fontsize=\scriptsize,breaklines,breakanywhere,frame=single,framerule=0.3pt,rulecolor=\color{black!25}]
+-- db/schema/02_indexes.sql : secondary indexes (task A3, tuned in A6). Run after 01_tables.sql.
+-- InnoDB already indexes every PK, UNIQUE and FK column. Every index below was measured on 1,000,000 generated
+-- transactions with EXPLAIN ANALYZE, before and after (docs/design/performance.md, db/perf/).
+
+-- Statement page, running balance, balances and retention. Covering: the statement and running balance read rows
+-- in (occurred_at, txn_id) order straight from the index, and the balance views sum direction/amount per account
+-- without touching the table rows. txn_id is listed explicitly right after occurred_at so the index order matches
+-- ORDER BY occurred_at, txn_id (it is the primary key, so InnoDB does not store it twice).
+CREATE INDEX idx_bank_transaction_account_occurred
+    ON bank_transaction (account_id, occurred_at, txn_id, direction, txn_type, amount);
+
+-- "Latest decided KYC request" per person (authorized = latest decided is APPROVED, BR-06).
+-- Also serves the foreign key fk_kyc_request_person.
+CREATE INDEX idx_kyc_request_person_submitted ON kyc_request (person_party_id, submitted_at);
+
+-- Audit history of one row (the partitioned audit log has no FK indexes).
+CREATE INDEX idx_audit_log_table_row ON audit_log (table_name, row_pk);
+
+-- Public campaign list filtered by status.
+CREATE INDEX idx_campaign_status ON campaign (status, collect_end);
+
+-- Flex checker by the start of a donor's name (sp_flex_lookup). A prefix LIKE can use it; a substring search can't.
+CREATE INDEX idx_party_display_name ON party (display_name);
+\end{Verbatim}
+
+\subsection*{A.4 Reporting summary table (B4): from \texttt{db/\allowbreak{}events/\allowbreak{}ev\_\allowbreak{}refresh\_\allowbreak{}reports.\allowbreak{}sql}}\addcontentsline{toc}{subsection}{A.4 Reporting summary table (B4): from db/\allowbreak{events/ev\_refresh\_reports.sql}}
+
+\begin{Verbatim}[fontsize=\scriptsize,breaklines,breakanywhere,frame=single,framerule=0.3pt,rulecolor=\color{black!25}]
+CREATE TABLE IF NOT EXISTS report_daily_campaign (
+    campaign_id  BIGINT UNSIGNED NOT NULL,
+    day          DATE NOT NULL,
+    total_in     DECIMAL(15,0) NOT NULL DEFAULT 0,
+    total_out    DECIMAL(15,0) NOT NULL DEFAULT 0,
+    n_donations  INT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (campaign_id, day)
+) ENGINE = InnoDB
+-- A6: one partition per year (the partition column `day` is in the primary key, and the table has no FKs, D-012);
+\end{Verbatim}
+
+\subsection*{A.5 Views (22): \texttt{v\_\allowbreak{}campaign\_\allowbreak{}balance.\allowbreak{}sql}, \texttt{v\_\allowbreak{}campaign\_\allowbreak{}visibility.\allowbreak{}sql}, \texttt{v\_\allowbreak{}public\_\allowbreak{}statement.\allowbreak{}sql}, \texttt{v\_\allowbreak{}outflow\_\allowbreak{}status.\allowbreak{}sql}, \texttt{v\_\allowbreak{}flex\_\allowbreak{}lookup.\allowbreak{}sql}, \texttt{v\_\allowbreak{}budget\_\allowbreak{}vs\_\allowbreak{}actual.\allowbreak{}sql}, \texttt{v\_\allowbreak{}campaign\_\allowbreak{}history.\allowbreak{}sql}, \texttt{v\_\allowbreak{}owner\_\allowbreak{}retention.\allowbreak{}sql}, \texttt{v\_\allowbreak{}flags\_\allowbreak{}and\_\allowbreak{}misc.\allowbreak{}sql}, \texttt{v\_\allowbreak{}web\_\allowbreak{}management.\allowbreak{}sql}}\addcontentsline{toc}{subsection}{A.5 Views (22): v\_\allowbreak{campaign\_balance.sql}, v\_\allowbreak{campaign\_visibility.sql}, v\_\allowbreak{public\_statement.sql}, v\_\allowbreak{outflow\_status.sql}, v\_\allowbreak{flex\_lookup.sql}, v\_\allowbreak{budget\_vs\_actual.sql}, v\_\allowbreak{campaign\_history.sql}, v\_\allowbreak{owner\_retention.sql}, v\_\allowbreak{flags\_and\_misc.sql}, v\_\allowbreak{web\_management.sql}}
+
+\begin{Verbatim}[fontsize=\scriptsize,breaklines,breakanywhere,frame=single,framerule=0.3pt,rulecolor=\color{black!25}]
+-- db/views/v_campaign_balance.sql : per-campaign cash-flow totals & metadata (task B4, FR-P01, FR-P03).
+-- Uses pre-aggregated subqueries to avoid fan-out and satisfy ONLY_FULL_GROUP_BY.
+-- Publicly readable (r_public). Re-runnable.
+-- A6: also returns `donations` (money from donors, without transfers in), from the same per-account sum over the
+-- covering index idx_bank_transaction_account_occurred. The campaign list used to get it by scanning
+-- v_public_statement (about 3 s on 1M transactions); from this view it costs nothing extra.
+
+CREATE OR REPLACE VIEW v_campaign_balance AS
+SELECT c.campaign_id,
+       c.owner_party_id,
+       p.display_name                                            AS owner_name,
+       p.party_type                                              AS owner_type,
+       c.title,
+       c.description,
+       c.status,
+       c.target_amount,
+       c.collect_start,
+       c.collect_end,
+       c.disburse_deadline,
+       c.created_at,
+       c.activated_at,
+       c.closed_at,
+       mba.account_id,
+       mba.bank_bin,
+       mba.account_number,
+       mba.holder_name,
+       (mba.verified_at IS NOT NULL)                             AS is_account_verified,
+       COALESCE(tx.received, 0)                                  AS received,
+       COALESCE(tx.total_out, 0)                                 AS total_out,
+       COALESCE(rf.refunded, 0)                                  AS refunded,
+       COALESCE(tx.total_out, 0) - COALESCE(rf.refunded, 0)      AS disbursed,
+       COALESCE(tx.received, 0) - COALESCE(tx.total_out, 0)      AS held,
+       COALESCE(ext.extension_count, 0)                          AS extension_count,
+       COALESCE(fl.open_flag_count, 0)                           AS open_flag_count,
+       COALESCE(tx.donations, 0)                                 AS donations      -- A6: DONATION + ANONYMOUS_IN
+FROM campaign c
+JOIN party p ON p.party_id = c.owner_party_id
+JOIN monitored_bank_account mba ON mba.campaign_id = c.campaign_id
+LEFT JOIN (
+    SELECT account_id,
+           SUM(CASE WHEN direction = 'IN'  THEN amount ELSE 0 END) AS received,
+           SUM(CASE WHEN direction = 'OUT' THEN amount ELSE 0 END) AS total_out,
+           SUM(CASE WHEN txn_type IN ('DONATION', 'ANONYMOUS_IN') THEN amount ELSE 0 END) AS donations
+    FROM bank_transaction
+    GROUP BY account_id
+) tx ON tx.account_id = mba.account_id
+LEFT JOIN (
+    SELECT bt.account_id,
+           SUM(oa.amount) AS refunded
+    FROM outflow_allocation oa
+    JOIN bank_transaction bt ON bt.txn_id = oa.txn_id
+    WHERE oa.purpose = 'REFUND'
+    GROUP BY bt.account_id
+) rf ON rf.account_id = mba.account_id
+LEFT JOIN (
+    SELECT campaign_id, COUNT(*) AS extension_count
+    FROM campaign_period_history
+    GROUP BY campaign_id
+) ext ON ext.campaign_id = c.campaign_id
+LEFT JOIN (
+    SELECT campaign_id, COUNT(*) AS open_flag_count
+    FROM flag
+    WHERE status = 'OPEN' AND campaign_id IS NOT NULL
+    GROUP BY campaign_id
+) fl ON fl.campaign_id = c.campaign_id;
+
+-- db/views/v_campaign_visibility.sql : is a campaign's statement public? (task S2, docs/design/performance.md §7).
+-- The statement page only needs the campaign status and whether its bank account is verified. Joining
+-- v_campaign_balance for that adds up every transaction, allocation and flag of every campaign on each page load;
+-- this view reads one campaign row and one account row through their keys.
+-- Same values as v_campaign_balance.status / is_account_verified. Publicly readable (r_public). Re-runnable.
+
+CREATE OR REPLACE VIEW v_campaign_visibility AS
+SELECT c.campaign_id,
+       c.status,
+       (mba.verified_at IS NOT NULL) AS is_account_verified
+FROM campaign c
+JOIN monitored_bank_account mba ON mba.campaign_id = c.campaign_id;
+
+-- db/views/v_public_statement.sql : public append-only ledger statement (task B4, FR-P02, BR-30, BR-40).
+-- Never exposes counterparty_account_enc or anonymous donor names.
+-- Publicly readable (r_public). Re-runnable.
+-- A6 (docs/design/performance.md): allocations and evidence are summed per row with LATERAL derived tables
+-- instead of LEFT JOINs to whole-table GROUP BY derived tables, which were materialized in full (every allocation
+-- and evidence row of every campaign) even when a page shows 20 rows. Scalar subqueries in the select list would
+-- not work: MySQL cannot merge such a view, so it would materialize every row of the campaign. Same columns, same
+-- values (checked with a checksum over 1M rows).
+
+CREATE OR REPLACE VIEW v_public_statement AS
+SELECT bt.txn_id,
+       mba.campaign_id,
+       bt.account_id,
+       bt.bank_txn_id,
+       bt.occurred_at,
+       bt.direction,
+       bt.txn_type,
+       bt.amount,
+       bt.content,
+       CASE
+           WHEN bt.txn_type = 'DONATION' AND pi.is_anonymous = TRUE  THEN 'Anonymous'
+           WHEN bt.txn_type = 'DONATION' AND pi.is_anonymous = FALSE THEN dp.display_name
+           WHEN bt.txn_type = 'ANONYMOUS_IN'                         THEN 'Anonymous'
+           ELSE NULL
+       END                                                                  AS donor_display,
+       CASE
+           WHEN bt.txn_type = 'DONATION' THEN pi.ref_code
+           ELSE NULL
+       END                                                                  AS ref_code,
+       cp_mba.campaign_id                                                   AS counterparty_campaign_id,
+       bt.paired_txn_id,
+       al.allocated_amount                                                  AS allocated_amount,
+       al.evidence_count                                                    AS evidence_count,
+       CASE
+           WHEN bt.txn_type = 'OUTFLOW' THEN (al.allocated_amount = bt.amount AND al.evidence_count >= 1)
+           ELSE NULL
+       END                                                                  AS is_fully_explained
+FROM bank_transaction bt
+JOIN monitored_bank_account mba ON mba.account_id = bt.account_id
+LEFT JOIN monitored_bank_account cp_mba ON cp_mba.account_id = bt.counterparty_account_id
+LEFT JOIN payment_intent pi ON pi.intent_id = bt.intent_id
+LEFT JOIN user_account ua ON ua.user_id = pi.donor_user_id
+LEFT JOIN party dp ON dp.party_id = ua.person_party_id
+JOIN LATERAL (
+    -- only an OUTFLOW can have allocations or evidence (BR-29, BR-34), so other rows skip both lookups
+    SELECT IF(bt.txn_type = 'OUTFLOW',
+              (SELECT COALESCE(SUM(oa.amount), 0) FROM outflow_allocation oa WHERE oa.txn_id = bt.txn_id), 0) AS allocated_amount,
+           IF(bt.txn_type = 'OUTFLOW',
+              (SELECT COUNT(*) FROM evidence e WHERE e.txn_id = bt.txn_id), 0)                             AS evidence_count
+) al ON TRUE;
+
+-- db/views/v_outflow_status.sql : allocation & evidence completeness per OUTFLOW (task B4, BR-30).
+-- Publicly readable (r_public). Re-runnable.
+-- A6 (docs/design/performance.md): allocations and evidence are summed per row with a LATERAL derived table
+-- instead of whole-table GROUP BY derived tables, so a query for one campaign or one year no longer sums every
+-- allocation and evidence row first. Same columns, same values (checksum over the 1M-row test data).
+
+CREATE OR REPLACE VIEW v_outflow_status AS
+SELECT bt.txn_id,
+       mba.campaign_id,
+       bt.account_id,
+       bt.bank_txn_id,
+       bt.occurred_at,
+       bt.content,
+       bt.amount,
+       al.allocated_amount                                      AS allocated_amount,
+       bt.amount - al.allocated_amount                          AS unallocated_amount,
+       al.evidence_count                                        AS evidence_count,
+       (al.allocated_amount = bt.amount AND al.evidence_count >= 1) AS is_fully_explained
+FROM bank_transaction bt
+JOIN monitored_bank_account mba ON mba.account_id = bt.account_id
+JOIN LATERAL (
+    SELECT (SELECT COALESCE(SUM(oa.amount), 0) FROM outflow_allocation oa WHERE oa.txn_id = bt.txn_id) AS allocated_amount,
+           (SELECT COUNT(*) FROM evidence e WHERE e.txn_id = bt.txn_id)                             AS evidence_count
+) al ON TRUE
+WHERE bt.txn_type = 'OUTFLOW';
+
+-- db/views/v_flex_lookup.sql : public donation verification / "flex checker" (task B4, FR-P06, BR-40, D-022).
+-- Never reveals names of anonymous donors.
+-- Publicly readable (r_public). Re-runnable.
+
+CREATE OR REPLACE VIEW v_flex_lookup AS
+SELECT bt.txn_id,
+       pi.ref_code,
+       CASE WHEN pi.is_anonymous THEN 'Anonymous' ELSE dp.display_name END AS donor_display,
+       pi.is_anonymous,
+       c.campaign_id,
+       c.title                                                             AS campaign_title,
+       bt.amount,
+       bt.occurred_at
+FROM bank_transaction bt
+JOIN payment_intent pi ON pi.intent_id = bt.intent_id
+JOIN campaign c ON c.campaign_id = pi.campaign_id
+JOIN user_account ua ON ua.user_id = pi.donor_user_id
+JOIN party dp ON dp.party_id = ua.person_party_id
+WHERE bt.txn_type = 'DONATION';
+
+-- db/views/v_budget_vs_actual.sql : original budget, current budget, actual spending & revisions per project (task B4, FR-P04).
+-- Publicly readable (r_public). Re-runnable.
+
+CREATE OR REPLACE VIEW v_budget_vs_actual AS
+SELECT pr.project_id,
+       pr.campaign_id,
+       pr.name,
+       pr.description,
+       pr.status,
+       pr.original_budget,
+       COALESCE(lr.new_budget, pr.original_budget)                                        AS current_budget,
+       COALESCE(sp.spent, 0)                                                              AS spent,
+       COALESCE(lr.new_budget, pr.original_budget) - COALESCE(sp.spent, 0)                AS remaining_budget,
+       ROUND(COALESCE(sp.spent, 0) * 100.0 / COALESCE(lr.new_budget, pr.original_budget), 2) AS pct_used,
+       COALESCE(rc.revision_count, 0)                                                     AS revision_count
+FROM project pr
+LEFT JOIN (
+    SELECT project_id, new_budget
+    FROM (
+        SELECT project_id,
+               new_budget,
+               ROW_NUMBER() OVER (PARTITION BY project_id ORDER BY revised_at DESC, revision_id DESC) AS rn
+        FROM budget_revision
+    ) ranked
+    WHERE rn = 1
+) lr ON lr.project_id = pr.project_id
+LEFT JOIN (
+    SELECT project_id, COUNT(*) AS revision_count
+    FROM budget_revision
+    GROUP BY project_id
+) rc ON rc.project_id = pr.project_id
+LEFT JOIN (
+    SELECT project_id, SUM(amount) AS spent
+    FROM outflow_allocation
+    WHERE purpose = 'PROJECT_SPEND'
+    GROUP BY project_id
+) sp ON sp.project_id = pr.project_id;
+
+-- db/views/v_campaign_history.sql : merged timeline of period extensions and budget revisions (task B4, FR-P04, FR-P05).
+-- Publicly readable (r_public). Re-runnable.
+
+CREATE OR REPLACE VIEW v_campaign_history AS
+SELECT h.campaign_id,
+       'PERIOD_EXTENSION'                                                     AS event_type,
+       h.history_id                                                           AS source_id,
+       h.changed_at                                                           AS event_time,
+       CONCAT('Collect end: ', h.old_collect_end, ' -> ', h.new_collect_end,
+              '; Disburse: ', h.old_disburse_deadline, ' -> ', h.new_disburse_deadline) AS summary,
+       CONCAT(h.old_collect_end, ' / ', h.old_disburse_deadline)              AS old_value,
+       CONCAT(h.new_collect_end, ' / ', h.new_disburse_deadline)              AS new_value,
+       h.reason,
+       p.display_name                                                         AS changed_by_name
+FROM campaign_period_history h
+JOIN user_account ua ON ua.user_id = h.changed_by_user_id
+JOIN party p ON p.party_id = ua.person_party_id
+
+UNION ALL
+
+SELECT pr.campaign_id,
+       'BUDGET_REVISION'                                                      AS event_type,
+       br.revision_id                                                         AS source_id,
+       br.revised_at                                                          AS event_time,
+       CONCAT('Project "', pr.name, '": ', br.old_budget, ' -> ', br.new_budget, ' VND') AS summary,
+       CAST(br.old_budget AS CHAR)                                            AS old_value,
+       CAST(br.new_budget AS CHAR)                                            AS new_value,
+       br.reason,
+       p.display_name                                                         AS changed_by_name
+FROM budget_revision br
+JOIN project pr ON pr.project_id = br.project_id
+JOIN user_account ua ON ua.user_id = br.revised_by_user_id
+JOIN party p ON p.party_id = ua.person_party_id;
+
+-- db/views/v_owner_retention.sql : retention aggregated per owner across all campaigns (task B4, D-013).
+-- Excludes internal inter-campaign transfers from received/disbursed so owners cannot disguise held funds by moving them.
+-- Publicly readable (r_public). Re-runnable.
+
+CREATE OR REPLACE VIEW v_owner_retention AS
+SELECT p.party_id                                                              AS owner_party_id,
+       p.display_name                                                          AS owner_name,
+       p.party_type                                                            AS owner_type,
+       COUNT(c.campaign_id)                                                    AS campaign_count,
+       COALESCE(SUM(tx.external_in), 0)                                        AS external_received,
+       COALESCE(SUM(tx.external_out), 0) - COALESCE(SUM(rf.refunded), 0)       AS external_disbursed,
+       COALESCE(SUM(tx.total_in), 0) - COALESCE(SUM(tx.total_out), 0)          AS total_held,
+       CASE
+           WHEN COALESCE(SUM(tx.external_in), 0) = 0 THEN 0.00
+           ELSE ROUND(
+               (COALESCE(SUM(tx.total_in), 0) - COALESCE(SUM(tx.total_out), 0)) * 100.0
+               / SUM(tx.external_in),
+               2
+           )
+       END                                                                     AS retention_pct
+FROM party p
+JOIN campaign c ON c.owner_party_id = p.party_id
+JOIN monitored_bank_account mba ON mba.campaign_id = c.campaign_id
+LEFT JOIN (
+    SELECT account_id,
+           SUM(CASE WHEN txn_type IN ('DONATION', 'ANONYMOUS_IN') THEN amount ELSE 0 END) AS external_in,
+           SUM(CASE WHEN txn_type = 'OUTFLOW' THEN amount ELSE 0 END)                     AS external_out,
+           SUM(CASE WHEN direction = 'IN'  THEN amount ELSE 0 END)                        AS total_in,
+           SUM(CASE WHEN direction = 'OUT' THEN amount ELSE 0 END)                        AS total_out
+    FROM bank_transaction
+    GROUP BY account_id
+) tx ON tx.account_id = mba.account_id
+LEFT JOIN (
+    SELECT bt.account_id, SUM(oa.amount) AS refunded
+    FROM outflow_allocation oa
+    JOIN bank_transaction bt ON bt.txn_id = oa.txn_id
+    WHERE oa.purpose = 'REFUND'
+    GROUP BY bt.account_id
+) rf ON rf.account_id = mba.account_id
+GROUP BY p.party_id, p.display_name, p.party_type;
+
+-- db/views/v_flags_and_misc.sql : open flags (public summary + auditor details), organization list, and auditor log view (task B4).
+-- Re-runnable.
+
+-- Public summary of open flags (omits internal detail strings)
+CREATE OR REPLACE VIEW v_flags_open_public AS
+SELECT f.flag_id,
+       f.campaign_id,
+       c.title        AS campaign_title,
+       f.party_id,
+       p.display_name AS party_name,
+       f.flag_type,
+       f.severity,
+       f.created_at
+FROM flag f
+LEFT JOIN campaign c ON c.campaign_id = f.campaign_id
+LEFT JOIN party p ON p.party_id = f.party_id
+WHERE f.status = 'OPEN';
+
+-- Auditor / admin detailed open flags view
+CREATE OR REPLACE VIEW v_flags_open AS
+SELECT f.flag_id,
+       f.campaign_id,
+       c.title        AS campaign_title,
+       f.party_id,
+       p.display_name AS party_name,
+       f.flag_type,
+       f.severity,
+       f.details,
+       f.status,
+       f.created_at
+FROM flag f
+LEFT JOIN campaign c ON c.campaign_id = f.campaign_id
+LEFT JOIN party p ON p.party_id = f.party_id
+WHERE f.status = 'OPEN';
+
+-- Public organization list
+CREATE OR REPLACE VIEW v_organization_list AS
+SELECT o.party_id                     AS org_party_id,
+       o.legal_name,
+       o.registration_no,
+       o.address,
+       o.contact_email,
+       (o.verified_at IS NOT NULL)    AS is_verified,
+       o.verified_at,
+       COALESCE(mc.member_count, 0)   AS member_count
+FROM organization o
+LEFT JOIN (
+    SELECT org_party_id, COUNT(*) AS member_count
+    FROM org_member
+    GROUP BY org_party_id
+) mc ON mc.org_party_id = o.party_id;
+
+-- Auditor / admin audit log view
+CREATE OR REPLACE VIEW v_audit_log AS
+SELECT a.log_id,
+       a.table_name,
+       a.row_pk,
+       a.action,
+       a.old_data,
+       a.new_data,
+       a.db_user,
+       a.app_user_id,
+       p.display_name AS actor_name,
+       a.changed_at
+FROM audit_log a
+LEFT JOIN user_account ua ON ua.user_id = a.app_user_id
+LEFT JOIN party p ON p.party_id = ua.person_party_id;
+
+CREATE OR REPLACE VIEW v_admin_users AS
+SELECT u.user_id, u.person_party_id, p.display_name, u.email, u.role, u.status
+FROM user_account u JOIN party p ON p.party_id = u.person_party_id;
+
+CREATE OR REPLACE VIEW v_admin_kyc AS
+SELECT k.request_id, p.display_name, k.status, k.submitted_at, k.reviewed_at
+FROM kyc_request k JOIN party p ON p.party_id = k.person_party_id;
+
+CREATE OR REPLACE VIEW v_admin_proposals AS
+SELECT r.request_id, r.user_id, p.display_name, r.title, r.description, r.target_amount,
+       r.organization_name, r.registration_no, r.document_url, r.status, r.submitted_at, r.review_note,
+       r.reviewed_by_user_id, rp.display_name AS reviewer_name, r.reviewed_at
+FROM campaign_request r JOIN user_account u ON u.user_id = r.user_id
+JOIN party p ON p.party_id = u.person_party_id
+LEFT JOIN user_account ru ON ru.user_id = r.reviewed_by_user_id
+LEFT JOIN party rp ON rp.party_id = ru.person_party_id;
+
+CREATE OR REPLACE VIEW v_admin_accounts AS
+SELECT b.account_id, b.campaign_id, b.title, b.owner_name, b.bank_bin, b.account_number,
+       b.holder_name, b.is_account_verified, b.status, b.held, a.rejection_reason
+FROM v_campaign_balance b JOIN monitored_bank_account a ON a.account_id = b.account_id;
+
+CREATE OR REPLACE VIEW v_admin_organizations AS
+SELECT v.*, o.rejection_reason
+FROM v_organization_list v JOIN organization o ON o.party_id = v.org_party_id;
+
+CREATE OR REPLACE VIEW v_admin_config AS
+SELECT config_key, config_value, value_type, description FROM system_config;
+
+CREATE OR REPLACE VIEW v_pending_intents AS
+SELECT i.intent_id, i.ref_code, i.expected_amount, i.campaign_id, i.expires_at
+FROM payment_intent i LEFT JOIN bank_transaction t ON i.intent_id = t.intent_id
+WHERE t.txn_id IS NULL AND i.expires_at >= NOW();
+
+CREATE OR REPLACE VIEW v_banks AS SELECT bank_bin, short_name FROM bank;
+
+CREATE OR REPLACE VIEW v_public_allocations AS
+SELECT a.allocation_id, a.txn_id, a.purpose, a.project_id, p.name AS project_name,
+       a.refunded_txn_id, a.amount, a.description
+FROM outflow_allocation a LEFT JOIN project p ON p.project_id = a.project_id;
+
+CREATE OR REPLACE VIEW v_public_evidence AS
+SELECT evidence_id, txn_id, evidence_type, document_no, url, description FROM evidence;
+\end{Verbatim}
+
+\clearpage
+\section*{Appendix B. Normalization proof}\addcontentsline{toc}{section}{Appendix B. Normalization proof}
+
+Copied from \texttt{docs/\allowbreak{}design/\allowbreak{}normalization.\allowbreak{}md}.
+
+Task \textbf{A2} \textperiodcentered{} Owner: Do Chi Hai \textperiodcentered{} Reviewer: Pham Duy Phat
+
+This document shows that every table of [\texttt{db/\allowbreak{}schema/\allowbreak{}01\_\allowbreak{}tables.\allowbreak{}sql}](../../db/schema/01\_tables.sql) is in \textbf{3NF} (and in fact BCNF), lists what is derived instead of stored, and explains how the ERD's M:N and ternary candidates were resolved. Column details: data-dictionary.md.
+
+\subsection*{Method}\addcontentsline{toc}{subsection}{Method}
+
+For each table we list the \textbf{functional dependencies} (FDs) that hold in the business domain, then check:
+
+\begin{itemize}[leftmargin=*,itemsep=1pt,topsep=2pt]
+\item \textbf{1NF:} every column holds one atomic value; no repeating groups or lists.
+\item \textbf{2NF:} no non-key column depends on only \emph{part} of a composite candidate key. Only tables with a composite key can fail this.
+\item \textbf{3NF:} no non-key column depends on another non-key column (no transitive dependency \texttt{key $\rightarrow$ A $\rightarrow$ B}).
+\item \textbf{BCNF:} the left side of every non-trivial FD is a candidate key.
+\end{itemize}
+
+Notation: \texttt{K $\rightarrow$ X} means ``K determines X''. \texttt{\{.\allowbreak{}.\allowbreak{}.\allowbreak{}\}} is a set of columns. ``CK'' = candidate key.
+
+\subsection*{1NF, everywhere}\addcontentsline{toc}{subsection}{1NF, everywhere}
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.376\linewidth}>{\raggedright\arraybackslash}p{0.600\linewidth}@{}}
 \toprule
-\textbf{Load order and file} & \textbf{Planned contents}\\
+\textbf{Possible 1NF violation} & \textbf{How the schema avoids it} \\
 \midrule
-\textbf{1. Reference data}\newline\code{01_reference.sql} &
-Load bank identifiers and configurable thresholds before creating accounts or evaluating alerts.\\
-\addlinespace[4pt]
-\textbf{2. Entities}\newline\code{02_sample_entities.sql} &
-Create people, accounts, organizations, memberships and identity decisions. Add campaigns,
-monitored accounts, projects, extensions and budget revisions.\\
-\addlinespace[4pt]
-\textbf{3. Money movements}\newline\code{03_sample_money.sql} &
-Replay 245 payment intents and 275 bank entries in time order through the usual transaction
-workflow. Include anonymous and expired references, transfers, partial refunds, split
-allocations and evidence.\\
+\endhead
+Several evidence files per outflow & Child table \texttt{evidence} (1:N), not a list column \\
+One outflow split across several projects / refunds & Child table \texttt{outflow\_\allowbreak{}allocation}, not columns \texttt{project1,\allowbreak{} project2,\allowbreak{} .\allowbreak{}.\allowbreak{}.\allowbreak{}} \\
+Several members per organization & Junction table \texttt{org\_\allowbreak{}member} \\
+Several period extensions / budget changes & History tables \texttt{campaign\_\allowbreak{}period\_\allowbreak{}history}, \texttt{budget\_\allowbreak{}revision} \\
+Bank name repeated as text & Lookup table \texttt{bank} keyed by BIN \\
+Audit snapshots (\texttt{old\_\allowbreak{}data}, \texttt{new\_\allowbreak{}data} JSON) & Deliberate: a JSON snapshot is one atomic value for the log (it is never queried by field, never updated). Accepted exception, same as storing a document. \\
 \bottomrule
-\end{tabularx}\par\smallskip
-\endgroup
+\end{longtable}
+}
 
-Refresh daily summaries after loading the ledger. Keep the larger performance dataset
-separate so the demonstration remains small and repeatable.
+All other columns are scalars (numbers, dates, short strings, ENUMs).
 
-\clearpage
-\appendix
-\section{SQL definitions}
-\subsection{Tables}\label{app:tables}
-\lstinputlisting{sql/tables.sql}
-\clearpage
-\subsection{Secondary indexes}\label{app:indexes}
-\lstinputlisting{sql/indexes.sql}
-\subsection{Views}\label{app:views}
-\lstinputlisting{sql/views.sql}
+\subsection*{Per-table FDs and normal form}\addcontentsline{toc}{subsection}{Per-table FDs and normal form}
+
+Surrogate keys (\texttt{*\_\allowbreak{}id AUTO\_\allowbreak{}INCREMENT}) determine every column of their row; that FD is not repeated below. The interesting part is the \textbf{other} candidate keys and the FDs that \emph{could} cause trouble.
+
+\subsubsection*{Parties \& identity}
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.068\linewidth}>{\raggedright\arraybackslash}p{0.178\linewidth}>{\raggedright\arraybackslash}p{0.349\linewidth}>{\raggedright\arraybackslash}p{0.357\linewidth}@{}}
+\toprule
+\textbf{Table} & \textbf{Candidate keys} & \textbf{FDs that matter} & \textbf{Normal form} \\
+\midrule
+\endhead
+\texttt{party} & \texttt{party\_\allowbreak{}id}; also \texttt{\{party\_\allowbreak{}id,\allowbreak{} party\_\allowbreak{}type\}} (superkey, declared UNIQUE only as the target of the subtype FKs) & \texttt{party\_\allowbreak{}id $\rightarrow$ party\_\allowbreak{}type,\allowbreak{} display\_\allowbreak{}name,\allowbreak{} created\_\allowbreak{}at} & BCNF \\
+\texttt{person} & \texttt{party\_\allowbreak{}id}; \texttt{national\_\allowbreak{}id\_\allowbreak{}hash} (when not NULL) & \texttt{party\_\allowbreak{}id $\rightarrow$ all}; \texttt{national\_\allowbreak{}id\_\allowbreak{}hash $\rightarrow$ party\_\allowbreak{}id} (BR-03). \texttt{party\_\allowbreak{}type} is constant \texttt{PERSON} (CHECK), kept only so the composite FK can enforce BR-44. & BCNF. \texttt{party\_\allowbreak{}type} duplicates nothing \emph{variable}: it can never differ from \texttt{party.\allowbreak{}party\_\allowbreak{}type}, because the composite FK forbids it. \\
+\texttt{organization} & \texttt{party\_\allowbreak{}id}; \texttt{registration\_\allowbreak{}no} & \texttt{registration\_\allowbreak{}no $\rightarrow$ party\_\allowbreak{}id} & BCNF \\
+\texttt{user\_\allowbreak{}account} & \texttt{user\_\allowbreak{}id}; \texttt{person\_\allowbreak{}party\_\allowbreak{}id}; \texttt{email} & the three keys determine each other & BCNF (3 CKs, all FDs start from a CK) \\
+\texttt{kyc\_\allowbreak{}request} & \texttt{request\_\allowbreak{}id}; \texttt{pending\_\allowbreak{}person\_\allowbreak{}id} (when not NULL) & \texttt{pending\_\allowbreak{}person\_\allowbreak{}id} is computed from \texttt{(\allowbreak{}status,\allowbreak{} person\_\allowbreak{}party\_\allowbreak{}id)}: a generated column, see \S{}4 & BCNF \\
+\texttt{org\_\allowbreak{}member} & \texttt{\{org\_\allowbreak{}party\_\allowbreak{}id,\allowbreak{} person\_\allowbreak{}party\_\allowbreak{}id\}} & \texttt{\{org,\allowbreak{} person\} $\rightarrow$ member\_\allowbreak{}role,\allowbreak{} added\_\allowbreak{}at} & \textbf{2NF check:} \texttt{member\_\allowbreak{}role} and \texttt{added\_\allowbreak{}at} describe the \emph{membership}, not the organization alone or the person alone, so they depend on the whole key. BCNF. \\
+\bottomrule
+\end{longtable}
+}
+
+**Why \texttt{person} and \texttt{user\_\allowbreak{}account} are separate** (D-037): \texttt{user\_\allowbreak{}account} holds login data and is 1:1 with \texttt{person}. Merging them would still be 3NF, but keeps identity documents next to credentials; the split is for security separation, not normalization.
+
+\subsubsection*{Campaigns \& budgets}
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.083\linewidth}>{\raggedright\arraybackslash}p{0.189\linewidth}>{\raggedright\arraybackslash}p{0.340\linewidth}>{\raggedright\arraybackslash}p{0.340\linewidth}@{}}
+\toprule
+\textbf{Table} & \textbf{Candidate keys} & \textbf{FDs that matter} & \textbf{Normal form} \\
+\midrule
+\endhead
+\texttt{campaign} & \texttt{campaign\_\allowbreak{}id} & \texttt{campaign\_\allowbreak{}id $\rightarrow$ owner,\allowbreak{} title,\allowbreak{} dates,\allowbreak{} status,\allowbreak{} .\allowbreak{}.\allowbreak{}.\allowbreak{}} & BCNF. \textbf{Not stored:} balance, totals, phase (collecting / disbursing / overdue), retention \%: all derived (\S{}5). \\
+\texttt{campaign\_\allowbreak{}period\_\allowbreak{}history} & \texttt{history\_\allowbreak{}id} & each row is one change event & BCNF. \texttt{old\_\allowbreak{}*} values are \emph{history}, not a copy of current data: \texttt{campaign} holds the current dates, history holds what they were. \\
+\texttt{bank} & \texttt{bank\_\allowbreak{}bin}; \texttt{short\_\allowbreak{}name} & \texttt{bank\_\allowbreak{}bin $\rightarrow$ short\_\allowbreak{}name,\allowbreak{} full\_\allowbreak{}name} & BCNF \\
+\texttt{monitored\_\allowbreak{}bank\_\allowbreak{}account} & \texttt{account\_\allowbreak{}id}; \texttt{campaign\_\allowbreak{}id}; \texttt{\{bank\_\allowbreak{}bin,\allowbreak{} account\_\allowbreak{}number\}} & \texttt{campaign\_\allowbreak{}id $\rightarrow$ account\_\allowbreak{}id} (1:1, BR-10); \texttt{\{bank\_\allowbreak{}bin,\allowbreak{} account\_\allowbreak{}number\} $\rightarrow$ account\_\allowbreak{}id} (never reused) & BCNF. \textbf{3NF example:} the bank's name is \emph{not} stored here, because \texttt{bank\_\allowbreak{}bin $\rightarrow$ short\_\allowbreak{}name} would be a transitive dependency \texttt{account\_\allowbreak{}id $\rightarrow$ bank\_\allowbreak{}bin $\rightarrow$ short\_\allowbreak{}name}. It lives in \texttt{bank}. \\
+\texttt{project} & \texttt{project\_\allowbreak{}id}; \texttt{\{campaign\_\allowbreak{}id,\allowbreak{} name\}} & \texttt{\{campaign\_\allowbreak{}id,\allowbreak{} name\} $\rightarrow$ project\_\allowbreak{}id} & BCNF. \textbf{Not stored:} current budget (= latest revision), actual spend (= sum of allocations). \\
+\texttt{budget\_\allowbreak{}revision} & \texttt{revision\_\allowbreak{}id} & one change event & BCNF \\
+\texttt{campaign\_\allowbreak{}request} & \texttt{request\_\allowbreak{}id}; \texttt{\{user\_\allowbreak{}id,\allowbreak{} pending\_\allowbreak{}title\}} while pending & \texttt{request\_\allowbreak{}id $\rightarrow$ user,\allowbreak{} title,\allowbreak{} description,\allowbreak{} target,\allowbreak{} organization name,\allowbreak{} registration no,\allowbreak{} document,\allowbreak{} status,\allowbreak{} review note,\allowbreak{} reviewer,\allowbreak{} reviewed at} & BCNF. The organization name and registration number are what the proposer \emph{typed}, not a reference to \texttt{organization}: the organization may not exist on the platform yet, and the proposal is not a campaign (D-040). The reviewer and time depend only on the proposal (one decision per proposal, D-042). \texttt{pending\_\allowbreak{}title} is a generated column (\S{}4). \\
+\bottomrule
+\end{longtable}
+}
+
+\subsubsection*{Money}
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.070\linewidth}>{\raggedright\arraybackslash}p{0.314\linewidth}>{\raggedright\arraybackslash}p{0.255\linewidth}>{\raggedright\arraybackslash}p{0.314\linewidth}@{}}
+\toprule
+\textbf{Table} & \textbf{Candidate keys} & \textbf{FDs that matter} & \textbf{Normal form} \\
+\midrule
+\endhead
+\texttt{payment\_\allowbreak{}intent} & \texttt{intent\_\allowbreak{}id}; \texttt{ref\_\allowbreak{}code} & \texttt{ref\_\allowbreak{}code $\rightarrow$ intent\_\allowbreak{}id} & BCNF. \textbf{No status column} (D-035): ``matched'' = some transaction references it; ``expired'' = \texttt{expires\_\allowbreak{}at \textless{} now}. Storing it would create an update anomaly (status vs. transactions disagreeing). \\
+\texttt{bank\_\allowbreak{}transaction} & \texttt{txn\_\allowbreak{}id}; \texttt{\{account\_\allowbreak{}id,\allowbreak{} bank\_\allowbreak{}txn\_\allowbreak{}id\}}; \texttt{intent\_\allowbreak{}id} (when not NULL); \texttt{paired\_\allowbreak{}txn\_\allowbreak{}id} (when not NULL) & \texttt{\{account\_\allowbreak{}id,\allowbreak{} bank\_\allowbreak{}txn\_\allowbreak{}id\} $\rightarrow$ all facts} (the bank's own key, BR-23) & BCNF. \textbf{3NF example:} no \texttt{campaign\_\allowbreak{}id} column, because \texttt{account\_\allowbreak{}id $\rightarrow$ campaign\_\allowbreak{}id} already holds (1:1); storing it would be the transitive dependency \texttt{txn\_\allowbreak{}id $\rightarrow$ account\_\allowbreak{}id $\rightarrow$ campaign\_\allowbreak{}id}. Likewise no donor column: \texttt{intent\_\allowbreak{}id $\rightarrow$ donor\_\allowbreak{}user\_\allowbreak{}id}. \\
+\texttt{outflow\_\allowbreak{}allocation} & \texttt{allocation\_\allowbreak{}id} & \texttt{allocation\_\allowbreak{}id $\rightarrow$ txn\_\allowbreak{}id,\allowbreak{} purpose,\allowbreak{} project\_\allowbreak{}id,\allowbreak{} refunded\_\allowbreak{}txn\_\allowbreak{}id,\allowbreak{} amount,\allowbreak{} .\allowbreak{}.\allowbreak{}.\allowbreak{}} & BCNF. \texttt{purpose} is not redundant with \texttt{project\_\allowbreak{}id} / \texttt{refunded\_\allowbreak{}txn\_\allowbreak{}id}: an \texttt{OPERATING\_\allowbreak{}COST} row has neither, so purpose can't be derived from them. The CHECK (BR-31) keeps the three consistent. \\
+\texttt{evidence} & \texttt{evidence\_\allowbreak{}id} & one document & BCNF \\
+\bottomrule
+\end{longtable}
+}
+
+**Why \texttt{bank\_\allowbreak{}event} and \texttt{ledger\_\allowbreak{}entry} were merged** (D-031): in the first design the bank event and the ledger entry were 1:1 and both stored the amount, direction and time. That is the same fact in two places (\texttt{event $\rightarrow$ amount} and \texttt{entry $\rightarrow$ event $\rightarrow$ amount}). One \texttt{bank\_\allowbreak{}transaction} row with fact columns plus interpretation columns removes the duplication.
+
+\subsubsection*{Oversight}
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.068\linewidth}>{\raggedright\arraybackslash}p{0.315\linewidth}>{\raggedright\arraybackslash}p{0.247\linewidth}>{\raggedright\arraybackslash}p{0.322\linewidth}@{}}
+\toprule
+\textbf{Table} & \textbf{Candidate keys} & \textbf{FDs that matter} & \textbf{Normal form} \\
+\midrule
+\endhead
+\texttt{flag} & \texttt{flag\_\allowbreak{}id}; \texttt{open\_\allowbreak{}key} (when not NULL) & \texttt{open\_\allowbreak{}key} is generated from \texttt{(\allowbreak{}flag\_\allowbreak{}type,\allowbreak{} campaign\_\allowbreak{}id,\allowbreak{} party\_\allowbreak{}id,\allowbreak{} status)} & BCNF \\
+\texttt{audit\_\allowbreak{}log} & \texttt{\{log\_\allowbreak{}id,\allowbreak{} changed\_\allowbreak{}at\}} (PK incl. the partition column); \texttt{log\_\allowbreak{}id} alone is unique in practice & append-only events & BCNF. \texttt{changed\_\allowbreak{}at} is in the PK only because MySQL requires the partitioning column in every unique key (D-012). \\
+\texttt{system\_\allowbreak{}config} & \texttt{config\_\allowbreak{}key} & \texttt{config\_\allowbreak{}key $\rightarrow$ value,\allowbreak{} type,\allowbreak{} .\allowbreak{}.\allowbreak{}.\allowbreak{}} & BCNF \\
+\bottomrule
+\end{longtable}
+}
+
+\subsection*{Generated columns are not redundancy}\addcontentsline{toc}{subsection}{Generated columns are not redundancy}
+
+\texttt{kyc\_\allowbreak{}request.\allowbreak{}pending\_\allowbreak{}person\_\allowbreak{}id} and \texttt{flag.\allowbreak{}open\_\allowbreak{}key} are \textbf{STORED generated columns}: MySQL computes them from other columns of the same row and they can never be written directly, so they can't become inconsistent. They exist only to carry a UNIQUE index, which gives \emph{partial uniqueness} (``at most one pending request per person'', ``at most one open flag per target and type'') that MySQL has no other declarative way to express (it has no partial / filtered indexes). See erd.md \S{}3.7.
+
+\subsection*{Derived values (computed, never stored)}\addcontentsline{toc}{subsection}{Derived values (computed, never stored)}
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.262\linewidth}>{\raggedright\arraybackslash}p{0.482\linewidth}>{\raggedright\arraybackslash}p{0.220\linewidth}@{}}
+\toprule
+\textbf{Value} & \textbf{Computed from} & \textbf{Where} \\
+\midrule
+\endhead
+Campaign balance (held) & Σ IN $-$ Σ OUT of its account's transactions & view (B4) \\
+Total received / disbursed / refunded & Σ by \texttt{txn\_\allowbreak{}type} and by allocation purpose & view (B4), formulas in member-a guide A5 \\
+Campaign phase & \texttt{collect\_\allowbreak{}*}, \texttt{disburse\_\allowbreak{}deadline} vs today & view / function \\
+Project current budget & latest \texttt{budget\_\allowbreak{}revision.\allowbreak{}new\_\allowbreak{}budget}, else \texttt{original\_\allowbreak{}budget} & view \\
+Project actual spend & Σ \texttt{PROJECT\_\allowbreak{}SPEND} allocations & view \\
+Outflow ``fully explained'' & Σ allocations = amount and $\geq$ 1 evidence (BR-30) & view \texttt{v\_\allowbreak{}outflow\_\allowbreak{}status} \\
+Payment-intent matched / expired & referencing transaction / \texttt{expires\_\allowbreak{}at} & view \\
+Person authorized & latest decided \texttt{kyc\_\allowbreak{}request} is APPROVED (BR-06) & function \\
+Org manager & \texttt{org\_\allowbreak{}member.\allowbreak{}member\_\allowbreak{}role =\allowbreak{} 'MANAGER'} & function \\
+Retention \%, overhead \% & from the sums above & red-flag procedure (A5) \\
+\bottomrule
+\end{longtable}
+}
+
+\textbf{Deliberate denormalization:} only the reporting summary table refreshed by the event scheduler (B4, \texttt{report\_\allowbreak{}daily\_\allowbreak{}campaign}). It is a cache for dashboards, rebuilt from \texttt{bank\_\allowbreak{}transaction}, never edited by users, and never the source of truth. It is listed here so the choice is explicit.
+
+\subsection*{M:N and ternary relationships}\addcontentsline{toc}{subsection}{M:N and ternary relationships}
+
+Every M:N relationship is resolved by an associative table, and \textbf{no relationship in the final model is ternary}. We checked each candidate where three entities meet; in every case FDs show the three-way relationship splits into binary ones without losing information, so a ternary table would only add redundancy (and the chance of contradicting itself).
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.091\linewidth}>{\raggedright\arraybackslash}p{0.147\linewidth}>{\raggedright\arraybackslash}p{0.357\linewidth}>{\raggedright\arraybackslash}p{0.357\linewidth}@{}}
+\toprule
+\textbf{Candidate} & \textbf{Three entities} & \textbf{How it is resolved} & \textbf{Why it is not a true ternary} \\
+\midrule
+\endhead
+\textbf{Donation} & Donor (user) \textperiodcentered{} Campaign \textperiodcentered{} Bank transaction & \texttt{payment\_\allowbreak{}intent} resolves donor M:N campaign (with its own attributes: ref code, expected amount, expiry); \texttt{bank\_\allowbreak{}transaction.\allowbreak{}intent\_\allowbreak{}id} links the payment to the intent (1:1) & \texttt{txn $\rightarrow$ account $\rightarrow$ campaign} and \texttt{intent $\rightarrow$ (\allowbreak{}donor,\allowbreak{} campaign)}. A table \texttt{(\allowbreak{}donor,\allowbreak{} campaign,\allowbreak{} txn)} would store the campaign twice and could disagree with the account's campaign. \\
+\textbf{Outflow allocation} & Outflow \textperiodcentered{} Project \textperiodcentered{} Refunded donation & associative entity \texttt{outflow\_\allowbreak{}allocation}, with an \textbf{exclusive arc}: each row points to a project \emph{or} a refunded transaction, never both (CHECK BR-31) & It is two binary M:N relationships (outflow–project, outflow–donation) sharing one table, never all three at once. \\
+\textbf{Organization membership} & Person \textperiodcentered{} Organization \textperiodcentered{} Role & junction \texttt{org\_\allowbreak{}member} with \texttt{member\_\allowbreak{}role} as an attribute & A person has exactly \textbf{one} role per organization (PK \texttt{\{org,\allowbreak{} person\}}), so \texttt{\{org,\allowbreak{} person\} $\rightarrow$ role}. It would be ternary only if one person could hold several roles in the same organization, which the rules don't allow. \\
+\textbf{Inter-campaign transfer} & Campaign A \textperiodcentered{} Campaign B \textperiodcentered{} Transaction & \texttt{bank\_\allowbreak{}transaction.\allowbreak{}account\_\allowbreak{}id} + \texttt{counterparty\_\allowbreak{}account\_\allowbreak{}id} (two FKs to \texttt{monitored\_\allowbreak{}bank\_\allowbreak{}account}) and the \texttt{paired\_\allowbreak{}txn\_\allowbreak{}id} self-reference & Each transaction row has its own account and one counterparty: two binary relationships. The pair links the two rows (one per campaign). \\
+\textbf{KYC review} & Person \textperiodcentered{} Admin \textperiodcentered{} Request & \texttt{kyc\_\allowbreak{}request} is an entity with two FKs (applicant, reviewer) & The request is the thing being related; each FK is a binary 1:N. \\
+\bottomrule
+\end{longtable}
+}
+
+\subsection*{ENUMs vs lookup tables}\addcontentsline{toc}{subsection}{ENUMs vs lookup tables}
+
+Status and type sets (\texttt{txn\_\allowbreak{}type}, \texttt{campaign.\allowbreak{}status}, \texttt{role}, \texttt{purpose}, \texttt{flag\_\allowbreak{}type}, ...) are \texttt{ENUM}: they are fixed by the code, which branches on each value, and adding one needs a code change anyway. A lookup table would add joins without adding data. \texttt{bank} is the opposite case: banks have attributes (names) and the list changes without code changes, so it is a table. This is a modelling choice, not a normal-form issue: an ENUM column is still a single atomic value (1NF).
+
 \end{document}

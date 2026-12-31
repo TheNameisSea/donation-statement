@@ -10,12 +10,23 @@
 | Pham Duy Phat | DB Logic & Security | phamduyphat |
 | Nguyen Vu Nhat Minh | Web & Integration | garan1610 |
 
-**Repository:** <https://github.com/TheNameisSea/donation-statement> · **Version:** 2026-12-24 (commit d68b2f8)
+**Repository:** <https://github.com/TheNameisSea/donation-statement> · **Version:** 2026-12-31 (commit 6a5b381)
 
 > This document is generated from the repository (`python docs/design/build_design_doc.py`). Requirements, business rules,
 > the entity catalog, the key/index tables, the decision list, the task table and the DDL are copied from their source
 > files, so the document always matches the code. Full details: `docs/design/` (requirements, ERD, data dictionary,
 > normalization, concurrency) and `DECISION.md`.
+
+| Required by the brief | Where |
+|---|---|
+| Functional and non-functional requirements | §2.1, §2.2 (business rules §2.3) |
+| ERD (20 tables, all relationships) | §3 |
+| Normalization proof up to 3NF | §4.2 (summary), Appendix B (per table) |
+| DDL for all tables: keys, types, constraints | §4.1, §5.1, Appendix A.1–A.2 |
+| Views, indexes, partitioning strategy | §5.3, Appendix A.3–A.5 |
+| Team responsibilities, Gantt chart for Activities 1–5 | §8 |
+| Rationale for tables, keys and indexes | §3.2, §4, §5.3, §7 |
+| Sample data loading approach | §5.8 |
 
 ## 1. Introduction
 
@@ -100,6 +111,7 @@ A single person can be a donor, an authorized person and an org manager at the s
 | FR-D03 | After I pay in my bank app, I see the donation confirmed automatically, at the amount the bank reports. |
 | FR-D04 | I can see all my donations, including anonymous ones, with their confirmation status. |
 | FR-D05 | I can submit a KYC request (national ID, phone, document link) to become an authorized person. |
+| FR-D06 | Before I am verified, I can propose a campaign (title, description, target, optional organization and document link) and see the status of my proposals (D-040). |
 
 #### Authorized person / org manager (campaign managers)
 | ID | Requirement |
@@ -131,6 +143,7 @@ A single person can be a donor, an authorized person and an org manager at the s
 | FR-X04 | I can list, search and filter users; lock, deactivate and change their role. |
 | FR-X05 | I can edit red-flag thresholds in the system configuration. |
 | FR-X06 | (Demo) I can use the bank simulator to send incoming and outgoing transactions to the webhook. |
+| FR-X07 | I can approve or reject another user's campaign proposal (a rejection needs a note), reject an organization or bank-account verification with a reason, and delete a draft campaign; who decided and when is kept (D-042). |
 
 #### System (automatic)
 | ID | Requirement |
@@ -261,7 +274,7 @@ Each rule states where it is enforced. "Procedure" means inside the stored proce
 
 ## 3. Conceptual design (ERD)
 
-![Entity-relationship diagram (19 tables). Lines join an FK column to the key it references; "→user" marks FKs to user_account that record who did something (lines omitted for readability).](erd.png)
+![Entity-relationship diagram (20 tables). Lines join an FK column to the key it references; "→user" marks FKs to user_account that record who did something (lines omitted for readability).](erd.png)
 
 ### 3.1 Entities
 
@@ -273,6 +286,7 @@ Each rule states where it is enforced. "Procedure" means inside the stored proce
 | `user_account` | Login credentials and system role | FR-D01, D-027 |
 | `kyc_request` | Identity verification requests and decisions (history) | FR-D05, FR-X01, BR-04–06 |
 | `org_member` | Person ↔ organization membership (M:N) | FR-M02, BR-07 |
+| `campaign_request` | A campaign proposal from a user who is not yet verified; never holds money | FR-D06, D-040 |
 | `campaign` | A call for donations: the unit of accountability | FR-M03, D-008 |
 | `campaign_period_history` | Every deadline change with reason | FR-P05, BR-13 |
 | `bank` | Bank lookup (BIN → name) | 3NF, VietQR needs the BIN |
@@ -335,14 +349,14 @@ person" and "at most one open flag per target and type" are `UNIQUE` indexes on 
 ### 4.1 Tables, keys and indexes
 
 Every surrogate key is `BIGINT UNSIGNED AUTO_INCREMENT`. Money is `DECIMAL(15,0)` VND, always positive (direction
-comes from the row's type, D-011). Times are `DATETIME` in Vietnam time (+07:00). All 36 foreign keys use the default
+comes from the row's type, D-011). Times are `DATETIME` in Vietnam time (+07:00). All 37 foreign keys use the default
 `RESTRICT`: nothing is ever cascade-deleted. InnoDB automatically indexes every primary key, unique key and foreign
 key; the secondary indexes in the last column are added for known access paths (tuning with `EXPLAIN` evidence is
 task A6). Column-level detail for every table is in `docs/design/data-dictionary.md`.
 
 | Table | Primary key | Unique keys | Foreign keys | Secondary indexes |
 |---|---|---|---|---|
-| `party` | (party_id) | (party_id, party_type) | - | - |
+| `party` | (party_id) | (party_id, party_type) | - | `idx_party_display_name` (display_name) |
 | `person` | (party_id) | (national_id_hash) | party_id, party_type → party | - |
 | `user_account` | (user_id) | (person_party_id)<br>(email) | person_party_id → person | - |
 | `organization` | (party_id) | (registration_no) | party_id, party_type → party<br>created_by_user_id → user_account<br>verified_by_user_id → user_account | - |
@@ -355,7 +369,7 @@ task A6). Column-level detail for every table is in `docs/design/data-dictionary
 | `project` | (project_id) | (campaign_id, name) | campaign_id → campaign | - |
 | `budget_revision` | (revision_id) | - | project_id → project<br>revised_by_user_id → user_account | - |
 | `payment_intent` | (intent_id) | (ref_code) | campaign_id → campaign<br>donor_user_id → user_account | - |
-| `bank_transaction` | (txn_id) | (account_id, bank_txn_id)<br>(intent_id)<br>(paired_txn_id) | account_id → monitored_bank_account<br>counterparty_account_id → monitored_bank_account<br>counterparty_bank_bin → bank<br>intent_id → payment_intent<br>paired_txn_id → bank_transaction | `idx_bank_transaction_account_occurred` (account_id, occurred_at) |
+| `bank_transaction` | (txn_id) | (account_id, bank_txn_id)<br>(intent_id)<br>(paired_txn_id) | account_id → monitored_bank_account<br>counterparty_account_id → monitored_bank_account<br>counterparty_bank_bin → bank<br>intent_id → payment_intent<br>paired_txn_id → bank_transaction | - |
 | `outflow_allocation` | (allocation_id) | - | txn_id → bank_transaction<br>project_id → project<br>refunded_txn_id → bank_transaction<br>created_by_user_id → user_account | - |
 | `evidence` | (evidence_id) | - | txn_id → bank_transaction<br>uploaded_by_user_id → user_account | - |
 | `flag` | (flag_id) | (open_key) *(generated)* | campaign_id → campaign<br>party_id → party<br>resolved_by_user_id → user_account | - |
@@ -365,7 +379,7 @@ task A6). Column-level detail for every table is in `docs/design/data-dictionary
 ### 4.2 Normalization (3NF)
 
 Every table is in 3NF; all are in fact in BCNF (the left side of every non-trivial functional dependency is a
-candidate key). The argument per table is in `docs/design/normalization.md`; the decisive points:
+candidate key). The full proof, table by table, is Appendix B; the decisive points:
 
 - **1NF:** no lists in columns. Several evidence files, allocations, members, extensions and budget changes are child
   tables. The only non-scalar values are the `audit_log` JSON snapshots, which are written once and never queried by
@@ -385,8 +399,8 @@ candidate key). The argument per table is in `docs/design/normalization.md`; the
 
 ### 5.1 Integrity constraints
 
-The DDL (Appendix A) declares 19 tables, 42 named `CHECK` constraints, 36 foreign keys and the unique keys listed in
-§4.1. What a `CHECK` cannot do in MySQL (read other rows, call `NOW()`, reference the `AUTO_INCREMENT` column) is
+The DDL (Appendix A) declares 20 tables plus the reporting summary table, 52 named `CHECK` constraints, 38 foreign keys
+and the unique keys listed in §4.1. What a `CHECK` cannot do in MySQL (read other rows, call `NOW()`, reference the `AUTO_INCREMENT` column) is
 done by triggers: bank facts immutable, history tables append-only, allocations only on outflows and never above the
 outflow amount, refunds never above the refunded transaction, project and outflow in the same campaign, campaign
 status only moving forward, and an audit row for every change to a mutable table.
@@ -396,17 +410,64 @@ expects a **specific MySQL error number** (3819 CHECK, 1062 duplicate, 1452/1451
 a typo cannot pass as a constraint failure; dropping a constraint makes its tests fail (checked).
 `tests/sql/test_seed.sql` checks that the sample data obeys the cross-row rules (15 cases).
 
-### 5.2 Planned database objects
+### 5.2 Database objects
 
-| Kind | Objects (owner) | Rules covered |
+Implemented in the repository (`db/`) and rebuilt by `db/build.sql`. The web app never writes a table directly: every
+write is a stored procedure, every read a view or a read procedure (D-026).
+
+| Kind | Count | Objects (owner) | Rules covered |
+|---|---|---|---|
+| Stored procedures | 44 | accounts (`sp_register_user`, `sp_login`, ...), KYC (`sp_submit_kyc`, `sp_review_kyc`, `sp_revoke_kyc`), organizations, campaigns (`sp_create_campaign` with its account in one transaction, `sp_activate_campaign`, `sp_extend_period`, `sp_close_campaign`, ...), projects (`sp_revise_budget`, ...), money (`sp_create_payment_intent`, `sp_ingest_bank_event`, `sp_allocate_outflow`, `sp_add_evidence`, `sp_correct_transaction`), reports (`sp_report_totals`, `sp_rankings`, `sp_trace_donation`, ...), red flags (`sp_detect_flags`, `sp_resolve_flag`) (B1, B4, A5) | workflow rules BR-05..BR-21, BR-35..BR-39 |
+| Functions | 12 | encryption and keyed hash (`fn_encrypt`, `fn_decrypt`, `fn_hash_id`), access checks (`fn_is_authorized`, `fn_can_manage_campaign`, ...), configuration (`fn_config_int`, `fn_config_decimal`) (B1) | D-027, D-029 |
+| Triggers | 53 | immutable bank facts, append-only history, allocation/refund caps, evidence only on outflows, forward-only status, audit log on every mutable table (B2) | BR-12, BR-24, BR-29..BR-34, BR-43 |
+| Views | 11 | see §5.3 (B4) | BR-30, BR-40 |
+| Events | 2 | `ev_refresh_reports` (summary table, every 10 min), `ev_detect_flags` (red flags, hourly) | BR-37, BR-39 |
+| Analytics | | daily/monthly/yearly totals (`GROUP BY ... WITH ROLLUP`), running balance (`SUM() OVER`), month-over-month (`LAG`), rankings (`RANK`, `DENSE_RANK`), donation trace (recursive CTE) (B4) | course §5 |
+
+### 5.3 Views, indexes and partitioning
+
+**Views.** Pages read views, so a reader gets exactly the columns that are safe to show; no public view exposes an
+encrypted field. The aggregate views sum each child table in its own derived table before joining, so a campaign's
+totals are never multiplied by the join. Definitions: Appendix A.5.
+
+| View | Purpose | Read by |
 |---|---|---|
-| Stored procedures (B1) | accounts (`sp_register_user`, `sp_login`, ...), KYC (`sp_submit_kyc`, `sp_review_kyc`, `sp_revoke_kyc`), organizations, campaigns (`sp_create_campaign` with its account in one transaction, `sp_activate_campaign`, `sp_extend_period`, `sp_close_campaign`, ...), projects (`sp_revise_budget`, ...), money (`sp_create_payment_intent`, `sp_ingest_bank_event`, `sp_allocate_outflow`, `sp_add_evidence`, `sp_correct_transaction`) | workflow rules BR-05..BR-21, BR-35 |
-| Triggers (B2) | immutable bank facts, append-only history, allocation/refund caps, evidence only on outflows, forward-only status, audit log | BR-12, BR-24, BR-29..BR-34, BR-43 |
-| Views (B4) | `v_campaign_balance`, `v_public_statement`, `v_outflow_status`, `v_flex_lookup`, `v_budget_vs_actual`, `v_campaign_history`, `v_owner_retention`, `v_flags_open` | BR-30, BR-40 |
-| Analytics (B4) | daily/monthly/yearly totals (`GROUP BY ... WITH ROLLUP`), running balance (`SUM() OVER`), month-over-month (`LAG`), rankings (`RANK`, `DENSE_RANK`), donation trace (recursive CTE) | course §5 |
-| Events | `ev_refresh_reports` (summary table), `ev_detect_flags` (red flags, A5) | BR-37, BR-39 |
+| `v_campaign_balance` | per campaign: received, total out, refunded, disbursed, held, extension count, open flags | everyone |
+| `v_public_statement` | the public statement: every transaction with donor display name ("Anonymous" if hidden) and how much is explained | everyone |
+| `v_outflow_status` | per outgoing payment: allocated, unallocated, evidence count, fully explained or not | everyone |
+| `v_flex_lookup` | the flex checker: look up a ref code or donor name to see whether a claimed donation exists | everyone |
+| `v_budget_vs_actual` | per project: original and current budget, spent, remaining, % used | everyone |
+| `v_campaign_history` | one timeline of period extensions and budget revisions | everyone |
+| `v_owner_retention` | retention per owner across campaigns, internal transfers excluded (D-013) | everyone |
+| `v_organization_list` | organizations with verification state and member count | everyone |
+| `v_flags_open_public` | open flags without internal detail | everyone |
+| `v_flags_open` | open flags with full details | auditor, admin, analyst |
+| `v_audit_log` | audit log with the actor's name | auditor, admin, analyst |
 
-### 5.3 Concurrency control (D-039)
+**Indexes.** InnoDB already indexes every primary key, unique key and foreign key (§4.1), which covers most lookups.
+Four secondary indexes are added for access paths the application is known to use (Appendix A.3):
+
+| Index | Query it serves | Why this column order |
+|---|---|---|
+| `idx_bank_transaction_account_occurred (account_id, occurred_at)` | the statement page and running balance of one account, newest first | equality column first, then the sort column, so the rows come out of the index already in time order (no filesort) |
+| `idx_kyc_request_person_submitted (person_party_id, submitted_at)` | "latest decided KYC request" of a person, used by every authorization check | reads one person's requests in time order and stops at the first |
+| `idx_audit_log_table_row (table_name, row_pk)` | the change history of one row | the audit log has no FK indexes (it is partitioned) |
+| `idx_campaign_status (status, collect_end)` | the public campaign list filtered by status | filter on status, then range/sort on the end date |
+
+The performance task (A6, §5.7) measured these with `EXPLAIN ANALYZE` on 1,015,221 generated transactions; the
+statement index became a covering index `(account_id, occurred_at, txn_id, direction, txn_type, amount)` and a
+name-prefix index `idx_party_display_name` was added. The covering index costs 3 % on inserts (measured).
+
+**Partitioning (D-012).** InnoDB does not allow foreign keys on partitioned tables, and the partition column must be
+part of every unique key. So the core tables, which are joined by foreign keys, are not partitioned. Two tables
+qualify:
+
+- `audit_log` is partitioned `RANGE (YEAR(changed_at))` (p2025, p2026, p2027, pmax), with the primary key
+  `(log_id, changed_at)`. It only grows, is read by time range and has no foreign keys. A query for one year reads
+  one partition (partition pruning), and an old year can be archived with `ALTER TABLE ... DROP PARTITION`.
+- `report_daily_campaign` (Appendix A.4) has no foreign keys on purpose, so A6 can partition it the same way.
+
+### 5.4 Concurrency control (D-039)
 
 The bank webhook, several managers of one campaign, admins, auditors and scheduled events write at the same time.
 `docs/design/concurrency.md` lists **17 situations** where concurrent requests could break a rule, each with its
@@ -449,7 +510,7 @@ allocations explained **4,000,000 of a 3,000,000** outflow; with the money lock,
 opposite orders deadlocked (1213); in the fixed order both committed. A duplicate webhook waited for the first
 delivery and then failed with 1062, leaving one row.
 
-### 5.4 Security
+### 5.5 Security
 
 | Mechanism | Design |
 |---|---|
@@ -462,32 +523,106 @@ delivery and then failed with 1062, leaving one row.
 | Immutability | Triggers block changing bank facts and history rows even for root's normal statements; no app account can drop triggers. |
 | Audit | Trigger-based `audit_log` with the MySQL user and the web user (`@app_user_id`), partitioned by year. |
 
-### 5.5 Performance plan (A6)
+### 5.6 Red-flag detection (A5)
+
+`sp_detect_flags` runs hourly from `ev_detect_flags` (and once at the end of the build). Each rule is an aggregate over
+bank facts and explanations; every threshold is a `system_config` row. A flag is inserted only if no `OPEN` flag of the
+same type exists for the same target (`UNIQUE (open_key)`, BR-37) and none was closed within `flag_reopen_days`. Only an
+auditor closes a flag, with a note (`sp_resolve_flag`, BR-38). Full formulas: `docs/design/red-flags.md`.
+
+| Flag | Rule (default threshold) | Sample data |
+|---|---|---|
+| `HIGH_RETENTION` | active campaign holds > 30% of what it received, 30 days after its own deadline | campaign 2 |
+| `OWNER_HIGH_RETENTION` | same over an owner's past-deadline campaigns, ignoring transfers between the owner's own campaigns; raised only when such transfers exist | owner 5 |
+| `REPEATED_EXTENSION` | disbursement deadline pushed later > 2 times | campaign 3 |
+| `UNEXPLAINED_OUTFLOW` | outflow older than 7 days without full allocations and evidence | campaign 4 |
+| `TRANSFER_MISMATCH` | transfer out with no matching transfer in after 3 days | campaign 5 |
+| `BUDGET_PATCHED` | budget raised after spending (by payment date) exceeded the old budget | campaign 6 |
+| `HIGH_OVERHEAD` | operating cost > 15% of spending | campaign 7 |
+| `MONEY_AFTER_CLOSE` | money arrives at a closed or cancelled campaign | campaign 12 |
+
+The owner rule closes the main loophole: moving money from an old campaign to a new one makes the old one look spent.
+Without internal transfers, an owner's ratio can't exceed its worst campaign's, so the owner flag would only repeat a
+campaign flag. Tests: 33 cases in `tests/sql/test_flags.sql`, including no flags on the healthy campaign, no duplicates
+on a second run, and the re-raise window.
+
+### 5.7 Performance results (A6, S2)
+
+Measured on **1,015,221 bank transactions** (500 campaigns, 20,000 donors, 2024–2026, fixed seed) with
+`EXPLAIN ANALYZE`, the median of 5 runs and the number of rows read (`Handler_read_*`, which does not depend on the
+machine). Full write-up, every plan and the rejected attempts: `docs/design/performance.md`.
+
+| Query | Before | After | Rows read before → after | Change |
+|---|---:|---:|---|---|
+| Public statement, newest 20 rows | 353 ms | 1.4 ms | 400,324 → 109 | covering index + `LATERAL` view rewrite |
+| Change history of one row (audit log) | 145 ms | 0.37 ms | 570,710 → 6 | index `(table_name, row_pk)` |
+| Flex checker by name | 2,494 ms | 2.2 ms | 3,353,131 → 335 | `sp_flex_lookup` (name-prefix index) |
+| Statement page visibility check (web) | 1,380 ms | 1.3 ms | 2,806,390 → 117 | `v_campaign_visibility` instead of the balance view |
+| Home page campaign list (web) | 4,713 ms | 465 ms | 7,763,810 → 1,169,060 | `donations` column in `v_campaign_balance` |
+| Rankings for a year | 5,852 ms | 3,111 ms | 5,508,013 → 3,844,292 | sargable date range, aggregate before join |
+| Red-flag detection | 7,729 ms | 5,424 ms | 7,223,746 → 6,160,210 | covering index, detector rewrite |
+| Audit log of one year | 71.8 ms | 65.2 ms | 303,252 → 100,931 | one partition per year (pruning) |
 
 - **Partitioning (D-012):** InnoDB partitioned tables cannot have or be referenced by foreign keys, and the partition
   column must be in every unique key. So the FK-linked core tables are not partitioned; `audit_log` (no FKs, PK
-  `(log_id, changed_at)`) is partitioned `RANGE (YEAR(changed_at))`, and the reporting summary table is the second
-  candidate.
-- **Indexes:** start with the access paths in §4.1 (statement page by account and time, latest KYC per person,
-  audit history per row, campaign list by status); A6 measures with `EXPLAIN ANALYZE` before and after on
-  ≥ 1,000,000 generated transactions (fixed random seed, loaded with `LOAD DATA`).
+  `(log_id, changed_at)`) and the reporting summary table are partitioned `RANGE (YEAR(...))`, p2024 … pmax.
 - **Reporting:** monthly/yearly dashboards read the event-refreshed summary table instead of scanning transactions.
-- **Targets (NFR-10/11):** statement page < 200 ms, monthly statistics for a year < 500 ms, ingestion < 100 ms.
+- **Targets (NFR-10/11) met:** statement page 1.4 ms (< 200 ms), monthly statistics for a year 21 ms from the summary
+  table (< 500 ms); writes lose 3 % to the covering index.
+- **Demo data vs. benchmark data:** the build loads a small, readable sample (275 transactions) for the demo; the
+  numbers above come from the separate 1M-row data set (`db/perf/bulk_data.py`), which is never part of the build.
 
-### 5.6 Reproducibility
+### 5.8 Sample data loading and reproducibility
 
-`db/build.sql` rebuilds everything on an empty MySQL 8.0.16+ server (schema → functions → procedures → triggers →
-views → events → security → reference and sample data); running it twice gives the same result. Tests:
-`tests/sql/run_all.sql`. Sample data (`db/seed/`) is fictional, uses dates relative to the build day, and gives every
-red-flag scenario its own campaign. Encrypted sample fields use the key passed with `mysql --init-command`.
+`db/build.sql` rebuilds everything on an empty MySQL 8.0.16+ server in dependency order: schema → functions →
+procedures → triggers → views → events → security → reference data → sample data → first red-flag run. Every file
+is re-runnable, so running the build twice gives the same database. Keys and passwords are never in the files: they
+are passed as session variables (`mysql --init-command="SET @aes_key = ..., @hash_pepper = ..., @pw_web_user = ..."`).
 
-## 6. Web application (plan)
+Sample data is loaded in four steps (`db/seed/`), all fictional:
 
-Flask with raw parameterized SQL (D-024), Jinja2 templates and Chart.js. Modules: entity management with search,
-filtering and sorting (organizations, campaigns, projects, users, KYC requests); the donation flow (VietQR, mock bank,
-webhook); outflow explanations with evidence; public statement, flex checker, donation trace and budget vs. actual;
-dashboards (daily/monthly/yearly, running balance, rankings); auditor pages (flags, corrections) and admin pages
-(KYC, verification, users, configuration). Role-based access: the session's role selects the MySQL user (§5.4).
+| File | What | How it is loaded |
+|---|---|---|
+| `01_reference.sql` | 10 banks (NAPAS BIN), 9 `system_config` thresholds | plain `INSERT ... ON DUPLICATE KEY UPDATE` |
+| `02_sample_entities.sql` | 24 people (admin, auditor, 3 KOLs, 2 org managers, 2 pending KYC, 14 donors, 1 locked user), 4 organizations, 14 campaigns with their bank accounts, 24 projects, budget revisions and period extensions | plain `INSERT`s with fixed IDs; national IDs and phones encrypted with `fn_encrypt` when the key is passed |
+| `03_sample_money.sql` | 275 bank transactions, 245 payment intents, allocations, evidence, a campaign closed and then paid | **replayed through the real procedures** (`sp_create_payment_intent`, `sp_ingest_bank_event`, `sp_allocate_outflow`, ...), one timeline step at a time with `SET SESSION timestamp` so each event happens at its own past time |
+| `04_detect_flags.sql` | the first red-flag run | `CALL sp_detect_flags()` |
+
+Design choices:
+
+- **Money only through the procedures.** Inserting bank transactions directly would skip the classification, the
+  intent matching, the transfer pairing and the triggers. Replaying the bank feed proves that the procedures produce
+  every scenario, and that the sample data cannot break a business rule.
+- **Dates relative to the build day** (`@d0 = CURDATE()`). The scenarios stay true whenever the database is built:
+  a campaign 60 days past its deadline is always 60 days past it, so the red flags always fire the same way.
+- **Generated, deterministic.** `03_sample_money.sql` is written by `db/seed/tools/gen_sample_money.py` with a fixed
+  random seed (2026) and checked by `tests/sql/test_sample_money.sql`. Running the generator again gives the same file.
+- **One campaign per scenario.** Each red flag, the healthy case, a completed and a missing transfer, a refund, a
+  wrong-amount and a missing-ref donation all have their own campaign (table in `db/seed/README.md`).
+- **Bulk data for performance (A6), not in the build.** About 1,000,000 transactions over 3 years with a realistic
+  skew, generated with a fixed seed into CSV files and loaded with `LOAD DATA LOCAL INFILE`. That is about 100×
+  faster than procedure calls; the bulk data is consistent by construction and is kept out of `build.sql` so the
+  normal build stays fast.
+
+Tests: `tests/sql/run_all.sql` (347 cases after a fresh build), `tests/security/test_privileges.py` (30 grant
+checks), `tests/perf/test_flex_lookup.py` (8), `tests/test_web_*.py` (12 web unit tests) and `tests/web/` (7
+end-to-end tests on a temporary MySQL server).
+
+## 6. Web application
+
+Flask with raw parameterized SQL (D-024): one HTML page with plain JavaScript that calls a JSON API. Every request
+connects as the MySQL user of the visitor's role (§5.5), and every write calls a stored procedure.
+
+| Who | Pages |
+|---|---|
+| Public | campaign list with balances, public statement with CSV export, campaign history, budget vs. actual, flex checker, donation trace, reports (daily/monthly/yearly totals, running balance, rankings) |
+| Donor | register, log in, log out; donation with a VietQR code and a unique ref code; payment status; my donations; KYC submission; campaign proposals (D-040) |
+| Campaign manager | create, edit, activate, extend, close or cancel campaigns; projects and budget revisions; explain outflows (allocations, evidence); refunds; organization members |
+| Auditor | open flags and their resolution, run the detector, correct a transaction's interpretation with a reason, audit log |
+| Admin | KYC review, organization and bank-account verification or rejection with a reason, proposal review (D-042), users, thresholds, bank simulator |
+
+The bank webhook is signed with HMAC-SHA256 (D-041); a mock bank sends signed events. `docs/demo-script.md` walks
+through every role.
 
 ## 7. Key design decisions
 
@@ -536,8 +671,19 @@ The full log with context and consequences is `DECISION.md`; a decision changes 
 | D-039 | Concurrency control with a per-campaign money lock | Proposed |
 | D-040 | Campaign proposals from users who are not yet verified | Proposed |
 | D-041 | The bank webhook is authenticated with an HMAC signature | Proposed |
+| D-042 | Admins review campaign proposals and may delete draft campaigns | Proposed |
 
-## 8. Task division
+## 8. Task division and project plan
+
+### 8.1 Responsibilities
+
+| Member | Role | Responsible for |
+|---|---|---|
+| Do Chi Hai (A) | Database Architect | requirements, ERD, normalization, DDL, concurrency design, sample data, red flags, performance tuning, design document |
+| Pham Duy Phat (B) | DB Logic & Security | interface contract, stored procedures, triggers, roles and grants, encryption, views and analytics |
+| Nguyen Vu Nhat Minh (C) | Web & Integration | Flask app, authentication and role-based access, CRUD pages, VietQR and mock bank, dashboards, end-to-end tests, demo |
+
+Every task, its owner, its deadline and who reviews it:
 
 | ID | Task | Owner | Depends on | Blocks | Reviewer | Due |
 |---|---|---|---|---|---|---|
@@ -565,9 +711,26 @@ The full log with context and consequences is `DECISION.md`; a decision changes 
 Workflow: one branch and pull request per task, reviewed by the member who depends on it (`docs/guide/github-workflow.md`);
 the critical path is A1 → A2 → A3 → B1 → B4 → C4 → C5 → S1.
 
+### 8.2 Timeline (Activities 1–5)
+
+The Gantt chart maps every task to the five activities of the course brief. Status as of the final submission (Jan 1, 2027).
+
+![Gantt chart: tasks per activity, Dec 13 – Jan 15](gantt.svg)
+
+| Activity (course brief §8) | Our deliverables | Dates | Status |
+|---|---|---|---|
+| 1. Conceptual & logical design | requirements, ERD, 3NF, keys and indexes, DDL (this document) | Dec 13–25 | done |
+| 2. Physical implementation | schema deployed by `db/build.sql`, sample data, 53 procedures, 12 functions, 56 triggers, 22 views, 2 events, indexes and partitioning | Dec 17–31 | done |
+| 3. Verification & validation | 347 SQL tests, 30 privilege checks, two-session concurrency demos, 12 web unit and 7 end-to-end tests | Dec 17–31 | done |
+| 4. Performance testing | 1M generated transactions, `EXPLAIN ANALYZE` before/after, partition pruning, write cost (A6, S2) | Dec 24–31 | done |
+| 5. Final presentation | peer feedback applied (Dec 18–24), report and slides (Jan 1), 10–15 min live demo (Jan 11 / Jan 15) | Dec 18 – Jan 15 | report and slides done; presentation Jan 11 / 15 |
+
 ## Appendix A. DDL
 
-### A.1 `db/schema/01_tables.sql`
+The complete schema as it is executed by `db/build.sql`. Procedures, functions and triggers are in `db/procedures/` and
+`db/triggers/` (implementation milestone).
+
+### A.1 Tables: `db/schema/01_tables.sql`
 
 ```sql
 -- db/schema/01_tables.sql : core tables (task A3)
@@ -638,6 +801,7 @@ CREATE TABLE organization (
     created_by_user_id   BIGINT UNSIGNED NOT NULL,
     verified_by_user_id  BIGINT UNSIGNED NULL,          -- NULL = not verified yet (BR-05)
     verified_at          DATETIME NULL,
+    rejection_reason     VARCHAR(500) NULL,
     CONSTRAINT pk_organization PRIMARY KEY (party_id),
     CONSTRAINT uq_organization_registration UNIQUE (registration_no),
     CONSTRAINT fk_organization_party FOREIGN KEY (party_id, party_type) REFERENCES party (party_id, party_type),
@@ -645,6 +809,7 @@ CREATE TABLE organization (
     CONSTRAINT fk_organization_verified_by FOREIGN KEY (verified_by_user_id) REFERENCES user_account (user_id),
     CONSTRAINT chk_organization_type CHECK (party_type = 'ORGANIZATION'),                      -- BR-44
     CONSTRAINT chk_organization_verified CHECK ((verified_by_user_id IS NULL) = (verified_at IS NULL)),
+    CONSTRAINT chk_organization_rejection CHECK (verified_at IS NULL OR rejection_reason IS NULL),     -- D-042
     CONSTRAINT chk_organization_email CHECK (contact_email IS NULL OR contact_email LIKE '_%@_%._%')
 ) ENGINE = InnoDB;
 
@@ -744,6 +909,7 @@ CREATE TABLE monitored_bank_account (
     holder_name          VARCHAR(150) NOT NULL,
     verified_by_user_id  BIGINT UNSIGNED NULL,
     verified_at          DATETIME NULL,
+    rejection_reason     VARCHAR(500) NULL,
     CONSTRAINT pk_monitored_bank_account PRIMARY KEY (account_id),
     CONSTRAINT uq_monitored_bank_account_campaign UNIQUE (campaign_id),                           -- 1:1 (BR-10)
     CONSTRAINT uq_monitored_bank_account_never_reused UNIQUE (bank_bin, account_number),          -- BR-10
@@ -751,7 +917,8 @@ CREATE TABLE monitored_bank_account (
     CONSTRAINT fk_monitored_bank_account_bank FOREIGN KEY (bank_bin) REFERENCES bank (bank_bin),
     CONSTRAINT fk_monitored_bank_account_verified_by FOREIGN KEY (verified_by_user_id) REFERENCES user_account (user_id),
     CONSTRAINT chk_monitored_bank_account_number CHECK (REGEXP_LIKE(account_number, '^[0-9A-Z]{6,20}$', 'c')),
-    CONSTRAINT chk_monitored_bank_account_verified CHECK ((verified_by_user_id IS NULL) = (verified_at IS NULL))
+    CONSTRAINT chk_monitored_bank_account_verified CHECK ((verified_by_user_id IS NULL) = (verified_at IS NULL)),
+    CONSTRAINT chk_monitored_bank_account_rejection CHECK (verified_at IS NULL OR rejection_reason IS NULL) -- D-042
 ) ENGINE = InnoDB;
 
 CREATE TABLE project (
@@ -927,7 +1094,8 @@ CREATE TABLE audit_log (
         (action = 'UPDATE' AND old_data IS NOT NULL AND new_data IS NOT NULL) OR
         (action = 'DELETE' AND old_data IS NOT NULL AND new_data IS NULL))
 ) ENGINE = InnoDB
-PARTITION BY RANGE (YEAR(changed_at)) (
+PARTITION BY RANGE (YEAR(changed_at)) (        -- one partition per year; add next year's before it starts (A6)
+    PARTITION p2024 VALUES LESS THAN (2025),
     PARTITION p2025 VALUES LESS THAN (2026),
     PARTITION p2026 VALUES LESS THAN (2027),
     PARTITION p2027 VALUES LESS THAN (2028),
@@ -950,22 +1118,610 @@ CREATE TABLE system_config (
 ) ENGINE = InnoDB;
 ```
 
-### A.2 `db/schema/02_indexes.sql`
+### A.2 Campaign proposals (D-040): `db/schema/03_campaign_request.sql`
 
 ```sql
--- db/schema/02_indexes.sql : secondary indexes (task A3). Run after 01_tables.sql.
--- InnoDB already indexes every PK, UNIQUE and FK column, so only lookups the app obviously
--- needs are added here. Real tuning (EXPLAIN before/after) is task A6.
+-- db/schema/03_campaign_request.sql : campaign proposals from not-yet-verified users (web, task C2).
+-- D-040: a proposal is not a campaign; nothing public reads it and it never holds money.
+-- D-042: an admin approves or rejects it; who reviewed it and when is stored and audited.
+-- Re-runnable.
 
--- Statement page and running balance: one account's transactions in time order.
-CREATE INDEX idx_bank_transaction_account_occurred ON bank_transaction (account_id, occurred_at);
+DROP TABLE IF EXISTS campaign_request;
+-- A proposal can be submitted before the organizer and bank account are verified.
+-- Public campaign queries only read the separate campaign table.
+CREATE TABLE IF NOT EXISTS campaign_request (
+    request_id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT UNSIGNED NOT NULL,
+    title VARCHAR(200) NOT NULL,
+    description TEXT NOT NULL,
+    target_amount DECIMAL(15,0) NOT NULL,
+    organization_name VARCHAR(200) NULL,
+    registration_no VARCHAR(50) NULL,
+    document_url VARCHAR(500) NULL,
+    review_note VARCHAR(500) NULL,
+    status ENUM('PENDING','APPROVED','REJECTED') NOT NULL DEFAULT 'PENDING',
+    submitted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    reviewed_by_user_id BIGINT UNSIGNED NULL,           -- D-042: the admin who decided; NULL while PENDING
+    reviewed_at DATETIME NULL,
+    -- title while PENDING, else NULL => one pending proposal per user and title (C-19, same technique as flag.open_key)
+    pending_title VARCHAR(200) AS (IF(status = 'PENDING', title, NULL)) STORED,
+    CONSTRAINT fk_campaign_request_user FOREIGN KEY (user_id) REFERENCES user_account(user_id),
+    CONSTRAINT fk_campaign_request_reviewed_by FOREIGN KEY (reviewed_by_user_id) REFERENCES user_account(user_id),
+    -- PENDING <=> not reviewed; a decided proposal always names its reviewer and time
+    CONSTRAINT chk_campaign_request_review CHECK (
+        (status = 'PENDING') = (reviewed_by_user_id IS NULL) AND (status = 'PENDING') = (reviewed_at IS NULL)),
+    CONSTRAINT chk_campaign_request_not_self CHECK (reviewed_by_user_id IS NULL OR reviewed_by_user_id <> user_id),
+    CONSTRAINT chk_campaign_request_review_after CHECK (reviewed_at IS NULL OR reviewed_at >= submitted_at),
+    CONSTRAINT chk_campaign_request_reject_note CHECK (status <> 'REJECTED' OR review_note IS NOT NULL),
+    CONSTRAINT uq_campaign_request_pending UNIQUE (user_id, pending_title),
+    CONSTRAINT chk_campaign_request_title CHECK (CHAR_LENGTH(TRIM(title)) > 0),
+    CONSTRAINT chk_campaign_request_target CHECK (target_amount > 0),
+    -- both set when proposed on behalf of an organization
+    CONSTRAINT chk_campaign_request_org CHECK ((organization_name IS NULL) = (registration_no IS NULL)),
+    CONSTRAINT chk_campaign_request_url CHECK (document_url IS NULL OR document_url LIKE 'http://%' OR document_url LIKE 'https://%')
+) ENGINE = InnoDB;
+```
+
+### A.3 Secondary indexes: `db/schema/02_indexes.sql`
+
+```sql
+-- db/schema/02_indexes.sql : secondary indexes (task A3, tuned in A6). Run after 01_tables.sql.
+-- InnoDB already indexes every PK, UNIQUE and FK column. Every index below was measured on 1,000,000 generated
+-- transactions with EXPLAIN ANALYZE, before and after (docs/design/performance.md, db/perf/).
+
+-- Statement page, running balance, balances and retention. Covering: the statement and running balance read rows
+-- in (occurred_at, txn_id) order straight from the index, and the balance views sum direction/amount per account
+-- without touching the table rows. txn_id is listed explicitly right after occurred_at so the index order matches
+-- ORDER BY occurred_at, txn_id (it is the primary key, so InnoDB does not store it twice).
+CREATE INDEX idx_bank_transaction_account_occurred
+    ON bank_transaction (account_id, occurred_at, txn_id, direction, txn_type, amount);
 
 -- "Latest decided KYC request" per person (authorized = latest decided is APPROVED, BR-06).
+-- Also serves the foreign key fk_kyc_request_person.
 CREATE INDEX idx_kyc_request_person_submitted ON kyc_request (person_party_id, submitted_at);
 
--- Audit history of one row.
+-- Audit history of one row (the partitioned audit log has no FK indexes).
 CREATE INDEX idx_audit_log_table_row ON audit_log (table_name, row_pk);
 
 -- Public campaign list filtered by status.
 CREATE INDEX idx_campaign_status ON campaign (status, collect_end);
+
+-- Flex checker by the start of a donor's name (sp_flex_lookup). A prefix LIKE can use it; a substring search can't.
+CREATE INDEX idx_party_display_name ON party (display_name);
 ```
+
+### A.4 Reporting summary table (B4): from `db/events/ev_refresh_reports.sql`
+
+```sql
+CREATE TABLE IF NOT EXISTS report_daily_campaign (
+    campaign_id  BIGINT UNSIGNED NOT NULL,
+    day          DATE NOT NULL,
+    total_in     DECIMAL(15,0) NOT NULL DEFAULT 0,
+    total_out    DECIMAL(15,0) NOT NULL DEFAULT 0,
+    n_donations  INT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (campaign_id, day)
+) ENGINE = InnoDB
+-- A6: one partition per year (the partition column `day` is in the primary key, and the table has no FKs, D-012);
+```
+
+### A.5 Views (22): `v_campaign_balance.sql`, `v_campaign_visibility.sql`, `v_public_statement.sql`, `v_outflow_status.sql`, `v_flex_lookup.sql`, `v_budget_vs_actual.sql`, `v_campaign_history.sql`, `v_owner_retention.sql`, `v_flags_and_misc.sql`, `v_web_management.sql`
+
+```sql
+-- db/views/v_campaign_balance.sql : per-campaign cash-flow totals & metadata (task B4, FR-P01, FR-P03).
+-- Uses pre-aggregated subqueries to avoid fan-out and satisfy ONLY_FULL_GROUP_BY.
+-- Publicly readable (r_public). Re-runnable.
+-- A6: also returns `donations` (money from donors, without transfers in), from the same per-account sum over the
+-- covering index idx_bank_transaction_account_occurred. The campaign list used to get it by scanning
+-- v_public_statement (about 3 s on 1M transactions); from this view it costs nothing extra.
+
+CREATE OR REPLACE VIEW v_campaign_balance AS
+SELECT c.campaign_id,
+       c.owner_party_id,
+       p.display_name                                            AS owner_name,
+       p.party_type                                              AS owner_type,
+       c.title,
+       c.description,
+       c.status,
+       c.target_amount,
+       c.collect_start,
+       c.collect_end,
+       c.disburse_deadline,
+       c.created_at,
+       c.activated_at,
+       c.closed_at,
+       mba.account_id,
+       mba.bank_bin,
+       mba.account_number,
+       mba.holder_name,
+       (mba.verified_at IS NOT NULL)                             AS is_account_verified,
+       COALESCE(tx.received, 0)                                  AS received,
+       COALESCE(tx.total_out, 0)                                 AS total_out,
+       COALESCE(rf.refunded, 0)                                  AS refunded,
+       COALESCE(tx.total_out, 0) - COALESCE(rf.refunded, 0)      AS disbursed,
+       COALESCE(tx.received, 0) - COALESCE(tx.total_out, 0)      AS held,
+       COALESCE(ext.extension_count, 0)                          AS extension_count,
+       COALESCE(fl.open_flag_count, 0)                           AS open_flag_count,
+       COALESCE(tx.donations, 0)                                 AS donations      -- A6: DONATION + ANONYMOUS_IN
+FROM campaign c
+JOIN party p ON p.party_id = c.owner_party_id
+JOIN monitored_bank_account mba ON mba.campaign_id = c.campaign_id
+LEFT JOIN (
+    SELECT account_id,
+           SUM(CASE WHEN direction = 'IN'  THEN amount ELSE 0 END) AS received,
+           SUM(CASE WHEN direction = 'OUT' THEN amount ELSE 0 END) AS total_out,
+           SUM(CASE WHEN txn_type IN ('DONATION', 'ANONYMOUS_IN') THEN amount ELSE 0 END) AS donations
+    FROM bank_transaction
+    GROUP BY account_id
+) tx ON tx.account_id = mba.account_id
+LEFT JOIN (
+    SELECT bt.account_id,
+           SUM(oa.amount) AS refunded
+    FROM outflow_allocation oa
+    JOIN bank_transaction bt ON bt.txn_id = oa.txn_id
+    WHERE oa.purpose = 'REFUND'
+    GROUP BY bt.account_id
+) rf ON rf.account_id = mba.account_id
+LEFT JOIN (
+    SELECT campaign_id, COUNT(*) AS extension_count
+    FROM campaign_period_history
+    GROUP BY campaign_id
+) ext ON ext.campaign_id = c.campaign_id
+LEFT JOIN (
+    SELECT campaign_id, COUNT(*) AS open_flag_count
+    FROM flag
+    WHERE status = 'OPEN' AND campaign_id IS NOT NULL
+    GROUP BY campaign_id
+) fl ON fl.campaign_id = c.campaign_id;
+
+-- db/views/v_campaign_visibility.sql : is a campaign's statement public? (task S2, docs/design/performance.md §7).
+-- The statement page only needs the campaign status and whether its bank account is verified. Joining
+-- v_campaign_balance for that adds up every transaction, allocation and flag of every campaign on each page load;
+-- this view reads one campaign row and one account row through their keys.
+-- Same values as v_campaign_balance.status / is_account_verified. Publicly readable (r_public). Re-runnable.
+
+CREATE OR REPLACE VIEW v_campaign_visibility AS
+SELECT c.campaign_id,
+       c.status,
+       (mba.verified_at IS NOT NULL) AS is_account_verified
+FROM campaign c
+JOIN monitored_bank_account mba ON mba.campaign_id = c.campaign_id;
+
+-- db/views/v_public_statement.sql : public append-only ledger statement (task B4, FR-P02, BR-30, BR-40).
+-- Never exposes counterparty_account_enc or anonymous donor names.
+-- Publicly readable (r_public). Re-runnable.
+-- A6 (docs/design/performance.md): allocations and evidence are summed per row with LATERAL derived tables
+-- instead of LEFT JOINs to whole-table GROUP BY derived tables, which were materialized in full (every allocation
+-- and evidence row of every campaign) even when a page shows 20 rows. Scalar subqueries in the select list would
+-- not work: MySQL cannot merge such a view, so it would materialize every row of the campaign. Same columns, same
+-- values (checked with a checksum over 1M rows).
+
+CREATE OR REPLACE VIEW v_public_statement AS
+SELECT bt.txn_id,
+       mba.campaign_id,
+       bt.account_id,
+       bt.bank_txn_id,
+       bt.occurred_at,
+       bt.direction,
+       bt.txn_type,
+       bt.amount,
+       bt.content,
+       CASE
+           WHEN bt.txn_type = 'DONATION' AND pi.is_anonymous = TRUE  THEN 'Anonymous'
+           WHEN bt.txn_type = 'DONATION' AND pi.is_anonymous = FALSE THEN dp.display_name
+           WHEN bt.txn_type = 'ANONYMOUS_IN'                         THEN 'Anonymous'
+           ELSE NULL
+       END                                                                  AS donor_display,
+       CASE
+           WHEN bt.txn_type = 'DONATION' THEN pi.ref_code
+           ELSE NULL
+       END                                                                  AS ref_code,
+       cp_mba.campaign_id                                                   AS counterparty_campaign_id,
+       bt.paired_txn_id,
+       al.allocated_amount                                                  AS allocated_amount,
+       al.evidence_count                                                    AS evidence_count,
+       CASE
+           WHEN bt.txn_type = 'OUTFLOW' THEN (al.allocated_amount = bt.amount AND al.evidence_count >= 1)
+           ELSE NULL
+       END                                                                  AS is_fully_explained
+FROM bank_transaction bt
+JOIN monitored_bank_account mba ON mba.account_id = bt.account_id
+LEFT JOIN monitored_bank_account cp_mba ON cp_mba.account_id = bt.counterparty_account_id
+LEFT JOIN payment_intent pi ON pi.intent_id = bt.intent_id
+LEFT JOIN user_account ua ON ua.user_id = pi.donor_user_id
+LEFT JOIN party dp ON dp.party_id = ua.person_party_id
+JOIN LATERAL (
+    -- only an OUTFLOW can have allocations or evidence (BR-29, BR-34), so other rows skip both lookups
+    SELECT IF(bt.txn_type = 'OUTFLOW',
+              (SELECT COALESCE(SUM(oa.amount), 0) FROM outflow_allocation oa WHERE oa.txn_id = bt.txn_id), 0) AS allocated_amount,
+           IF(bt.txn_type = 'OUTFLOW',
+              (SELECT COUNT(*) FROM evidence e WHERE e.txn_id = bt.txn_id), 0)                             AS evidence_count
+) al ON TRUE;
+
+-- db/views/v_outflow_status.sql : allocation & evidence completeness per OUTFLOW (task B4, BR-30).
+-- Publicly readable (r_public). Re-runnable.
+-- A6 (docs/design/performance.md): allocations and evidence are summed per row with a LATERAL derived table
+-- instead of whole-table GROUP BY derived tables, so a query for one campaign or one year no longer sums every
+-- allocation and evidence row first. Same columns, same values (checksum over the 1M-row test data).
+
+CREATE OR REPLACE VIEW v_outflow_status AS
+SELECT bt.txn_id,
+       mba.campaign_id,
+       bt.account_id,
+       bt.bank_txn_id,
+       bt.occurred_at,
+       bt.content,
+       bt.amount,
+       al.allocated_amount                                      AS allocated_amount,
+       bt.amount - al.allocated_amount                          AS unallocated_amount,
+       al.evidence_count                                        AS evidence_count,
+       (al.allocated_amount = bt.amount AND al.evidence_count >= 1) AS is_fully_explained
+FROM bank_transaction bt
+JOIN monitored_bank_account mba ON mba.account_id = bt.account_id
+JOIN LATERAL (
+    SELECT (SELECT COALESCE(SUM(oa.amount), 0) FROM outflow_allocation oa WHERE oa.txn_id = bt.txn_id) AS allocated_amount,
+           (SELECT COUNT(*) FROM evidence e WHERE e.txn_id = bt.txn_id)                             AS evidence_count
+) al ON TRUE
+WHERE bt.txn_type = 'OUTFLOW';
+
+-- db/views/v_flex_lookup.sql : public donation verification / "flex checker" (task B4, FR-P06, BR-40, D-022).
+-- Never reveals names of anonymous donors.
+-- Publicly readable (r_public). Re-runnable.
+
+CREATE OR REPLACE VIEW v_flex_lookup AS
+SELECT bt.txn_id,
+       pi.ref_code,
+       CASE WHEN pi.is_anonymous THEN 'Anonymous' ELSE dp.display_name END AS donor_display,
+       pi.is_anonymous,
+       c.campaign_id,
+       c.title                                                             AS campaign_title,
+       bt.amount,
+       bt.occurred_at
+FROM bank_transaction bt
+JOIN payment_intent pi ON pi.intent_id = bt.intent_id
+JOIN campaign c ON c.campaign_id = pi.campaign_id
+JOIN user_account ua ON ua.user_id = pi.donor_user_id
+JOIN party dp ON dp.party_id = ua.person_party_id
+WHERE bt.txn_type = 'DONATION';
+
+-- db/views/v_budget_vs_actual.sql : original budget, current budget, actual spending & revisions per project (task B4, FR-P04).
+-- Publicly readable (r_public). Re-runnable.
+
+CREATE OR REPLACE VIEW v_budget_vs_actual AS
+SELECT pr.project_id,
+       pr.campaign_id,
+       pr.name,
+       pr.description,
+       pr.status,
+       pr.original_budget,
+       COALESCE(lr.new_budget, pr.original_budget)                                        AS current_budget,
+       COALESCE(sp.spent, 0)                                                              AS spent,
+       COALESCE(lr.new_budget, pr.original_budget) - COALESCE(sp.spent, 0)                AS remaining_budget,
+       ROUND(COALESCE(sp.spent, 0) * 100.0 / COALESCE(lr.new_budget, pr.original_budget), 2) AS pct_used,
+       COALESCE(rc.revision_count, 0)                                                     AS revision_count
+FROM project pr
+LEFT JOIN (
+    SELECT project_id, new_budget
+    FROM (
+        SELECT project_id,
+               new_budget,
+               ROW_NUMBER() OVER (PARTITION BY project_id ORDER BY revised_at DESC, revision_id DESC) AS rn
+        FROM budget_revision
+    ) ranked
+    WHERE rn = 1
+) lr ON lr.project_id = pr.project_id
+LEFT JOIN (
+    SELECT project_id, COUNT(*) AS revision_count
+    FROM budget_revision
+    GROUP BY project_id
+) rc ON rc.project_id = pr.project_id
+LEFT JOIN (
+    SELECT project_id, SUM(amount) AS spent
+    FROM outflow_allocation
+    WHERE purpose = 'PROJECT_SPEND'
+    GROUP BY project_id
+) sp ON sp.project_id = pr.project_id;
+
+-- db/views/v_campaign_history.sql : merged timeline of period extensions and budget revisions (task B4, FR-P04, FR-P05).
+-- Publicly readable (r_public). Re-runnable.
+
+CREATE OR REPLACE VIEW v_campaign_history AS
+SELECT h.campaign_id,
+       'PERIOD_EXTENSION'                                                     AS event_type,
+       h.history_id                                                           AS source_id,
+       h.changed_at                                                           AS event_time,
+       CONCAT('Collect end: ', h.old_collect_end, ' -> ', h.new_collect_end,
+              '; Disburse: ', h.old_disburse_deadline, ' -> ', h.new_disburse_deadline) AS summary,
+       CONCAT(h.old_collect_end, ' / ', h.old_disburse_deadline)              AS old_value,
+       CONCAT(h.new_collect_end, ' / ', h.new_disburse_deadline)              AS new_value,
+       h.reason,
+       p.display_name                                                         AS changed_by_name
+FROM campaign_period_history h
+JOIN user_account ua ON ua.user_id = h.changed_by_user_id
+JOIN party p ON p.party_id = ua.person_party_id
+
+UNION ALL
+
+SELECT pr.campaign_id,
+       'BUDGET_REVISION'                                                      AS event_type,
+       br.revision_id                                                         AS source_id,
+       br.revised_at                                                          AS event_time,
+       CONCAT('Project "', pr.name, '": ', br.old_budget, ' -> ', br.new_budget, ' VND') AS summary,
+       CAST(br.old_budget AS CHAR)                                            AS old_value,
+       CAST(br.new_budget AS CHAR)                                            AS new_value,
+       br.reason,
+       p.display_name                                                         AS changed_by_name
+FROM budget_revision br
+JOIN project pr ON pr.project_id = br.project_id
+JOIN user_account ua ON ua.user_id = br.revised_by_user_id
+JOIN party p ON p.party_id = ua.person_party_id;
+
+-- db/views/v_owner_retention.sql : retention aggregated per owner across all campaigns (task B4, D-013).
+-- Excludes internal inter-campaign transfers from received/disbursed so owners cannot disguise held funds by moving them.
+-- Publicly readable (r_public). Re-runnable.
+
+CREATE OR REPLACE VIEW v_owner_retention AS
+SELECT p.party_id                                                              AS owner_party_id,
+       p.display_name                                                          AS owner_name,
+       p.party_type                                                            AS owner_type,
+       COUNT(c.campaign_id)                                                    AS campaign_count,
+       COALESCE(SUM(tx.external_in), 0)                                        AS external_received,
+       COALESCE(SUM(tx.external_out), 0) - COALESCE(SUM(rf.refunded), 0)       AS external_disbursed,
+       COALESCE(SUM(tx.total_in), 0) - COALESCE(SUM(tx.total_out), 0)          AS total_held,
+       CASE
+           WHEN COALESCE(SUM(tx.external_in), 0) = 0 THEN 0.00
+           ELSE ROUND(
+               (COALESCE(SUM(tx.total_in), 0) - COALESCE(SUM(tx.total_out), 0)) * 100.0
+               / SUM(tx.external_in),
+               2
+           )
+       END                                                                     AS retention_pct
+FROM party p
+JOIN campaign c ON c.owner_party_id = p.party_id
+JOIN monitored_bank_account mba ON mba.campaign_id = c.campaign_id
+LEFT JOIN (
+    SELECT account_id,
+           SUM(CASE WHEN txn_type IN ('DONATION', 'ANONYMOUS_IN') THEN amount ELSE 0 END) AS external_in,
+           SUM(CASE WHEN txn_type = 'OUTFLOW' THEN amount ELSE 0 END)                     AS external_out,
+           SUM(CASE WHEN direction = 'IN'  THEN amount ELSE 0 END)                        AS total_in,
+           SUM(CASE WHEN direction = 'OUT' THEN amount ELSE 0 END)                        AS total_out
+    FROM bank_transaction
+    GROUP BY account_id
+) tx ON tx.account_id = mba.account_id
+LEFT JOIN (
+    SELECT bt.account_id, SUM(oa.amount) AS refunded
+    FROM outflow_allocation oa
+    JOIN bank_transaction bt ON bt.txn_id = oa.txn_id
+    WHERE oa.purpose = 'REFUND'
+    GROUP BY bt.account_id
+) rf ON rf.account_id = mba.account_id
+GROUP BY p.party_id, p.display_name, p.party_type;
+
+-- db/views/v_flags_and_misc.sql : open flags (public summary + auditor details), organization list, and auditor log view (task B4).
+-- Re-runnable.
+
+-- Public summary of open flags (omits internal detail strings)
+CREATE OR REPLACE VIEW v_flags_open_public AS
+SELECT f.flag_id,
+       f.campaign_id,
+       c.title        AS campaign_title,
+       f.party_id,
+       p.display_name AS party_name,
+       f.flag_type,
+       f.severity,
+       f.created_at
+FROM flag f
+LEFT JOIN campaign c ON c.campaign_id = f.campaign_id
+LEFT JOIN party p ON p.party_id = f.party_id
+WHERE f.status = 'OPEN';
+
+-- Auditor / admin detailed open flags view
+CREATE OR REPLACE VIEW v_flags_open AS
+SELECT f.flag_id,
+       f.campaign_id,
+       c.title        AS campaign_title,
+       f.party_id,
+       p.display_name AS party_name,
+       f.flag_type,
+       f.severity,
+       f.details,
+       f.status,
+       f.created_at
+FROM flag f
+LEFT JOIN campaign c ON c.campaign_id = f.campaign_id
+LEFT JOIN party p ON p.party_id = f.party_id
+WHERE f.status = 'OPEN';
+
+-- Public organization list
+CREATE OR REPLACE VIEW v_organization_list AS
+SELECT o.party_id                     AS org_party_id,
+       o.legal_name,
+       o.registration_no,
+       o.address,
+       o.contact_email,
+       (o.verified_at IS NOT NULL)    AS is_verified,
+       o.verified_at,
+       COALESCE(mc.member_count, 0)   AS member_count
+FROM organization o
+LEFT JOIN (
+    SELECT org_party_id, COUNT(*) AS member_count
+    FROM org_member
+    GROUP BY org_party_id
+) mc ON mc.org_party_id = o.party_id;
+
+-- Auditor / admin audit log view
+CREATE OR REPLACE VIEW v_audit_log AS
+SELECT a.log_id,
+       a.table_name,
+       a.row_pk,
+       a.action,
+       a.old_data,
+       a.new_data,
+       a.db_user,
+       a.app_user_id,
+       p.display_name AS actor_name,
+       a.changed_at
+FROM audit_log a
+LEFT JOIN user_account ua ON ua.user_id = a.app_user_id
+LEFT JOIN party p ON p.party_id = ua.person_party_id;
+
+CREATE OR REPLACE VIEW v_admin_users AS
+SELECT u.user_id, u.person_party_id, p.display_name, u.email, u.role, u.status
+FROM user_account u JOIN party p ON p.party_id = u.person_party_id;
+
+CREATE OR REPLACE VIEW v_admin_kyc AS
+SELECT k.request_id, p.display_name, k.status, k.submitted_at, k.reviewed_at
+FROM kyc_request k JOIN party p ON p.party_id = k.person_party_id;
+
+CREATE OR REPLACE VIEW v_admin_proposals AS
+SELECT r.request_id, r.user_id, p.display_name, r.title, r.description, r.target_amount,
+       r.organization_name, r.registration_no, r.document_url, r.status, r.submitted_at, r.review_note,
+       r.reviewed_by_user_id, rp.display_name AS reviewer_name, r.reviewed_at
+FROM campaign_request r JOIN user_account u ON u.user_id = r.user_id
+JOIN party p ON p.party_id = u.person_party_id
+LEFT JOIN user_account ru ON ru.user_id = r.reviewed_by_user_id
+LEFT JOIN party rp ON rp.party_id = ru.person_party_id;
+
+CREATE OR REPLACE VIEW v_admin_accounts AS
+SELECT b.account_id, b.campaign_id, b.title, b.owner_name, b.bank_bin, b.account_number,
+       b.holder_name, b.is_account_verified, b.status, b.held, a.rejection_reason
+FROM v_campaign_balance b JOIN monitored_bank_account a ON a.account_id = b.account_id;
+
+CREATE OR REPLACE VIEW v_admin_organizations AS
+SELECT v.*, o.rejection_reason
+FROM v_organization_list v JOIN organization o ON o.party_id = v.org_party_id;
+
+CREATE OR REPLACE VIEW v_admin_config AS
+SELECT config_key, config_value, value_type, description FROM system_config;
+
+CREATE OR REPLACE VIEW v_pending_intents AS
+SELECT i.intent_id, i.ref_code, i.expected_amount, i.campaign_id, i.expires_at
+FROM payment_intent i LEFT JOIN bank_transaction t ON i.intent_id = t.intent_id
+WHERE t.txn_id IS NULL AND i.expires_at >= NOW();
+
+CREATE OR REPLACE VIEW v_banks AS SELECT bank_bin, short_name FROM bank;
+
+CREATE OR REPLACE VIEW v_public_allocations AS
+SELECT a.allocation_id, a.txn_id, a.purpose, a.project_id, p.name AS project_name,
+       a.refunded_txn_id, a.amount, a.description
+FROM outflow_allocation a LEFT JOIN project p ON p.project_id = a.project_id;
+
+CREATE OR REPLACE VIEW v_public_evidence AS
+SELECT evidence_id, txn_id, evidence_type, document_no, url, description FROM evidence;
+```
+
+## Appendix B. Normalization proof
+
+Copied from `docs/design/normalization.md`.
+
+Task **A2** · Owner: Do Chi Hai · Reviewer: Pham Duy Phat
+
+This document shows that every table of [`db/schema/01_tables.sql`](../../db/schema/01_tables.sql) is in **3NF** (and in fact BCNF), lists what is derived instead of stored, and explains how the ERD's M:N and ternary candidates were resolved. Column details: [data-dictionary.md](data-dictionary.md).
+
+### Method
+
+For each table we list the **functional dependencies** (FDs) that hold in the business domain, then check:
+
+- **1NF:** every column holds one atomic value; no repeating groups or lists.
+- **2NF:** no non-key column depends on only *part* of a composite candidate key. Only tables with a composite key can fail this.
+- **3NF:** no non-key column depends on another non-key column (no transitive dependency `key → A → B`).
+- **BCNF:** the left side of every non-trivial FD is a candidate key.
+
+Notation: `K → X` means "K determines X". `{...}` is a set of columns. "CK" = candidate key.
+
+### 1NF, everywhere
+
+| Possible 1NF violation | How the schema avoids it |
+|---|---|
+| Several evidence files per outflow | Child table `evidence` (1:N), not a list column |
+| One outflow split across several projects / refunds | Child table `outflow_allocation`, not columns `project1, project2, ...` |
+| Several members per organization | Junction table `org_member` |
+| Several period extensions / budget changes | History tables `campaign_period_history`, `budget_revision` |
+| Bank name repeated as text | Lookup table `bank` keyed by BIN |
+| Audit snapshots (`old_data`, `new_data` JSON) | Deliberate: a JSON snapshot is one atomic value for the log (it is never queried by field, never updated). Accepted exception, same as storing a document. |
+
+All other columns are scalars (numbers, dates, short strings, ENUMs).
+
+### Per-table FDs and normal form
+
+Surrogate keys (`*_id AUTO_INCREMENT`) determine every column of their row; that FD is not repeated below. The interesting part is the **other** candidate keys and the FDs that *could* cause trouble.
+
+#### Parties & identity
+
+| Table | Candidate keys | FDs that matter | Normal form |
+|---|---|---|---|
+| `party` | `party_id`; also `{party_id, party_type}` (superkey, declared UNIQUE only as the target of the subtype FKs) | `party_id → party_type, display_name, created_at` | BCNF |
+| `person` | `party_id`; `national_id_hash` (when not NULL) | `party_id → all`; `national_id_hash → party_id` (BR-03). `party_type` is constant `PERSON` (CHECK), kept only so the composite FK can enforce BR-44. | BCNF. `party_type` duplicates nothing *variable*: it can never differ from `party.party_type`, because the composite FK forbids it. |
+| `organization` | `party_id`; `registration_no` | `registration_no → party_id` | BCNF |
+| `user_account` | `user_id`; `person_party_id`; `email` | the three keys determine each other | BCNF (3 CKs, all FDs start from a CK) |
+| `kyc_request` | `request_id`; `pending_person_id` (when not NULL) | `pending_person_id` is computed from `(status, person_party_id)`: a generated column, see §4 | BCNF |
+| `org_member` | `{org_party_id, person_party_id}` | `{org, person} → member_role, added_at` | **2NF check:** `member_role` and `added_at` describe the *membership*, not the organization alone or the person alone, so they depend on the whole key. BCNF. |
+
+**Why `person` and `user_account` are separate** (D-037): `user_account` holds login data and is 1:1 with `person`. Merging them would still be 3NF, but keeps identity documents next to credentials; the split is for security separation, not normalization.
+
+#### Campaigns & budgets
+
+| Table | Candidate keys | FDs that matter | Normal form |
+|---|---|---|---|
+| `campaign` | `campaign_id` | `campaign_id → owner, title, dates, status, ...` | BCNF. **Not stored:** balance, totals, phase (collecting / disbursing / overdue), retention %: all derived (§5). |
+| `campaign_period_history` | `history_id` | each row is one change event | BCNF. `old_*` values are *history*, not a copy of current data: `campaign` holds the current dates, history holds what they were. |
+| `bank` | `bank_bin`; `short_name` | `bank_bin → short_name, full_name` | BCNF |
+| `monitored_bank_account` | `account_id`; `campaign_id`; `{bank_bin, account_number}` | `campaign_id → account_id` (1:1, BR-10); `{bank_bin, account_number} → account_id` (never reused) | BCNF. **3NF example:** the bank's name is *not* stored here, because `bank_bin → short_name` would be a transitive dependency `account_id → bank_bin → short_name`. It lives in `bank`. |
+| `project` | `project_id`; `{campaign_id, name}` | `{campaign_id, name} → project_id` | BCNF. **Not stored:** current budget (= latest revision), actual spend (= sum of allocations). |
+| `budget_revision` | `revision_id` | one change event | BCNF |
+| `campaign_request` | `request_id`; `{user_id, pending_title}` while pending | `request_id → user, title, description, target, organization name, registration no, document, status, review note, reviewer, reviewed at` | BCNF. The organization name and registration number are what the proposer *typed*, not a reference to `organization`: the organization may not exist on the platform yet, and the proposal is not a campaign (D-040). The reviewer and time depend only on the proposal (one decision per proposal, D-042). `pending_title` is a generated column (§4). |
+
+#### Money
+
+| Table | Candidate keys | FDs that matter | Normal form |
+|---|---|---|---|
+| `payment_intent` | `intent_id`; `ref_code` | `ref_code → intent_id` | BCNF. **No status column** (D-035): "matched" = some transaction references it; "expired" = `expires_at < now`. Storing it would create an update anomaly (status vs. transactions disagreeing). |
+| `bank_transaction` | `txn_id`; `{account_id, bank_txn_id}`; `intent_id` (when not NULL); `paired_txn_id` (when not NULL) | `{account_id, bank_txn_id} → all facts` (the bank's own key, BR-23) | BCNF. **3NF example:** no `campaign_id` column, because `account_id → campaign_id` already holds (1:1); storing it would be the transitive dependency `txn_id → account_id → campaign_id`. Likewise no donor column: `intent_id → donor_user_id`. |
+| `outflow_allocation` | `allocation_id` | `allocation_id → txn_id, purpose, project_id, refunded_txn_id, amount, ...` | BCNF. `purpose` is not redundant with `project_id` / `refunded_txn_id`: an `OPERATING_COST` row has neither, so purpose can't be derived from them. The CHECK (BR-31) keeps the three consistent. |
+| `evidence` | `evidence_id` | one document | BCNF |
+
+**Why `bank_event` and `ledger_entry` were merged** (D-031): in the first design the bank event and the ledger entry were 1:1 and both stored the amount, direction and time. That is the same fact in two places (`event → amount` and `entry → event → amount`). One `bank_transaction` row with fact columns plus interpretation columns removes the duplication.
+
+#### Oversight
+
+| Table | Candidate keys | FDs that matter | Normal form |
+|---|---|---|---|
+| `flag` | `flag_id`; `open_key` (when not NULL) | `open_key` is generated from `(flag_type, campaign_id, party_id, status)` | BCNF |
+| `audit_log` | `{log_id, changed_at}` (PK incl. the partition column); `log_id` alone is unique in practice | append-only events | BCNF. `changed_at` is in the PK only because MySQL requires the partitioning column in every unique key (D-012). |
+| `system_config` | `config_key` | `config_key → value, type, ...` | BCNF |
+
+### Generated columns are not redundancy
+
+`kyc_request.pending_person_id` and `flag.open_key` are **STORED generated columns**: MySQL computes them from other columns of the same row and they can never be written directly, so they can't become inconsistent. They exist only to carry a UNIQUE index, which gives *partial uniqueness* ("at most one pending request per person", "at most one open flag per target and type") that MySQL has no other declarative way to express (it has no partial / filtered indexes). See erd.md §3.7.
+
+### Derived values (computed, never stored)
+
+| Value | Computed from | Where |
+|---|---|---|
+| Campaign balance (held) | Σ IN − Σ OUT of its account's transactions | view (B4) |
+| Total received / disbursed / refunded | Σ by `txn_type` and by allocation purpose | view (B4), formulas in member-a guide A5 |
+| Campaign phase | `collect_*`, `disburse_deadline` vs today | view / function |
+| Project current budget | latest `budget_revision.new_budget`, else `original_budget` | view |
+| Project actual spend | Σ `PROJECT_SPEND` allocations | view |
+| Outflow "fully explained" | Σ allocations = amount and ≥ 1 evidence (BR-30) | view `v_outflow_status` |
+| Payment-intent matched / expired | referencing transaction / `expires_at` | view |
+| Person authorized | latest decided `kyc_request` is APPROVED (BR-06) | function |
+| Org manager | `org_member.member_role = 'MANAGER'` | function |
+| Retention %, overhead % | from the sums above | red-flag procedure (A5) |
+
+**Deliberate denormalization:** only the reporting summary table refreshed by the event scheduler (B4, `report_daily_campaign`). It is a cache for dashboards, rebuilt from `bank_transaction`, never edited by users, and never the source of truth. It is listed here so the choice is explicit.
+
+### M:N and ternary relationships
+
+Every M:N relationship is resolved by an associative table, and **no relationship in the final model is ternary**. We checked each candidate where three entities meet; in every case FDs show the three-way relationship splits into binary ones without losing information, so a ternary table would only add redundancy (and the chance of contradicting itself).
+
+| Candidate | Three entities | How it is resolved | Why it is not a true ternary |
+|---|---|---|---|
+| **Donation** | Donor (user) · Campaign · Bank transaction | `payment_intent` resolves donor M:N campaign (with its own attributes: ref code, expected amount, expiry); `bank_transaction.intent_id` links the payment to the intent (1:1) | `txn → account → campaign` and `intent → (donor, campaign)`. A table `(donor, campaign, txn)` would store the campaign twice and could disagree with the account's campaign. |
+| **Outflow allocation** | Outflow · Project · Refunded donation | associative entity `outflow_allocation`, with an **exclusive arc**: each row points to a project *or* a refunded transaction, never both (CHECK BR-31) | It is two binary M:N relationships (outflow–project, outflow–donation) sharing one table, never all three at once. |
+| **Organization membership** | Person · Organization · Role | junction `org_member` with `member_role` as an attribute | A person has exactly **one** role per organization (PK `{org, person}`), so `{org, person} → role`. It would be ternary only if one person could hold several roles in the same organization, which the rules don't allow. |
+| **Inter-campaign transfer** | Campaign A · Campaign B · Transaction | `bank_transaction.account_id` + `counterparty_account_id` (two FKs to `monitored_bank_account`) and the `paired_txn_id` self-reference | Each transaction row has its own account and one counterparty: two binary relationships. The pair links the two rows (one per campaign). |
+| **KYC review** | Person · Admin · Request | `kyc_request` is an entity with two FKs (applicant, reviewer) | The request is the thing being related; each FK is a binary 1:N. |
+
+### ENUMs vs lookup tables
+
+Status and type sets (`txn_type`, `campaign.status`, `role`, `purpose`, `flag_type`, ...) are `ENUM`: they are fixed by the code, which branches on each value, and adding one needs a code change anyway. A lookup table would add joins without adding data. `bank` is the opposite case: banks have attributes (names) and the list changes without code changes, so it is a table. This is a modelling choice, not a normal-form issue: an ENUM column is still a single atomic value (1NF).

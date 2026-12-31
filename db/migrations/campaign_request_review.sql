@@ -24,7 +24,9 @@ ALTER TABLE campaign_request
         (status = 'PENDING') = (reviewed_by_user_id IS NULL) AND (status = 'PENDING') = (reviewed_at IS NULL)),
     ADD CONSTRAINT chk_campaign_request_not_self CHECK (reviewed_by_user_id IS NULL OR reviewed_by_user_id <> user_id),
     ADD CONSTRAINT chk_campaign_request_review_after CHECK (reviewed_at IS NULL OR reviewed_at >= submitted_at),
-    ADD CONSTRAINT chk_campaign_request_reject_note CHECK (status <> 'REJECTED' OR review_note IS NOT NULL);
+    ADD CONSTRAINT chk_campaign_request_reject_note CHECK (status <> 'REJECTED' OR review_note IS NOT NULL),
+    ADD CONSTRAINT chk_campaign_request_org CHECK ((organization_name IS NULL) = (registration_no IS NULL)),
+    ADD CONSTRAINT chk_campaign_request_url CHECK (document_url IS NULL OR document_url LIKE 'http://%' OR document_url LIKE 'https://%');
 
 -- 2. A rejection reason only exists while the item is unverified.
 UPDATE organization SET rejection_reason = NULL WHERE verified_at IS NOT NULL AND rejection_reason IS NOT NULL;

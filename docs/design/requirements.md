@@ -50,6 +50,7 @@ A single person can be a donor, an authorized person and an org manager at the s
 | FR-D03 | After I pay in my bank app, I see the donation confirmed automatically, at the amount the bank reports. |
 | FR-D04 | I can see all my donations, including anonymous ones, with their confirmation status. |
 | FR-D05 | I can submit a KYC request (national ID, phone, document link) to become an authorized person. |
+| FR-D06 | Before I am verified, I can propose a campaign (title, description, target, optional organization and document link) and see the status of my proposals (D-040). |
 
 ### 2.3 Authorized person / org manager (campaign managers)
 | ID | Requirement |
@@ -81,6 +82,7 @@ A single person can be a donor, an authorized person and an org manager at the s
 | FR-X04 | I can list, search and filter users; lock, deactivate and change their role. |
 | FR-X05 | I can edit red-flag thresholds in the system configuration. |
 | FR-X06 | (Demo) I can use the bank simulator to send incoming and outgoing transactions to the webhook. |
+| FR-X07 | I can approve or reject another user's campaign proposal (a rejection needs a note), reject an organization or bank-account verification with a reason, and delete a draft campaign; who decided and when is kept (D-042). |
 
 ### 2.6 System (automatic)
 | ID | Requirement |
