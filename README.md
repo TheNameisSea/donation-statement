@@ -43,7 +43,7 @@ Anyone can open a campaign's statement, look up whether a claimed donation reall
 - **Integrity:** append-only ledger enforced by triggers; full constraint set (PK/FK/UNIQUE/CHECK); idempotent webhook ingestion.
 - **Security:** least-privilege MySQL roles; AES-encrypted sensitive fields (national ID, phone, bank account numbers); hashed passwords; prepared statements only.
 - **Auditability:** trigger-based audit log of every change to mutable data.
-- **Performance:** indexing and partitioning, with before/after evidence on ≥ 1M transactions ([`docs/design/performance.md`](docs/design/performance.md): e.g. the public statement 353 ms → 1.4 ms, reproducible with `db/perf/`).
+- **Performance:** indexing and partitioning, with before/after evidence on ≥ 1M transactions ([`docs/design/performance.md`](docs/design/performance.md): e.g. the public statement 353 ms → 1.4 ms, the web statement page 1.38 s → 1.3 ms and the flex checker 2.5 s → 2.2 ms, reproducible with `db/perf/`).
 - **Privacy:** only dedicated campaign accounts are monitored; donors may stay anonymous publicly.
 - **Reproducibility:** one script rebuilds the database with sample data from scratch.
 
@@ -91,7 +91,7 @@ The web app connects to MySQL as a different least-privilege user per system rol
 - ERD with every relationship and the reasoning: [`docs/design/erd.md`](docs/design/erd.md) (source: [`erd.dbml`](docs/design/erd.dbml))
 - DDL: [`db/schema/01_tables.sql`](db/schema/01_tables.sql) (19 core tables, named PK/FK/UNIQUE/CHECK constraints), [`03_campaign_request.sql`](db/schema/03_campaign_request.sql) (campaign proposals, D-040) and [`02_indexes.sql`](db/schema/02_indexes.sql)
 - Every column, type and constraint: [`docs/design/data-dictionary.md`](docs/design/data-dictionary.md); 3NF argument: [`normalization.md`](docs/design/normalization.md)
-- Requirements and business rules: [`docs/design/requirements.md`](docs/design/requirements.md); design document: [`docs/design/design-document.pdf`](docs/design/design-document.pdf)
+- Requirements and business rules: [`docs/design/requirements.md`](docs/design/requirements.md); design document: [`docs/report/design-report.pdf`](docs/report/design-report.pdf) (generated from [`design-document.src.md`](docs/design/design-document.src.md), see [`docs/report/README.md`](docs/report/README.md))
 
 ## 🔐 Security Details
 
@@ -102,6 +102,7 @@ The web app connects to MySQL as a different least-privilege user per system rol
 | Passwords | Salted SHA-256 (random 16-byte salt per account), checked only inside `sp_login`, which gives the same error for a wrong email or password and refuses `LOCKED` or `DEACTIVATED` accounts. |
 | Database access | One MySQL user per system role (D-026). Application users have only `EXECUTE` on their procedures and `SELECT` on views, never direct table writes. |
 | Bank webhook | Each call is signed with **HMAC-SHA256** over a timestamp and the raw body using `WEBHOOK_SECRET`; a wrong signature, changed body or timestamp older than 5 minutes is rejected before the database is touched (D-041). Only `web_webhook` may run `sp_ingest_bank_event`. |
+| SQL injection | Every web query is parameterized and every write is a stored procedure call; sort columns come from a whitelist; the procedures use no dynamic SQL; the flex checker escapes `LIKE` wildcards. Checked statically and live by `tests/security/test_sqli.py`. |
 | Audit | Triggers write every change of mutable data to `audit_log` with old/new values as JSON, the MySQL user **and the logged-in person** (`app_user_id`), plus the auditor's reason for corrections. |
 
 ## 🔄 Campaign Lifecycle and Closing
@@ -161,6 +162,10 @@ Detailed task division: [`docs/guide/`](docs/guide/README.md)
 | Design document | [`docs/report/design-report.pdf`](docs/report/design-report.pdf) |
 | Demo walkthrough | [`docs/demo-script.md`](docs/demo-script.md) |
 | Performance evidence | [`docs/design/performance.md`](docs/design/performance.md), raw results in [`db/perf/results/`](db/perf/results/) |
+| Source code and commit history | this repository (<https://github.com/TheNameisSea/donation-statement>); setup and sample data below |
+
+The live demo runs on the small sample data (`db/build.sql`) so every number on screen can be checked by hand; the
+performance figures in the report and slides come from the separate 1M-transaction data set (see *Performance data* below).
 
 ## 🚀 Getting Started
 
@@ -233,11 +238,12 @@ Then follow the [demo walkthrough](docs/demo-script.md). The web interface is in
 
 | What | Command | Expected |
 |---|---|---|
-| SQL tests (constraints, seed, flags, performance, procedures, triggers, views) | `mysql -u root -p donation_statement < tests/sql/run_all.sql` (PowerShell: `-e "source tests/sql/run_all.sql"`) | every line `PASS`, summary with 0 failed |
-| Privileges of each MySQL user | `python tests/security/test_privileges.py` | all checks pass |
-| Flex-checker procedure as `web_public` | `python tests/perf/test_flex_lookup.py` | all checks pass |
-| Web unit tests (mocked database) | `python -m unittest discover -s tests -v` | OK |
-| Web end-to-end tests (own temporary MySQL on port 3319) | `python -m unittest discover -s tests/web -v` | OK, about 2 minutes |
+| SQL tests (constraints, seed, flags, performance, procedures, triggers, views, admin review) | `mysql -u root -p donation_statement < tests/sql/run_all.sql` (PowerShell: `-e "source tests/sql/run_all.sql"`) | 347 PASS, 0 FAIL |
+| Privileges of each MySQL user | `python tests/security/test_privileges.py` | 30 passed |
+| SQL injection: static scan of `db/` and `web/`, then injection inputs against the live database | `python tests/security/test_sqli.py` | 15 passed (5 static only without DB settings) |
+| Flex-checker procedure as `web_public` | `python tests/perf/test_flex_lookup.py` | 8 passed |
+| Web unit tests (mocked database) | `python -m unittest discover -s tests -v` | 12 tests OK |
+| Web end-to-end tests (own temporary MySQL on port 3319) | `python -m unittest discover -s tests/web -v` | 7 tests OK, about 2 minutes |
 | Two-session concurrency demos (rebuilds the database) | `MYSQL="mysql -u root -p<pw>" bash tests/concurrency/run_demo.sh` (Git Bash) | each race prevented, see [`concurrency.md`](docs/design/concurrency.md) |
 
 Run the SQL tests on a fresh build: some tests add data. The Python tests read the connection settings from `.env`.
