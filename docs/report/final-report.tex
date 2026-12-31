@@ -65,7 +65,7 @@ run every hour. The database is MySQL 8: 20 tables in 3NF/BCNF, 52 CHECK constra
 procedures, 56 triggers, 22 views and 2 scheduled events, with least-privilege MySQL roles, AES encryption of
 personal data, explicit concurrency control and performance evidence on 1,015,221 transactions. A Flask web
 application in Vietnamese serves the public, donors, campaign managers, auditors and administrators, and writes
-only through stored procedures. 347 SQL tests, 30 privilege checks and 19 web tests pass on a fresh build.
+only through stored procedures. 347 SQL tests, 30 privilege checks, 15 SQL injection checks and 19 web tests pass on a fresh build.
 
 \begin{center}\small
 \begin{tabular}{@{}lll@{}}\toprule
@@ -286,7 +286,7 @@ Least privilege (D-026) & Six roles (\code{r\_public}, \code{r\_user}, \code{r\_
 Personal data (D-029) & National ID, phone and counterparty account numbers are stored as \code{IV + AES\_ENCRYPT} in \code{aes-256-cbc} with a random 16-byte IV per value. The key is derived from \code{.env} and passed per session (\code{@aes\_key}); it is never stored in the database or the repository. Only the admin's KYC review decrypts. Because equal IDs encrypt differently, duplicates are detected with a keyed hash \code{SHA2(pepper + ID)} under \code{UNIQUE}.\\
 Passwords & Random 16-byte salt and \code{SHA2(salt + password, 256)}, checked only inside \code{sp\_login}; the same error for a wrong email or password; locked and deactivated accounts refused.\\
 Bank webhook (D-041) & Each call is signed with HMAC-SHA256 over a timestamp and the raw body; a wrong signature, altered body or a timestamp more than 5 minutes off gets 401 before any SQL runs. Replays inside the window are absorbed by the unique bank transaction id. Only \code{web\_webhook} may run \code{sp\_ingest\_bank\_event}.\\
-SQL injection & Only parameterized calls; no SQL is built from user text; sort columns come from a whitelist. The flex checker escapes \code{LIKE} wildcards.\\
+SQL injection & Only parameterized calls; no SQL is built from user text; sort columns come from a whitelist; the flex checker escapes \code{LIKE} wildcards; the procedures use no dynamic SQL. \code{tests/security/test\_sqli.py} (15 checks) parses the web code for SQL built from strings and sends tautologies, comment-outs, wildcards and stacked statements to \code{sp\_login}, \code{sp\_flex\_lookup} and a view query: all are rejected or matched as plain values.\\
 Web & CSRF tokens on every form, signed session cookies, a locked account loses access on its next request.\\
 Audit & Triggers write every change of mutable data to \code{audit\_log} with old/new JSON, the MySQL user and the logged-in person (\code{@app\_user\_id}); auditor corrections carry their reason. The log is append-only and partitioned by year.\\\bottomrule
 \end{tabularx}
@@ -376,6 +376,7 @@ All suites run on a fresh build of the schema and sample data (commands in \code
 \code{test\_web\_management.sql} & 29 & proposal review, reviewer tracking, rejection CHECKs, visibility view\\
 \textbf{All SQL suites} (\code{run\_all.sql}) & \textbf{347} & \textbf{347 PASS, 0 FAIL}\\\midrule
 \code{tests/security/test\_privileges.py} & 30 & each MySQL user can do exactly what its role allows: 30/30\\
+\code{tests/security/test\_sqli.py} & 15 & no dynamic SQL in procedures, no SQL built from strings in the web code, injection inputs rejected or matched literally: 15/15\\
 \code{tests/perf/test\_flex\_lookup.py} & 8 & flex checker as \code{web\_public}: prefix, ref code, anonymity, wildcards: 8/8\\
 Web unit tests (\code{tests/test\_web\_*.py}) & 12 & login, sessions, CSRF, webhook signature, with mocked data: OK\\
 Web end-to-end (\code{tests/web/}) & 7 & a temporary MySQL server, the real app and a signed webhook: every role's reads and writes, duplicate notifications, refunds, evidence, transfers, reports, flag resolution, lockout: OK\\

@@ -63,3 +63,7 @@ MySQL grants cannot express *"a KOL may edit only their own campaign."* That che
 ## 6. Privilege Verification
 
 Run `tests/security/test_privileges.py` after provisioning users (see `db/security/README.md`). It connects as each MySQL account and verifies allowed reads/calls succeed and forbidden operations raise MySQL error `1142` (`ER_TABLEACCESS_DENIED_ERROR`) or `1370` (`ER_PROCACCESS_DENIED_ERROR`).
+
+## 7. SQL Injection Tests
+
+Run `python tests/security/test_sqli.py` (reads `.env`). The static part needs no database: it rejects `PREPARE`/`EXECUTE`/`DEALLOCATE` in `db/procedures` and `db/events`, and parses `web/*.py` with `ast` to reject SQL text built with f-strings, `.format()`, `%` or `+`, and any `execute`/`callproc`/`query`/`call_procedure` call whose SQL or procedure name is not a constant. The pass-through wrappers are listed in `ALLOWED` with a reason. The live part (needs `DB_PUBLIC_*` and `DB_USER_*`) sends tautologies, comment-outs, LIKE wildcards and stacked statements to `sp_login`, `sp_flex_lookup` and a parameterized view query. It expects `SQLSTATE 45000` or zero rows, and checks that the public totals are unchanged afterwards.

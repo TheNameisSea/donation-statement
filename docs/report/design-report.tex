@@ -39,7 +39,7 @@ Pham Duy Phat & DB Logic \& Security & phamduyphat\\
 Nguyen Vu Nhat Minh & Web \& Integration & garan1610\\\bottomrule
 \end{tabular}\par\vspace{12mm}
 \url{https://github.com/TheNameisSea/donation-statement}\par\vspace{4mm}
-{\small Version 2026-12-31 (commit 6a5b381)\par}
+{\small Version 2027-01-01 (commit 277d94f)\par}
 \vfill
 {\small Generated from the repository by \texttt{docs/design/build\_design\_doc.py --tex}\par}
 \end{titlepage}
@@ -781,7 +781,7 @@ Design choices:
 \item \textbf{Bulk data for performance (A6), not in the build.} About 1,000,000 transactions over 3 years with a realistic skew, generated with a fixed seed into CSV files and loaded with \texttt{LOAD DATA LOCAL INFILE}. That is about 100$\times$ faster than procedure calls; the bulk data is consistent by construction and is kept out of \texttt{build.\allowbreak{}sql} so the normal build stays fast.
 \end{itemize}
 
-Tests: \texttt{tests/\allowbreak{}sql/\allowbreak{}run\_\allowbreak{}all.\allowbreak{}sql} (347 cases after a fresh build), \texttt{tests/\allowbreak{}security/\allowbreak{}test\_\allowbreak{}privileges.\allowbreak{}py} (30 grant checks), \texttt{tests/\allowbreak{}perf/\allowbreak{}test\_\allowbreak{}flex\_\allowbreak{}lookup.\allowbreak{}py} (8), \texttt{tests/\allowbreak{}test\_\allowbreak{}web\_\allowbreak{}*.\allowbreak{}py} (12 web unit tests) and \texttt{tests/\allowbreak{}web/\allowbreak{}} (7 end-to-end tests on a temporary MySQL server).
+Tests: \texttt{tests/\allowbreak{}sql/\allowbreak{}run\_\allowbreak{}all.\allowbreak{}sql} (347 cases after a fresh build), \texttt{tests/\allowbreak{}security/\allowbreak{}test\_\allowbreak{}privileges.\allowbreak{}py} (30 grant checks), \texttt{tests/\allowbreak{}security/\allowbreak{}test\_\allowbreak{}sqli.\allowbreak{}py} (15 SQL injection checks: 5 static, 10 live), \texttt{tests/\allowbreak{}perf/\allowbreak{}test\_\allowbreak{}flex\_\allowbreak{}lookup.\allowbreak{}py} (8), \texttt{tests/\allowbreak{}test\_\allowbreak{}web\_\allowbreak{}*.\allowbreak{}py} (12 web unit tests) and \texttt{tests/\allowbreak{}web/\allowbreak{}} (7 end-to-end tests on a temporary MySQL server).
 
 \clearpage
 \section*{6. Web application}\addcontentsline{toc}{section}{6. Web application}

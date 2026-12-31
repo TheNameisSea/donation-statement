@@ -387,7 +387,7 @@ Design choices:
   normal build stays fast.
 
 Tests: `tests/sql/run_all.sql` (347 cases after a fresh build), `tests/security/test_privileges.py` (30 grant
-checks), `tests/perf/test_flex_lookup.py` (8), `tests/test_web_*.py` (12 web unit tests) and `tests/web/` (7
+checks), `tests/security/test_sqli.py` (15 SQL injection checks: 5 static, 10 live), `tests/perf/test_flex_lookup.py` (8), `tests/test_web_*.py` (12 web unit tests) and `tests/web/` (7
 end-to-end tests on a temporary MySQL server).
 
 ## 6. Web application

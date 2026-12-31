@@ -10,7 +10,7 @@
 | Pham Duy Phat | DB Logic & Security | phamduyphat |
 | Nguyen Vu Nhat Minh | Web & Integration | garan1610 |
 
-**Repository:** <https://github.com/TheNameisSea/donation-statement> · **Version:** 2026-12-31 (commit 6a5b381)
+**Repository:** <https://github.com/TheNameisSea/donation-statement> · **Version:** 2027-01-01 (commit 277d94f)
 
 > This document is generated from the repository (`python docs/design/build_design_doc.py`). Requirements, business rules,
 > the entity catalog, the key/index tables, the decision list, the task table and the DDL are copied from their source
@@ -605,7 +605,7 @@ Design choices:
   normal build stays fast.
 
 Tests: `tests/sql/run_all.sql` (347 cases after a fresh build), `tests/security/test_privileges.py` (30 grant
-checks), `tests/perf/test_flex_lookup.py` (8), `tests/test_web_*.py` (12 web unit tests) and `tests/web/` (7
+checks), `tests/security/test_sqli.py` (15 SQL injection checks: 5 static, 10 live), `tests/perf/test_flex_lookup.py` (8), `tests/test_web_*.py` (12 web unit tests) and `tests/web/` (7
 end-to-end tests on a temporary MySQL server).
 
 ## 6. Web application
