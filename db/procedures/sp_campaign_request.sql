@@ -1,4 +1,4 @@
--- db/procedures/sp_campaign_request.sql : submit and list campaign proposals (D-040, proposed). Called by: web_user.
+-- db/procedures/sp_campaign_request.sql : submit and list campaign proposals (D-040). Called by: web_user.
 -- Re-runnable.
 
 DROP PROCEDURE IF EXISTS sp_request_campaign;
@@ -29,7 +29,8 @@ READS SQL DATA
 BEGIN
     SELECT r.request_id AS id, r.title, r.description, r.target_amount AS target, r.status,
            r.organization_name, r.registration_no, r.review_note,
-           DATE_FORMAT(r.submitted_at, '%d/%m/%Y %H:%i') AS submitted
+           DATE_FORMAT(r.submitted_at, '%d/%m/%Y %H:%i') AS submitted,
+           DATE_FORMAT(r.reviewed_at, '%d/%m/%Y %H:%i') AS reviewed
     FROM campaign_request r JOIN user_account u ON u.user_id = r.user_id
     WHERE r.user_id = p_actor_user_id AND u.status = 'ACTIVE'
     ORDER BY r.request_id DESC;

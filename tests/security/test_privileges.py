@@ -90,6 +90,9 @@ def main():
         c = conns["PUBLIC"]
         checks.append(assert_allowed("web_public can read v_public_statement", c, "SELECT * FROM v_public_statement LIMIT 1"))
         checks.append(assert_allowed("web_public can read v_campaign_balance", c, "SELECT * FROM v_campaign_balance LIMIT 1"))
+        checks.append(assert_allowed("web_public can read v_campaign_visibility", c, "SELECT * FROM v_campaign_visibility LIMIT 1"))
+        checks.append(assert_denied("web_public cannot read campaign_request", c, "SELECT * FROM campaign_request LIMIT 1"))
+        checks.append(assert_denied("web_public cannot read v_admin_proposals", c, "SELECT * FROM v_admin_proposals LIMIT 1"))
         checks.append(assert_denied("web_public cannot read audit_log", c, "SELECT * FROM audit_log LIMIT 1"))
         checks.append(assert_denied("web_public cannot read person", c, "SELECT * FROM person LIMIT 1"))
         checks.append(assert_denied("web_public cannot read v_audit_log", c, "SELECT * FROM v_audit_log LIMIT 1"))

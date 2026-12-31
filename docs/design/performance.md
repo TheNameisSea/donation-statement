@@ -1,7 +1,7 @@
 # Performance tuning (task A6)
 
 The platform's busiest pages read one campaign's statement, list every campaign with its balance, and run hourly
-red-flag checks over all money. This document measures 16 representative queries on **1,015,496 bank transactions**
+red-flag checks over all money. This document measures 16 representative queries (plus Q17–Q18 for the web statement page, §7) on **1,015,496 bank transactions**
 before and after tuning, explains each change with its execution plan, and records what was tried and rejected.
 
 Everything here can be reproduced (§8). Raw plans and timings are in [`db/perf/results/`](../../db/perf/results/).
@@ -193,15 +193,26 @@ The index made writes slower in every round, by about 3 %. A busy webhook receiv
 this is negligible next to 2–560× faster reads. The other new index (`party.display_name`) is only written when an
 account is created.
 
-## 7. Advice for the web application
+## 7. The web application's queries (applied in task S2)
 
-These are measured on the 1M-row data; with the demo data they are invisible.
+A6 found three web queries that were slow on the 1M-row data, although invisible with the demo data. Task S2 changed
+the web app to use the tuned objects. Measured in one run (`--label s2-web`, [`s2-web.json`](../../db/perf/results/s2-web.json)),
+old query and new query back to back, so no drift adjustment is needed:
 
-- **Home page:** read `v_campaign_balance.donations` instead of summing `v_public_statement` (4.4 s → 0.6 s, Q15 → Q16).
-- **Flex checker:** call `sp_flex_lookup(term)` instead of `LOCATE` on `v_flex_lookup` (2.0 s → 2 ms). It matches the
-  start of a name, not any part of it; a full substring search would need a full-text index.
-- **Statement page:** check the campaign's status and account verification from `campaign` and
-  `monitored_bank_account`, not by joining `v_campaign_balance`, which adds up every transaction on each page load.
+| Page | Before S2 | After S2 | Rows read before → after | Change in `web/data/` |
+|---|---:|---:|---|---|
+| Statement page, newest 20 rows of the biggest campaign (Q17 → Q18) | 1,380 ms | 1.3 ms | 2,806,390 → 117 | visibility check from the new view `v_campaign_visibility` instead of joining `v_campaign_balance`, which adds up every campaign's money on each page load |
+| Home page campaign list (Q15 → Q16) | 4,713 ms | 465 ms | 7,763,810 → 1,169,060 | read `v_campaign_balance.donations` instead of a second pass over `v_public_statement` |
+| Flex checker by name (Q8 → Q14) | 2,494 ms | 2.2 ms | 3,353,131 → 335 | call `sp_flex_lookup(term)` instead of `LOCATE` on `v_flex_lookup` |
+
+- **Statement page:** the public MySQL user may only read views, so the check needs a view. `v_campaign_visibility`
+  reads one `campaign` row and one `monitored_bank_account` row by key; `tests/sql/test_web_management.sql` checks
+  it returns the same status and verification as `v_campaign_balance` for every campaign.
+- **Flex checker: a visible change.** The search now matches the **start** of a donor's name (accent-insensitive:
+  `nguyen van` finds *Nguyễn Văn An*), or an exact ref code; a word in the middle of a name (`Văn An`) no longer
+  matches. The term needs at least 2 characters (the page shows *Nhập ít nhất 2 ký tự.*), and at most 50 matches are
+  returned, newest first. A substring search cannot use a B-tree index; it would need a full-text index, which is
+  not worth it for a lookup whose purpose is to confirm one named donation.
 - **Paging:** keep `LIMIT 20` with the `(occurred_at, txn_id)` order; that is what the covering index serves directly.
 
 ## 8. Reproduce
@@ -217,7 +228,7 @@ MYSQL="mysql -h127.0.0.1 -P3307 -uroot" PY=python ARGS="--port 3307" bash db/per
 | File | What |
 |---|---|
 | `db/perf/bulk_data.py` | generates and loads the 1M-row data set |
-| `db/perf/run_bench.py` | the 16 queries; saves plans and timings |
+| `db/perf/run_bench.py` | the 18 queries; saves plans and timings |
 | `db/perf/indexes_baseline.sql`, `db/perf/original/` | the "before" state |
 | `db/perf/results/summary.md` | every step; `paired.md` the headline; `<label>/Q*.txt` every plan |
 | `tests/sql/test_performance.sql`, `tests/perf/test_flex_lookup.py` | the tuned objects still mean the same thing |

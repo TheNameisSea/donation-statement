@@ -115,10 +115,8 @@ def refundable(campaign_id):
 
 
 def lookup(term, *, detailed=False):
-    rows = query("""SELECT txn_id, ref_code, donor_display, campaign_id, campaign_title, amount, occurred_at
-                    FROM v_flex_lookup
-                    WHERE ref_code = %s OR (is_anonymous = 0 AND LOCATE(%s, donor_display) > 0)
-                    ORDER BY occurred_at DESC, txn_id DESC""", (term, term))
+    # Exact ref code, or the start of a named donor's name; both use an index (sp_flex_lookup, performance.md §7).
+    rows = call_procedure("sp_flex_lookup", (term,), "PUBLIC")
     if detailed:
         return rows
     return [dict(donor_display=row["donor_display"], amount=row["amount"]) for row in rows]

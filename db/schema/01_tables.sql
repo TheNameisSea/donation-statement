@@ -74,6 +74,7 @@ CREATE TABLE organization (
     CONSTRAINT fk_organization_verified_by FOREIGN KEY (verified_by_user_id) REFERENCES user_account (user_id),
     CONSTRAINT chk_organization_type CHECK (party_type = 'ORGANIZATION'),                      -- BR-44
     CONSTRAINT chk_organization_verified CHECK ((verified_by_user_id IS NULL) = (verified_at IS NULL)),
+    CONSTRAINT chk_organization_rejection CHECK (verified_at IS NULL OR rejection_reason IS NULL),     -- D-042
     CONSTRAINT chk_organization_email CHECK (contact_email IS NULL OR contact_email LIKE '_%@_%._%')
 ) ENGINE = InnoDB;
 
@@ -181,7 +182,8 @@ CREATE TABLE monitored_bank_account (
     CONSTRAINT fk_monitored_bank_account_bank FOREIGN KEY (bank_bin) REFERENCES bank (bank_bin),
     CONSTRAINT fk_monitored_bank_account_verified_by FOREIGN KEY (verified_by_user_id) REFERENCES user_account (user_id),
     CONSTRAINT chk_monitored_bank_account_number CHECK (REGEXP_LIKE(account_number, '^[0-9A-Z]{6,20}$', 'c')),
-    CONSTRAINT chk_monitored_bank_account_verified CHECK ((verified_by_user_id IS NULL) = (verified_at IS NULL))
+    CONSTRAINT chk_monitored_bank_account_verified CHECK ((verified_by_user_id IS NULL) = (verified_at IS NULL)),
+    CONSTRAINT chk_monitored_bank_account_rejection CHECK (verified_at IS NULL OR rejection_reason IS NULL) -- D-042
 ) ENGINE = InnoDB;
 
 CREATE TABLE project (

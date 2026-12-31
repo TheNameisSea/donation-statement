@@ -50,7 +50,12 @@ BEGIN
     IF p_decision = 'REJECTED' AND NULLIF(TRIM(p_review_note), '') IS NULL THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'A rejection reason is required';
     END IF;
-    UPDATE campaign_request SET status = p_decision, review_note = NULLIF(TRIM(p_review_note), '')
+    SET @app_user_id = p_actor_user_id;
+    -- C-18: one UPDATE guarded by status = 'PENDING'. If two admins decide at once, the second waits on the row
+    -- lock, then re-reads the committed row (no longer PENDING), changes 0 rows and gets the error below.
+    UPDATE campaign_request
+    SET status = p_decision, review_note = NULLIF(TRIM(p_review_note), ''),
+        reviewed_by_user_id = p_actor_user_id, reviewed_at = NOW()
     WHERE request_id = p_request_id AND status = 'PENDING' AND user_id <> p_actor_user_id;
     IF ROW_COUNT() <> 1 THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Only another user’s pending proposal can be reviewed';
@@ -68,6 +73,8 @@ BEGIN
     IF NULLIF(TRIM(p_review_note), '') IS NULL THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'A rejection reason is required';
     END IF;
+    SET @app_user_id = p_actor_user_id;
+    -- C-20: guarded UPDATE (still unverified, not yet rejected); a verify that commits first makes this change 0 rows.
     IF p_kind = 'BANK' THEN
         UPDATE monitored_bank_account SET rejection_reason = TRIM(p_review_note)
         WHERE account_id = p_target_id AND verified_at IS NULL AND rejection_reason IS NULL;

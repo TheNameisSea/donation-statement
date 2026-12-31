@@ -62,6 +62,12 @@ class WebIntegration(unittest.TestCase):
             self.assertEqual(client.post("/api/admin/update_user").status_code,400)
         self.post(self.client(),"login",400,email="' OR '1'='1",password="abc")
         self.assertEqual(self.client().get("/api/lookup",query_string={"q":"' OR '1'='1"}).json,[])
+        self.assertEqual(self.client().get("/api/lookup",query_string={"q":"%"}).status_code,400)
+        self.assertEqual(self.client().get("/api/lookup",query_string={"q":"%%"}).json,[])
+        prefix = self.client().get("/api/lookup",query_string={"q":"nguyen van"}).json
+        self.assertTrue(prefix)
+        self.assertTrue(all(row["donor_display"] == "Nguyễn Văn An" for row in prefix))
+        self.assertEqual(self.client().get("/api/lookup",query_string={"q":"Văn An"}).json,[])
         self.post(self.client("an.nguyen"),"me/update_campaign",400,campaign_id=1,title="forbidden")
 
     def test_admin_campaign_removal(self):
@@ -87,7 +93,11 @@ class WebIntegration(unittest.TestCase):
         decision = dict(request_id=proposal["id"], decision="REJECTED")
         self.post(admin, "admin/review_campaign_request", 400, review_note="  ", **decision)
         self.post(admin, "admin/review_campaign_request", review_note=note, **decision)
-        self.assertEqual(owner.get("/api/campaign-requests").json["requests"][0]["review_note"], note)
+        mine = owner.get("/api/campaign-requests").json["requests"][0]
+        self.assertEqual(mine["review_note"], note)
+        self.assertTrue(mine["reviewed"])
+        reviewed = next(row for row in admin.get("/api/admin").json["proposals"] if row["request_id"] == proposal["id"])
+        self.assertEqual((reviewed["status"], reviewed["reviewer_name"] is not None), ("REJECTED", True))
         org = self.post(owner, "me/create_organization", legal_name="Review", registration_no="TEST991")
         today = date.today()
         draft = self.post(owner, "me/create_campaign", owner_party_id=4, title="Review", collect_start=today,

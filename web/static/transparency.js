@@ -98,7 +98,7 @@ function publicDonor(name) {
 }
 
 function lookupPage(panel) {
-  panel.innerHTML = `<form class="tools">${textField('q','Mã tham chiếu hoặc tên người ủng hộ','search')}
+  panel.innerHTML = `<form class="tools">${textField('q','Mã tham chiếu hoặc họ tên người ủng hộ (gõ từ đầu tên)','search')}
     ${submit('Tra cứu')}</form><div id="matches" aria-live="polite"></div>`
   const results = panel.querySelector('#matches')
   const form = panel.querySelector('form')

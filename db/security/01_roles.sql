@@ -16,6 +16,7 @@ REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'r_public', 'r_user', 'r_auditor', 'r_a
 
 -- ───────────────────── r_public (unauthenticated web visitors) ─────────────────────
 GRANT SELECT ON donation_statement.v_campaign_balance    TO 'r_public';
+GRANT SELECT ON donation_statement.v_campaign_visibility TO 'r_public';   -- S2
 GRANT SELECT ON donation_statement.v_public_statement    TO 'r_public';
 GRANT SELECT ON donation_statement.v_outflow_status      TO 'r_public';
 GRANT SELECT ON donation_statement.v_flex_lookup         TO 'r_public';

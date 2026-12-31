@@ -194,8 +194,10 @@ def dashboard(login_required, current_user):
     @api.get("/lookup")
     def lookup():
         term = request.args.get("q", "").strip()
-        if not 0 < len(term) <= 150:
+        if len(term) > 150:
             return jsonify([])
+        if len(term) < 2:  # sp_flex_lookup needs 2 characters, so one letter cannot list every donor
+            return jsonify(error="Nhập ít nhất 2 ký tự."), 400
         return jsonify(workspace.lookup(term, detailed=is_reviewer(current_user())))
 
     @api.get("/reports")
