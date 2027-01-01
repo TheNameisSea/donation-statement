@@ -7,7 +7,7 @@
 \setsansfont{texgyreheros}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
 \setmonofont{DejaVuSansMono}[Extension=.ttf,BoldFont=*-Bold,Scale=0.85]
 \usepackage{amssymb}
-\usepackage{graphicx,booktabs,longtable,array,tabularx,xcolor,enumitem,fancyhdr,pdflscape,caption,fvextra,multicol}
+\usepackage{graphicx,booktabs,longtable,array,tabularx,xcolor,enumitem,fancyhdr,pdflscape,caption,fvextra,multicol,afterpage}
 \usepackage[hidelinks]{hyperref}
 \usepackage{xurl}
 % fancyvrb 5 uses these tagging sockets even with the older MiKTeX 2025 kernel.
@@ -121,13 +121,16 @@ audit log); administrators (KYC, verification, proposal review, users, threshold
 (USER, AUDITOR, ADMIN) is stored; being authorized or an organization manager is derived from data, so one person
 can hold several of these at once (D-027). The full list is 43 functional requirements, 15 non-functional
 requirements and 44 business rules (BR-01 to BR-44), each with its enforcement point, in
-\code{docs/design/requirements.md}.
+\code{docs/design/requirements.md}. Figure~\ref{fig:erd} shows the full schema; its tables form four groups:
 
-\begin{figure}[h!]\centering
-\includegraphics[width=\linewidth]{erd.png}
-\caption{Entity-relationship diagram (20 tables). Lines join each foreign key to the key it references;
-``$\rightarrow$user'' marks foreign keys to \code{user\_account} recording who did something (lines omitted).}
-\end{figure}
+% The ERD gets its own landscape page; the text continues on the page before it.
+\afterpage{\begin{landscape}\thispagestyle{empty}\centering
+\vspace*{\fill}
+\makebox[\linewidth][c]{\includegraphics[width=274mm]{erd.png}}
+\captionof{figure}{Entity-relationship diagram (20 tables). Lines join each foreign key to the key it references;
+``$\rightarrow$user'' marks foreign keys to \code{user\_account} recording who did something (lines omitted).}\label{fig:erd}
+\vspace*{\fill}
+\end{landscape}}
 
 \begin{center}\small
 \begin{tabularx}{\linewidth}{@{}L{30mm}L{62mm}Y@{}}\toprule
@@ -188,6 +191,7 @@ closed campaign that is paid again\ldots) are true whenever the database is buil
 \textbf{demo data}; the performance numbers in \S6 come from a separate 1M-row data set that is never part of the
 build.
 
+\clearpage
 \subsection{Sample queries}
 
 \textbf{Running balance} (window function, \code{sp\_campaign\_running\_balance}):
@@ -247,6 +251,7 @@ A flag is inserted only if no open flag of the same type exists for the same tar
 generated column) and none was closed recently; the healthy campaign 1 raises none.
 
 % ───────────────────────────── 4 ─────────────────────────────
+\clearpage
 \section{Concurrency control}
 
 The webhook, several managers, admins, auditors and two scheduled events write at the same time. We keep InnoDB's
@@ -298,6 +303,7 @@ Audit & Triggers write every change of mutable data to \code{audit\_log} with ol
 \end{center}
 
 % ───────────────────────────── 6 ─────────────────────────────
+\clearpage
 \section{Performance}
 
 \textbf{Setup.} MySQL 8.0.46 on a Windows laptop, 1 GB buffer pool. \code{db/perf/bulk\_data.py} generates, with a
