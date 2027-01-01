@@ -392,6 +392,17 @@ PASS  web: a decided proposal cannot be reviewed again (C-18)
 PASS  perf: v_public_statement has one row per bank transaction
 \end{Verbatim}
 
+\textbf{SQL injection tests.} \code{python tests/security/test\_sqli.py} runs 15 checks. Five scan the code: no procedure
+uses \code{PREPARE}, and no Python file builds SQL from strings. Ten send attack inputs to the live database as the web
+users. Shortened output:
+\begin{Verbatim}[fontsize=\footnotesize,frame=single,framerule=0.3pt,rulecolor=\color{black!25}]
+PASS  static: no SQL text built with f-string/.format()/%/+ in web/*.py
+PASS  live: sp_flex_lookup treats a stacked statement as a literal (0 rows)
+PASS  live: sp_login rejects tautology password (real account) with SQLSTATE 45000
+PASS  live: public totals unchanged after the injection inputs
+Summary: 15 passed, 0 failed
+\end{Verbatim}
+
 % ───────────────────────────── 9 ─────────────────────────────
 \section{Team, process and documentation}
 
