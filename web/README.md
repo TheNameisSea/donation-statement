@@ -45,6 +45,7 @@ Trang [Tin tức](http://127.0.0.1:5000/#blog) hiển thị 5 chiến dịch cô
 - Trong **Quản trị hệ thống → Chiến dịch**, lọc tài khoản ngân hàng theo **Chờ xác minh** để duyệt hoặc từ chối. Quản trị viên có thể xem cảnh báo và nhật ký. Chỉ kiểm toán viên có thể chạy kiểm tra, xử lý cảnh báo và điều chỉnh liên kết giao dịch.
 - Trang [Tổ chức](http://127.0.0.1:5000/#me/organizations) hiển thị vai trò của bạn và danh sách thành viên theo từng quỹ. Mai quản lý Quỹ Từ thiện Ánh Dương và Long quản lý Quỹ Vì Trẻ Em Vùng Cao. Mỗi người là thành viên của quỹ còn lại. Chỉ quản lý của từng quỹ được sửa liên hệ, thêm hoặc gỡ thành viên, đổi vai trò và mở chiến dịch cho quỹ.
 - Với cơ sở dữ liệu cũ đã cập nhật `admin_review_reasons.sql`, chạy `SOURCE db/migrations/organization_memberships.sql` trong MySQL từ thư mục gốc và khởi động lại web. Bản cài mới đã bao gồm thay đổi này.
+- Khi cập nhật từ bản chưa có cột `campaign_request.reviewed_at`, chạy thêm `SOURCE db/migrations/campaign_request_review.sql` một lần trên cơ sở dữ liệu mà web đang dùng. Bản cập nhật này bổ sung thông tin xét duyệt, danh sách chiến dịch, sao kê và tra cứu khoản ủng hộ. Với bản demo, dùng `mysql --defaults-file=".mysql-demo/web/client.ini" -e "source db/migrations/campaign_request_review.sql"` từ thư mục gốc khi máy chủ demo đang chạy.
 
 Biểu mẫu liên hệ chỉ được xử lý trong trình duyệt.
 
