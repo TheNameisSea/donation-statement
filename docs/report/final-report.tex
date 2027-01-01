@@ -98,7 +98,7 @@ months; and \textbf{fake donation flexing}, where people claim donations they ne
 \textbf{Principle} & \textbf{How the database enforces it}\\\midrule
 The platform never holds money (D-001) & One dedicated, verified bank account per campaign, never reused (\code{UNIQUE (bank\_bin, account\_number)}). Money facts come only from the bank feed through \code{sp\_ingest\_bank\_event}, executable only by the webhook's MySQL user.\\
 Bank facts are immutable (D-031) & Triggers reject any change to amount, direction, time, account or counterparty. Only the \emph{interpretation} (which intent it matches, which transfer it pairs with) can be corrected, by an auditor, with a reason that is audit-logged. There is no delete and no reversal type.\\
-History is append-only & Budget revisions, period extensions, the audit log and the ledger have triggers that block \code{UPDATE} and \code{DELETE}.\\
+History is append-only & Budget revisions, period extensions and the audit log have triggers that block \code{UPDATE} and \code{DELETE}.\\
 Every outflow is explained & Allocations split an outflow into project spending, operating cost or a refund of a specific donation; a trigger keeps the total $\leq$ the outflow; ``fully explained'' needs the full amount and at least one evidence item.\\
 Suspicious patterns are flagged & Eight rules (high retention, unexplained outflow, repeated extension, transfer mismatch, budget patched after overspending, high overhead, money after closing, owner-level retention) run hourly; only an auditor closes a flag, with a note.\\
 Donors can stay anonymous & Public views show \emph{Anonymous}; the flex checker never searches anonymous donors by name.\\\bottomrule
@@ -419,13 +419,13 @@ Summary: 15 passed, 0 failed
 \begin{tabularx}{\linewidth}{@{}L{35mm}Y@{}}\toprule
 \textbf{Member} & \textbf{Responsibilities}\\\midrule
 Do Chi Hai (A) & requirements, ERD, normalization, DDL, concurrency design, sample data, red-flag detection, performance tuning, design document, final integration\\
-Pham Duy Phat (B) & interface contract, stored procedures, triggers, roles and grants, encryption, views and analytics\\
+Pham Duy Phat (B) & interface contract, stored procedures, triggers, roles and grants, encryption, views and analytics, privilege and SQL injection tests\\
 Nguyen Vu Nhat Minh (C) & Flask application, authentication and role-based access, CRUD pages, VietQR and mock bank, dashboards, admin and auditor pages, end-to-end tests, demo\\\bottomrule
 \end{tabularx}
 \end{center}
 
-\textbf{Process.} One branch and pull request per task (\code{<type>/<task-id>-<desc>}), reviewed by the member who
-depends on it; design changes need a recorded decision in \code{DECISION.md} approved by all three members. The
+\textbf{Process.} Work was split into tasks, normally with one branch (\code{<type>/<task-id>-<desc>}) and one pull
+request each; the last corrections went straight to \code{main}. Design changes need a recorded decision in \code{DECISION.md} approved by all three members. The
 commit history on GitHub shows the development from the topic (13 December) to this submission.
 
 \textbf{Documentation in the repository.}

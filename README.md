@@ -125,7 +125,7 @@ The [eight flag rules](docs/design/red-flags.md) run at seed time and hourly whe
 | Backend | Python **Flask** with raw parameterized SQL (no ORM) |
 | Frontend | Single HTML page with vanilla JavaScript, calling the Flask JSON API |
 | Payments | **VietQR** image generation; mock bank webhook (Casso/SePay-style payload) |
-| Testing | SQL test scripts, pytest + Flask test client |
+| Testing | SQL test scripts, Python `unittest` + Flask test client |
 | Tools | MySQL Workbench, Git/GitHub |
 
 ## 👥 Team Members and Roles
