@@ -5,6 +5,7 @@ DROP TRIGGER IF EXISTS trg_campaign_period_history_before_update;
 DROP TRIGGER IF EXISTS trg_campaign_period_history_before_delete;
 DROP TRIGGER IF EXISTS trg_budget_revision_before_update;
 DROP TRIGGER IF EXISTS trg_budget_revision_before_delete;
+DROP TRIGGER IF EXISTS trg_audit_log_before_insert;
 DROP TRIGGER IF EXISTS trg_audit_log_before_update;
 DROP TRIGGER IF EXISTS trg_audit_log_before_delete;
 DROP TRIGGER IF EXISTS trg_flag_before_delete;
@@ -42,6 +43,17 @@ FOR EACH ROW
 BEGIN
     SIGNAL SQLSTATE '45000'
         SET MESSAGE_TEXT = 'budget_revision is append-only and cannot be deleted';
+END //
+
+-- audit_log is partitioned by YEAR(changed_at). Without this trigger MySQL picks the partition when an audit trigger
+-- first runs in a connection and keeps that choice, so a connection that writes in two different years fails with
+-- error 1748 (the seed replay, or a pooled web connection open over New Year). Assigning the partition column in a
+-- BEFORE INSERT trigger makes MySQL choose the partition for every row. The value itself does not change.
+CREATE TRIGGER trg_audit_log_before_insert
+BEFORE INSERT ON audit_log
+FOR EACH ROW
+BEGIN
+    SET NEW.changed_at = COALESCE(NEW.changed_at, NOW());
 END //
 
 CREATE TRIGGER trg_audit_log_before_update

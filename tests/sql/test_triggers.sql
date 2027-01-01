@@ -98,3 +98,13 @@ CALL t_assert('audit_log never leaks password_hash for user_account',
      WHERE table_name = 'user_account'
        AND (JSON_CONTAINS_PATH(COALESCE(new_data, JSON_OBJECT()), 'one', '$.password_hash')
             OR JSON_CONTAINS_PATH(COALESCE(new_data, JSON_OBJECT()), 'one', '$.password_salt'))) = 0);
+
+-- One connection that writes in two different years (error 1748 without trg_audit_log_before_insert).
+SET @log_before = (SELECT COALESCE(MAX(log_id), 0) FROM audit_log);
+SET SESSION timestamp = UNIX_TIMESTAMP('2026-12-31 23:59:00');
+UPDATE system_config SET config_value = '31' WHERE config_key = 'retention_max_pct';
+SET SESSION timestamp = UNIX_TIMESTAMP('2027-01-01 00:01:00');
+UPDATE system_config SET config_value = '30' WHERE config_key = 'retention_max_pct';
+SET SESSION timestamp = DEFAULT;
+CALL t_assert('audit_log accepts changes from one connection in two different years',
+    (SELECT COUNT(DISTINCT YEAR(changed_at)) FROM audit_log WHERE log_id > @log_before) = 2);
