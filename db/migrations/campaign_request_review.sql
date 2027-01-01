@@ -36,12 +36,15 @@ ALTER TABLE organization
 ALTER TABLE monitored_bank_account
     ADD CONSTRAINT chk_monitored_bank_account_rejection CHECK (verified_at IS NULL OR rejection_reason IS NULL);
 
--- 3. Procedures, views and audit triggers that use the new columns; the statement page's visibility view.
+-- 3. Procedures, views and audit triggers used by the current web app.
+SOURCE db/views/v_campaign_balance.sql;
 SOURCE db/views/v_campaign_visibility.sql;
 SOURCE db/views/v_web_management.sql;
+SOURCE db/procedures/sp_flex_lookup.sql;
 SOURCE db/procedures/sp_campaign_request.sql;
 SOURCE db/procedures/sp_web_management.sql;
 SOURCE db/triggers/trg_audit_log.sql;
+SOURCE db/triggers/trg_append_only.sql;       -- audit_log accepts changes across a year boundary (error 1748)
 
 -- Replacing stored procedures removes their per-routine grants.
 GRANT EXECUTE ON PROCEDURE donation_statement.sp_request_campaign TO 'r_user';
@@ -52,3 +55,4 @@ GRANT EXECUTE ON PROCEDURE donation_statement.sp_review_campaign_request TO 'r_a
 GRANT EXECUTE ON PROCEDURE donation_statement.sp_reject_verification TO 'r_admin';
 GRANT SELECT ON donation_statement.v_admin_proposals TO 'r_admin';
 GRANT SELECT ON donation_statement.v_campaign_visibility TO 'r_public';
+GRANT EXECUTE ON PROCEDURE donation_statement.sp_flex_lookup TO 'r_public';

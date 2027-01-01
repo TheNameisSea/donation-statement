@@ -1,14 +1,112 @@
-% Screenshots of the web application on the sample data (taken with headless Chrome, 1400 px wide).
-\newcommand{\shot}[2]{\begin{minipage}[t]{0.485\linewidth}\centering
-  \includegraphics[width=\linewidth]{#1}\par\vspace{1mm}{\footnotesize #2}\end{minipage}}
-\begin{figure}[p]\centering
-\shot{web-statement}{\textbf{Public statement} of campaign 1: received, spent, refunded, held; filters and CSV export (\code{v\_public\_statement}).}\hfill
-\shot{web-lookup}{\textbf{Flex checker}: name-prefix search, accent-insensitive (\code{sp\_flex\_lookup}).}\\[4mm]
-\shot{web-donate}{\textbf{Donor}: VietQR code with the unique reference \code{DN\ldots}; the bank notification confirms it (\code{sp\_create\_payment\_intent}).}\hfill
-\shot{web-trace}{\textbf{Donation trace}: campaign 8 $\rightarrow$ 9 $\rightarrow$ 10 and each campaign's project spending (recursive CTE).}\\[4mm]
-\shot{web-manage}{\textbf{Campaign manager}: edit, extend, cancel or close; projects with original and current budget, spent and remaining.}\hfill
-\shot{web-reports}{\textbf{Reports}: monthly in/out totals from the summary table, chart and table (\code{sp\_report\_totals}).}\\[4mm]
-\shot{web-auditor}{\textbf{Auditor}: open red flags with severity and details; resolve with a note; transactions and audit log tabs.}\hfill
-\shot{web-admin}{\textbf{Admin}: campaigns and bank-account verification; tabs for transactions, flags, log, KYC, organizations, users, thresholds and the bank simulator.}
-\caption{The web interface (Vietnamese) on the sample data, one view per role.}
-\end{figure}
+% Keep each screenshot with its caption and in the same section as its role.
+\begingroup
+\captionsetup{font=small,labelfont=bf,justification=raggedright,singlelinecheck=false,skip=4pt,hypcap=false}
+\newcommand{\webshot}[3][.485]{%
+  \begin{minipage}[t]{#1\linewidth}\vspace{0pt}
+    \centering
+    \includegraphics[width=\linewidth]{web-#2.png}
+    \captionof{figure}{#3}
+  \end{minipage}}
+\newcommand{\webrow}{\par\medskip}
+
+\begin{minipage}[t]{.70\linewidth}\vspace{0pt}
+  \textbf{Login.} Visitors can read statements without an account. Donating, managing and reviewing need a login.
+  The server calls \code{sp\_login}, which checks the salted password hash and the account status. The signed session
+  cookie identifies the user; the role and status are read again on every request, so a locked account loses access at once.
+\end{minipage}\hfill
+\webshot[.26]{login}{\textbf{Login page.}}
+
+\subsection{Administrator}
+Administrators verify people and bank accounts, review proposals and record decisions.
+An approved proposal can become a campaign draft once its owner is verified.
+
+\webshot{kyc-review}{\textbf{Identity verification.} The review queue distinguishes pending applications from earlier approvals and rejections. Each completed review has a decision date.}\hfill
+\webshot{admin}{\textbf{Campaign verification.} Campaign \#13 is a draft awaiting bank verification. Active campaigns show the verified account and the balance held.}
+\webrow
+\webshot[.37]{proposal-review}{\textbf{Proposal review.} The applicant requests VND 45 million for 1,500 books across three schools. The administrator can approve the request or give a reason for rejection.}\hfill
+\webshot[.60]{proposal-decision}{\textbf{Recorded decision.} Proposal \#1 shows the approval, reviewer and time of review. The VND 45 million shown here is the fundraising target. The audit log records this change in Figure~\ref{fig:proposal-log}.}
+
+\clearpage
+\subsection{Campaign manager}
+\webshot[.54]{manage}{\textbf{Campaign and projects.} The manager sees the collection period and disbursement deadline alongside each project's original budget, revised budget, spending and remaining funds.}\hfill
+\webshot[.43]{expense-evidence}{\textbf{Expense evidence.} An invoice and a photograph support the full VND 40 million spent on home repairs in transaction \#258.}
+\webrow
+\webshot[.43]{refund-allocation}{\textbf{Refund.} Transaction \#228 returns VND 5 million to the donor of \#197. The record includes the reason and a receipt.}\hfill
+\begin{minipage}[t]{.54\linewidth}\vspace{0pt}
+  \textbf{How the database checks an expense}\par
+  A withdrawal can cover several projects. Each allocation identifies a purpose and an amount.
+  The database limits their sum to the bank transaction amount.\par
+  The view \code{v\_outflow\_status} marks a withdrawal as fully explained when the allocations cover the entire amount
+  and at least one supporting document exists. Refunds also identify the original donation, so the statement can report them separately.
+\end{minipage}
+
+\subsection{Organization member}
+\begin{minipage}[t]{.48\linewidth}\vspace{0pt}
+  Võ Thị Mai manages the Ánh Dương fund and can edit its contact details and membership.
+  She also belongs to the fund managed by Hoàng Đức Long, where she can view the roster.\par
+  The database checks the manager role for the selected organization before allowing changes.
+\end{minipage}\hfill
+\webshot[.48]{organization-roles}{\textbf{Two memberships.} Only the fund Mai manages shows controls for changing roles and removing members.}
+
+\clearpage
+\subsection{Auditor}
+Auditors investigate alerts, reconcile transfers and inspect the history of changes.
+They can correct transaction links with a recorded reason while preserving the original bank amounts.
+
+\webshot{auditor}{\textbf{Open alerts.} Each warning gives a severity and the figures behind it. An auditor records a conclusion and a note when resolving or dismissing a flag.}\hfill
+\webshot{auditor-reconciliation}{\textbf{Incoming transfers.} The auditor can inspect the receiving side of a transfer and correct its link to the sending transaction.}
+\webrow
+\webshot[.58]{transaction-search}{\textbf{Outgoing transfers.} The administrator's view of the shared ledger shows four outgoing transfers. The last row matches the auditor's incoming entry \#73 above.}\hfill
+\webshot[.39]{transfer-pair}{\textbf{Matched pair.} Entry \#72 sends VND 306 million from campaign \#8 to \#9. Entry \#73 records the incoming side.}
+\webrow
+\hspace*{.08\linewidth}\webshot[.84]{audit-log}{\textbf{Proposal audit trail.} The lower row records the submission of proposal \#1. The upper row shows who changed its status from \code{PENDING} to \code{APPROVED}, when the change occurred and the values before and after review.\label{fig:proposal-log}}
+
+\clearpage
+\subsection{Administrator and auditor reports}
+Both roles can compare cash flows over time and examine how much money each campaign or owner holds.
+The summary table refreshes every ten minutes.
+
+\hspace*{.06\linewidth}\webshot[.88]{reports}{\textbf{Monthly cash flow.} The paired bars compare receipts with payments. The table gives exact amounts, net cash flow and donation counts for each period.}
+\webrow
+\hspace*{.06\linewidth}\webshot[.88]{running-balance}{\textbf{Balance after each transaction.} The line follows one campaign's balance over its full history. Each row shows the amount, direction and resulting balance, in transaction order.}
+\webrow
+\webshot{campaign-ranking}{\textbf{Campaign ranking.} Campaigns are ranked by total receipts. The balance column shows how much of the money received each campaign still holds.}\hfill
+\webshot{owner-retention}{\textbf{Owner retention.} The database divides the balance across an owner's campaigns by external donations. Transfers between campaigns do not inflate the donation total.}
+
+\clearpage
+\subsection{Donor}
+A payment request has a unique reference and an expiry time. A matching bank notification confirms the donation.
+The screenshots below show a pending request and a separate confirmed payment.
+
+\webshot{donate}{\textbf{Pending request.} VietQR encodes the campaign account, the requested amount and a reference. The countdown shows how long the reference is valid.}\hfill
+\webshot{donation-history}{\textbf{Personal history.} Donors can compare requested and confirmed amounts and check the status of each payment across campaigns.}
+\webrow
+\webshot{payment-receipt}{\textbf{Receipt.} The donor sees VND 500,000 confirmed under reference \code{DNB89A773B}, with the time and transaction number \#276.}\hfill
+\webshot{matched-donation}{\textbf{Ledger match.} Searching the administrator's ledger for that reference returns one incoming donation for the same amount and campaign.}
+
+\subsection{Administrator bank simulator}
+The simulator sends a signed notification to the same webhook used for bank events. The two responses below
+show what happens when the bank repeats the notification for the donor's payment.
+
+\webshot{bank-confirmation}{\textbf{First delivery.} The transfer description contains \code{DNB89A773B}. The webhook matches the payment request and returns \code{CREATED \#276}.}\hfill
+\webshot{duplicate-notification}{\textbf{Repeated delivery.} The same account and bank transaction ID return \code{DUPLICATE \#276}. The campaign balance increases only once.}
+
+\clearpage
+\subsection{Public visitor}
+Visitors can compare public statements, trace transfers and inspect changes to a campaign's budget or deadlines.
+The public donation list shows the display name and amount. Anonymous contributions use a generic label.
+
+\webshot{statement}{\textbf{Campaign statement.} The summary separates receipts, payments, refunds and the remaining balance. The filtered transactions can be exported as CSV.}\hfill
+\webshot{lookup}{\textbf{Donation lookup.} The prefix \code{nguyen van} finds contributions by Nguyễn Văn An. The search also accepts an exact payment reference.}
+\webrow
+\webshot[.57]{trace}{\textbf{Transfer trace.} A recursive query follows the path from campaign \#8 through \#9 to \#10. The project rows show spending at each step.}\hfill
+\begin{minipage}[t]{.39\linewidth}\vspace{0pt}
+  \textbf{Reading the transfer history}\par
+  A transfer reduces the sending campaign's balance and increases the receiving campaign's balance.
+  The recipient can spend the funds or transfer them again.\par
+  The trace connects these movements to project spending. The owner retention report counts the original external donation once across the owner's campaigns.
+\end{minipage}
+\webrow
+\webshot{budget-revision}{\textbf{Budget revision.} The children's book budget rose from VND 60 million to VND 75 million to serve two additional villages. The history identifies who recorded the change.}\hfill
+\webshot{campaign-history}{\textbf{Deadline extensions.} Four revisions triggered a warning. Each entry preserves the previous and new dates, the reason for the extension and the person responsible.}
+\endgroup

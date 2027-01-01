@@ -250,19 +250,23 @@ function plot(panel, rows, balance = false) {
 
 async function reportsPage(panel) {
   panel.innerHTML = `<form class="tools">${choose('period','Chu kỳ',[['DAILY','Ngày'],['MONTHLY','Tháng'],['YEARLY','Năm']],'MONTHLY')}
-    ${textField('year','Năm','number',new Date().getFullYear(),false)}
+    <label>Năm<input name="year" type="number" min="1" max="9999" placeholder="Tất cả các năm"></label>
     ${choose('campaign','Chiến dịch',[['','Tất cả'],...causes.map(item => [item.id,item.title])])}
     ${submit('Xem báo cáo')}</form><div id="report"></div>`
   const form = panel.querySelector('form')
   const output = panel.querySelector('#report')
-  form.elements.period.onchange = () => { form.elements.year.disabled = form.elements.period.value === 'YEARLY' }
+  form.elements.period.onchange = () => {
+    form.elements.year.disabled = form.elements.period.value === 'YEARLY'
+    form.elements.year.closest('label').hidden = form.elements.year.disabled
+  }
   let latest = 0
   async function refresh() {
     const request = ++latest
+    const filters = new URLSearchParams(new FormData(form))
     output.textContent = 'Đang tải báo cáo…'
     let data
     try {
-      data = await requestJson('/api/reports?' + new URLSearchParams(new FormData(form)))
+      data = await requestJson('/api/reports?' + filters)
     } catch (error) {
       if (request === latest) output.textContent = error.message
       return
@@ -271,8 +275,17 @@ async function reportsPage(panel) {
     output.innerHTML = '<h3><span class="incoming">Thu</span> và <span class="outgoing">chi</span> theo kỳ</h3><p>Tổng hợp mỗi 10 phút · VNĐ</p>'
     const rows = data.totals.filter(item => !item.is_total && !item.is_subtotal)
     for (const row of rows) row.period = row.period_key ? displayDate(row.period_key) : (row.mo ? row.mo+'/' : '')+row.yr
-    plot(output,rows)
-    gridTable(output,rows,{period:['Kỳ'],total_in:['Thu',money],total_out:['Chi',money],net_flow:['Chênh lệch',money],n_donations:['Lượt ủng hộ']},null,[],false)
+    if (rows.length) {
+      plot(output,rows)
+      gridTable(output,rows,{period:['Kỳ'],total_in:['Thu',money],total_out:['Chi',money],net_flow:['Chênh lệch',money],n_donations:['Lượt ủng hộ']},null,[],false)
+    } else {
+      const message = document.createElement('p')
+      const year = filters.get('year')
+      message.textContent = year
+        ? `Không có giao dịch phù hợp trong năm ${year}. Xóa năm và chọn “Xem báo cáo” để xem tất cả các năm.`
+        : 'Không có giao dịch phù hợp với bộ lọc đã chọn.'
+      output.append(message)
+    }
     if (data.balances.length) {
       output.insertAdjacentHTML('beforeend','<h3>Số dư sau mỗi giao dịch · toàn kỳ</h3>')
       plot(output,data.balances,true)

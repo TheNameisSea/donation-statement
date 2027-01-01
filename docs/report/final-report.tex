@@ -10,6 +10,11 @@
 \usepackage{graphicx,booktabs,longtable,array,tabularx,xcolor,enumitem,fancyhdr,pdflscape,caption,fvextra,multicol}
 \usepackage[hidelinks]{hyperref}
 \usepackage{xurl}
+% fancyvrb 5 uses these tagging sockets even with the older MiKTeX 2025 kernel.
+\ifdefined\NewTaggingSocket
+  \IfSocketExistsF{tagsupport/struct/begin}{\NewTaggingSocket{struct/begin}{1}}
+  \IfSocketExistsF{tagsupport/struct/end}{\NewTaggingSocket{struct/end}{0}}
+\fi
 \hypersetup{pdftitle={Donation Statement - Final Report},pdfauthor={Do Chi Hai, Pham Duy Phat, Nguyen Vu Nhat Minh}}
 \graphicspath{{figures/}{../design/}}
 
@@ -222,7 +227,7 @@ SELECT DISTINCT mba.campaign_id, c.title, f.depth, f.path FROM flow f ...;
 \textbf{Other analytics:} daily/monthly/yearly totals \code{GROUP BY \ldots{} WITH ROLLUP} from the summary table
 (\code{sp\_report\_totals}); campaign and owner rankings with \code{RANK}, \code{DENSE\_RANK} and
 \code{ROW\_NUMBER} (\code{sp\_rankings}); budget vs.\ actual per project (\code{v\_budget\_vs\_actual}); retention
-per owner, ignoring transfers between the owner's own campaigns (\code{v\_owner\_retention}).
+per owner, excluding internal transfers from donations (\code{v\_owner\_retention}).
 
 \subsection{Red flags}
 \begin{center}\small
@@ -342,10 +347,12 @@ code, needs at least 2 characters and returns at most 50 matches. Every plan and
 the benchmark is reproducible with \code{db/perf/run\_all.sh} (\code{docs/design/performance.md}).
 
 % ───────────────────────────── 7 ─────────────────────────────
+\clearpage
 \section{Web application}
 
-The interface is in Vietnamese and runs at \url{http://127.0.0.1:5000/} after \code{python -m web.demo}. Every request
-connects as the MySQL user of the visitor's role; every write calls a stored procedure.
+The Vietnamese web application uses Flask to read MySQL views and call stored procedures.
+The screenshots use sample data. Each account has a system role, while its authority to manage a
+particular organization depends on its membership in that organization.
 
 \begin{center}\small
 \begin{tabularx}{\linewidth}{@{}L{25mm}Y@{}}\toprule
@@ -361,6 +368,7 @@ Transparency & flex checker, public campaign history (extensions, budget changes
 \input{web-figures}
 
 % ───────────────────────────── 8 ─────────────────────────────
+\clearpage
 \section{Testing}
 
 All suites run on a fresh build of the schema and sample data (commands in \code{README.md}).
@@ -404,6 +412,7 @@ Summary: 15 passed, 0 failed
 \end{Verbatim}
 
 % ───────────────────────────── 9 ─────────────────────────────
+\clearpage
 \section{Team, process and documentation}
 
 \begin{center}\small
