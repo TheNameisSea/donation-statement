@@ -39,7 +39,7 @@ Pham Duy Phat & DB Logic \& Security & phamduyphat\\
 Nguyen Vu Nhat Minh & Web \& Integration & garan1610\\\bottomrule
 \end{tabular}\par\vspace{12mm}
 \url{https://github.com/TheNameisSea/donation-statement}\par\vspace{4mm}
-{\small Version 2027-01-01 (commit 277d94f)\par}
+{\small Version 2027-01-01 (commit f3ef824)\par}
 \vfill
 {\small Generated from the repository by \texttt{docs/design/build\_design\_doc.py --tex}\par}
 \end{titlepage}
@@ -781,7 +781,7 @@ Design choices:
 \item \textbf{Bulk data for performance (A6), not in the build.} About 1,000,000 transactions over 3 years with a realistic skew, generated with a fixed seed into CSV files and loaded with \texttt{LOAD DATA LOCAL INFILE}. That is about 100$\times$ faster than procedure calls; the bulk data is consistent by construction and is kept out of \texttt{build.\allowbreak{}sql} so the normal build stays fast.
 \end{itemize}
 
-Tests: \texttt{tests/\allowbreak{}sql/\allowbreak{}run\_\allowbreak{}all.\allowbreak{}sql} (347 cases after a fresh build), \texttt{tests/\allowbreak{}security/\allowbreak{}test\_\allowbreak{}privileges.\allowbreak{}py} (30 grant checks), \texttt{tests/\allowbreak{}security/\allowbreak{}test\_\allowbreak{}sqli.\allowbreak{}py} (15 SQL injection checks: 5 static, 10 live), \texttt{tests/\allowbreak{}perf/\allowbreak{}test\_\allowbreak{}flex\_\allowbreak{}lookup.\allowbreak{}py} (8), \texttt{tests/\allowbreak{}test\_\allowbreak{}web\_\allowbreak{}*.\allowbreak{}py} (12 web unit tests) and \texttt{tests/\allowbreak{}web/\allowbreak{}} (7 end-to-end tests on a temporary MySQL server).
+Tests: \texttt{tests/\allowbreak{}sql/\allowbreak{}run\_\allowbreak{}all.\allowbreak{}sql} (348 cases after a fresh build), \texttt{tests/\allowbreak{}security/\allowbreak{}test\_\allowbreak{}privileges.\allowbreak{}py} (30 grant checks), \texttt{tests/\allowbreak{}security/\allowbreak{}test\_\allowbreak{}sqli.\allowbreak{}py} (15 SQL injection checks: 5 static, 10 live), \texttt{tests/\allowbreak{}perf/\allowbreak{}test\_\allowbreak{}flex\_\allowbreak{}lookup.\allowbreak{}py} (8), \texttt{tests/\allowbreak{}test\_\allowbreak{}web\_\allowbreak{}*.\allowbreak{}py} (12 web unit tests) and \texttt{tests/\allowbreak{}web/\allowbreak{}} (7 end-to-end tests on a temporary MySQL server).
 
 \clearpage
 \section*{6. Web application}\addcontentsline{toc}{section}{6. Web application}
@@ -854,10 +854,10 @@ D-035 & Statuses that can be derived are not stored & Accepted \\
 D-036 & Flags can target an owner as well as a campaign & Accepted \\
 D-037 & Person and user account are separate 1:1 tables & Accepted \\
 D-038 & Closing rules & Accepted \\
-D-039 & Concurrency control with a per-campaign money lock & Proposed \\
-D-040 & Campaign proposals from users who are not yet verified & Proposed \\
-D-041 & The bank webhook is authenticated with an HMAC signature & Proposed \\
-D-042 & Admins review campaign proposals and may delete draft campaigns & Proposed \\
+D-039 & Concurrency control with a per-campaign money lock & Accepted \\
+D-040 & Campaign proposals from users who are not yet verified & Accepted \\
+D-041 & The bank webhook is authenticated with an HMAC signature & Accepted \\
+D-042 & Admins review campaign proposals and may delete draft campaigns & Accepted \\
 \bottomrule
 \end{longtable}
 }
@@ -930,8 +930,8 @@ The Gantt chart maps every task to the five activities of the course brief. Stat
 \midrule
 \endhead
 1. Conceptual \& logical design & requirements, ERD, 3NF, keys and indexes, DDL (this document) & Dec 13–25 & done \\
-2. Physical implementation & schema deployed by \texttt{db/\allowbreak{}build.\allowbreak{}sql}, sample data, 53 procedures, 12 functions, 56 triggers, 22 views, 2 events, indexes and partitioning & Dec 17–31 & done \\
-3. Verification \& validation & 347 SQL tests, 30 privilege checks, two-session concurrency demos, 12 web unit and 7 end-to-end tests & Dec 17–31 & done \\
+2. Physical implementation & schema deployed by \texttt{db/\allowbreak{}build.\allowbreak{}sql}, sample data, 53 procedures, 12 functions, 57 triggers, 22 views, 2 events, indexes and partitioning & Dec 17–31 & done \\
+3. Verification \& validation & 348 SQL tests, 30 privilege checks, two-session concurrency demos, 12 web unit and 7 end-to-end tests & Dec 17–31 & done \\
 4. Performance testing & 1M generated transactions, \texttt{EXPLAIN ANALYZE} before/after, partition pruning, write cost (A6, S2) & Dec 24–31 & done \\
 5. Final presentation & peer feedback applied (Dec 18–24), report and slides (Jan 1), 10–15 min live demo (Jan 11 / Jan 15) & Dec 18 – Jan 15 & report and slides done; presentation Jan 11 / 15 \\
 \bottomrule

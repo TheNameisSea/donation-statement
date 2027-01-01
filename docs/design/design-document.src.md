@@ -386,7 +386,7 @@ Design choices:
   faster than procedure calls; the bulk data is consistent by construction and is kept out of `build.sql` so the
   normal build stays fast.
 
-Tests: `tests/sql/run_all.sql` (347 cases after a fresh build), `tests/security/test_privileges.py` (30 grant
+Tests: `tests/sql/run_all.sql` (348 cases after a fresh build), `tests/security/test_privileges.py` (30 grant
 checks), `tests/security/test_sqli.py` (15 SQL injection checks: 5 static, 10 live), `tests/perf/test_flex_lookup.py` (8), `tests/test_web_*.py` (12 web unit tests) and `tests/web/` (7
 end-to-end tests on a temporary MySQL server).
 
@@ -438,8 +438,8 @@ The Gantt chart maps every task to the five activities of the course brief. Stat
 | Activity (course brief §8) | Our deliverables | Dates | Status |
 |---|---|---|---|
 | 1. Conceptual & logical design | requirements, ERD, 3NF, keys and indexes, DDL (this document) | Dec 13–25 | done |
-| 2. Physical implementation | schema deployed by `db/build.sql`, sample data, 53 procedures, 12 functions, 56 triggers, 22 views, 2 events, indexes and partitioning | Dec 17–31 | done |
-| 3. Verification & validation | 347 SQL tests, 30 privilege checks, two-session concurrency demos, 12 web unit and 7 end-to-end tests | Dec 17–31 | done |
+| 2. Physical implementation | schema deployed by `db/build.sql`, sample data, 53 procedures, 12 functions, 57 triggers, 22 views, 2 events, indexes and partitioning | Dec 17–31 | done |
+| 3. Verification & validation | 348 SQL tests, 30 privilege checks, two-session concurrency demos, 12 web unit and 7 end-to-end tests | Dec 17–31 | done |
 | 4. Performance testing | 1M generated transactions, `EXPLAIN ANALYZE` before/after, partition pruning, write cost (A6, S2) | Dec 24–31 | done |
 | 5. Final presentation | peer feedback applied (Dec 18–24), report and slides (Jan 1), 10–15 min live demo (Jan 11 / Jan 15) | Dec 18 – Jan 15 | report and slides done; presentation Jan 11 / 15 |
 

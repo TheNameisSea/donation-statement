@@ -238,7 +238,7 @@ Then follow the [demo walkthrough](docs/demo-script.md). The web interface is in
 
 | What | Command | Expected |
 |---|---|---|
-| SQL tests (constraints, seed, flags, performance, procedures, triggers, views, admin review) | `mysql -u root -p donation_statement < tests/sql/run_all.sql` (PowerShell: `-e "source tests/sql/run_all.sql"`) | 347 PASS, 0 FAIL |
+| SQL tests (constraints, seed, flags, performance, procedures, triggers, views, admin review) | `mysql -u root -p donation_statement < tests/sql/run_all.sql` (PowerShell: `-e "source tests/sql/run_all.sql"`) | 348 PASS, 0 FAIL |
 | Privileges of each MySQL user | `python tests/security/test_privileges.py` | 30 passed |
 | SQL injection: static scan of `db/` and `web/`, then injection inputs against the live database | `python tests/security/test_sqli.py` | 15 passed (5 static only without DB settings) |
 | Flex-checker procedure as `web_public` | `python tests/perf/test_flex_lookup.py` | 8 passed |

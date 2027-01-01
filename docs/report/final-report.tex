@@ -62,10 +62,10 @@ Donation Statement turns unverifiable charity claims into checkable data. Every 
 reference in a VietQR code and are confirmed by the bank's own notification. Every transaction enters an
 append-only public ledger, every outflow must be explained with allocations and evidence, and eight red-flag rules
 run every hour. The database is MySQL 8: 20 tables in 3NF/BCNF, 52 CHECK constraints, 38 foreign keys, 53 stored
-procedures, 56 triggers, 22 views and 2 scheduled events, with least-privilege MySQL roles, AES encryption of
+procedures, 57 triggers, 22 views and 2 scheduled events, with least-privilege MySQL roles, AES encryption of
 personal data, explicit concurrency control and performance evidence on 1,015,221 transactions. A Flask web
 application in Vietnamese serves the public, donors, campaign managers, auditors and administrators, and writes
-only through stored procedures. 347 SQL tests, 30 privilege checks, 15 SQL injection checks and 19 web tests pass on a fresh build.
+only through stored procedures. 348 SQL tests, 30 privilege checks, 15 SQL injection checks and 19 web tests pass on a fresh build.
 
 \begin{center}\small
 \begin{tabular}{@{}lll@{}}\toprule
@@ -161,7 +161,7 @@ Tables & 20 + 1 & core schema, plus the reporting summary \code{report\_daily\_c
 Named constraints & 52 CHECK, 38 FK, 16 UNIQUE & every constraint has a name used in error messages and tests\\
 Stored procedures & 53 & \code{sp\_ingest\_bank\_event}, \code{sp\_allocate\_outflow}, \code{sp\_detect\_flags}, \code{sp\_flex\_lookup}\\
 Functions & 12 & \code{fn\_encrypt}/\code{fn\_decrypt}, \code{fn\_is\_authorized}, \code{fn\_can\_manage\_campaign}\\
-Triggers & 56 & append-only history, immutable bank facts, allocation limits, status order, audit\\
+Triggers & 57 & append-only history, immutable bank facts, allocation limits, status order, audit\\
 Views & 22 & \code{v\_public\_statement}, \code{v\_campaign\_balance}, \code{v\_owner\_retention}, \code{v\_budget\_vs\_actual}\\
 Events & 2 & \code{ev\_detect\_flags} (hourly), \code{ev\_refresh\_reports} (every 10 minutes)\\
 Secondary indexes / partitioned tables & 5 / 2 & covering statement index; \code{audit\_log} and the summary table by year\\\bottomrule
@@ -374,7 +374,7 @@ All suites run on a fresh build of the schema and sample data (commands in \code
 \code{test\_procedures.sql}, \code{test\_triggers.sql} & & workflow rules and error messages; immutability and append-only\\
 \code{test\_views\_analytics.sql}, \code{test\_performance.sql} & & view values against base tables; tuned objects keep their meaning\\
 \code{test\_web\_management.sql} & 29 & proposal review, reviewer tracking, rejection CHECKs, visibility view\\
-\textbf{All SQL suites} (\code{run\_all.sql}) & \textbf{347} & \textbf{347 PASS, 0 FAIL}\\\midrule
+\textbf{All SQL suites} (\code{run\_all.sql}) & \textbf{348} & \textbf{348 PASS, 0 FAIL}\\\midrule
 \code{tests/security/test\_privileges.py} & 30 & each MySQL user can do exactly what its role allows: 30/30\\
 \code{tests/security/test\_sqli.py} & 15 & no dynamic SQL in procedures, no SQL built from strings in the web code, injection inputs rejected or matched literally: 15/15\\
 \code{tests/perf/test\_flex\_lookup.py} & 8 & flex checker as \code{web\_public}: prefix, ref code, anonymity, wildcards: 8/8\\
