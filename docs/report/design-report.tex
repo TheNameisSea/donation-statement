@@ -39,7 +39,7 @@ Pham Duy Phat & DB Logic \& Security & phamduyphat\\
 Nguyen Vu Nhat Minh & Web \& Integration & garan1610\\\bottomrule
 \end{tabular}\par\vspace{12mm}
 \url{https://github.com/TheNameisSea/donation-statement}\par\vspace{4mm}
-{\small Version 2027-01-01 (commit f3ef824)\par}
+{\small Version 2027-01-01 (commit feac20d)\par}
 \vfill
 {\small Generated from the repository by \texttt{docs/design/build\_design\_doc.py --tex}\par}
 \end{titlepage}
@@ -567,10 +567,10 @@ Implemented in the repository (\texttt{db/\allowbreak{}}) and rebuilt by \texttt
 \textbf{Kind} & \textbf{Count} & \textbf{Objects (owner)} & \textbf{Rules covered} \\
 \midrule
 \endhead
-Stored procedures & 44 & accounts (\texttt{sp\_\allowbreak{}register\_\allowbreak{}user}, \texttt{sp\_\allowbreak{}login}, ...), KYC (\texttt{sp\_\allowbreak{}submit\_\allowbreak{}kyc}, \texttt{sp\_\allowbreak{}review\_\allowbreak{}kyc}, \texttt{sp\_\allowbreak{}revoke\_\allowbreak{}kyc}), organizations, campaigns (\texttt{sp\_\allowbreak{}create\_\allowbreak{}campaign} with its account in one transaction, \texttt{sp\_\allowbreak{}activate\_\allowbreak{}campaign}, \texttt{sp\_\allowbreak{}extend\_\allowbreak{}period}, \texttt{sp\_\allowbreak{}close\_\allowbreak{}campaign}, ...), projects (\texttt{sp\_\allowbreak{}revise\_\allowbreak{}budget}, ...), money (\texttt{sp\_\allowbreak{}create\_\allowbreak{}payment\_\allowbreak{}intent}, \texttt{sp\_\allowbreak{}ingest\_\allowbreak{}bank\_\allowbreak{}event}, \texttt{sp\_\allowbreak{}allocate\_\allowbreak{}outflow}, \texttt{sp\_\allowbreak{}add\_\allowbreak{}evidence}, \texttt{sp\_\allowbreak{}correct\_\allowbreak{}transaction}), reports (\texttt{sp\_\allowbreak{}report\_\allowbreak{}totals}, \texttt{sp\_\allowbreak{}rankings}, \texttt{sp\_\allowbreak{}trace\_\allowbreak{}donation}, ...), red flags (\texttt{sp\_\allowbreak{}detect\_\allowbreak{}flags}, \texttt{sp\_\allowbreak{}resolve\_\allowbreak{}flag}) (B1, B4, A5) & workflow rules BR-05..BR-21, BR-35..BR-39 \\
+Stored procedures & 49 & accounts (\texttt{sp\_\allowbreak{}register\_\allowbreak{}user}, \texttt{sp\_\allowbreak{}login}, ...), KYC (\texttt{sp\_\allowbreak{}submit\_\allowbreak{}kyc}, \texttt{sp\_\allowbreak{}review\_\allowbreak{}kyc}, \texttt{sp\_\allowbreak{}revoke\_\allowbreak{}kyc}), organizations, campaigns (\texttt{sp\_\allowbreak{}create\_\allowbreak{}campaign} with its account in one transaction, \texttt{sp\_\allowbreak{}activate\_\allowbreak{}campaign}, \texttt{sp\_\allowbreak{}extend\_\allowbreak{}period}, \texttt{sp\_\allowbreak{}close\_\allowbreak{}campaign}, ...), projects (\texttt{sp\_\allowbreak{}revise\_\allowbreak{}budget}, ...), money (\texttt{sp\_\allowbreak{}create\_\allowbreak{}payment\_\allowbreak{}intent}, \texttt{sp\_\allowbreak{}ingest\_\allowbreak{}bank\_\allowbreak{}event}, \texttt{sp\_\allowbreak{}allocate\_\allowbreak{}outflow}, \texttt{sp\_\allowbreak{}add\_\allowbreak{}evidence}, \texttt{sp\_\allowbreak{}correct\_\allowbreak{}transaction}), reports (\texttt{sp\_\allowbreak{}report\_\allowbreak{}totals}, \texttt{sp\_\allowbreak{}rankings}, \texttt{sp\_\allowbreak{}trace\_\allowbreak{}donation}, ...), red flags (\texttt{sp\_\allowbreak{}detect\_\allowbreak{}flags}, \texttt{sp\_\allowbreak{}resolve\_\allowbreak{}flag}) (B1, B4, A5) & workflow rules BR-05..BR-21, BR-35..BR-39 \\
 Functions & 12 & encryption and keyed hash (\texttt{fn\_\allowbreak{}encrypt}, \texttt{fn\_\allowbreak{}decrypt}, \texttt{fn\_\allowbreak{}hash\_\allowbreak{}id}), access checks (\texttt{fn\_\allowbreak{}is\_\allowbreak{}authorized}, \texttt{fn\_\allowbreak{}can\_\allowbreak{}manage\_\allowbreak{}campaign}, ...), configuration (\texttt{fn\_\allowbreak{}config\_\allowbreak{}int}, \texttt{fn\_\allowbreak{}config\_\allowbreak{}decimal}) (B1) & D-027, D-029 \\
-Triggers & 53 & immutable bank facts, append-only history, allocation/refund caps, evidence only on outflows, forward-only status, audit log on every mutable table (B2) & BR-12, BR-24, BR-29..BR-34, BR-43 \\
-Views & 11 & see \S{}5.3 (B4) & BR-30, BR-40 \\
+Triggers & 57 & immutable bank facts, append-only history, allocation/refund caps, evidence only on outflows, forward-only status, audit log on every mutable table (B2) & BR-12, BR-24, BR-29..BR-34, BR-43 \\
+Views & 22 & see \S{}5.3 (B4) & BR-30, BR-40 \\
 Events & 2 & \texttt{ev\_\allowbreak{}refresh\_\allowbreak{}reports} (summary table, every 10 min), \texttt{ev\_\allowbreak{}detect\_\allowbreak{}flags} (red flags, hourly) & BR-37, BR-39 \\
 Analytics &  & daily/monthly/yearly totals (\texttt{GROUP BY .\allowbreak{}.\allowbreak{}.\allowbreak{} WITH ROLLUP}), running balance (\texttt{SUM(\allowbreak{}) OVER}), month-over-month (\texttt{LAG}), rankings (\texttt{RANK}, \texttt{DENSE\_\allowbreak{}RANK}), donation trace (recursive CTE) (B4) & course \S{}5 \\
 \bottomrule
@@ -582,7 +582,7 @@ Analytics &  & daily/monthly/yearly totals (\texttt{GROUP BY .\allowbreak{}.\all
 \textbf{Views.} Pages read views, so a reader gets exactly the columns that are safe to show; no public view exposes an encrypted field. The aggregate views sum each child table in its own derived table before joining, so a campaign's totals are never multiplied by the join. Definitions: Appendix A.5.
 
 {\footnotesize
-\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.150\linewidth}>{\raggedright\arraybackslash}p{0.744\linewidth}>{\raggedright\arraybackslash}p{0.070\linewidth}@{}}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.159\linewidth}>{\raggedright\arraybackslash}p{0.735\linewidth}>{\raggedright\arraybackslash}p{0.070\linewidth}@{}}
 \toprule
 \textbf{View} & \textbf{Purpose} & \textbf{Read by} \\
 \midrule
@@ -598,6 +598,11 @@ Analytics &  & daily/monthly/yearly totals (\texttt{GROUP BY .\allowbreak{}.\all
 \texttt{v\_\allowbreak{}flags\_\allowbreak{}open\_\allowbreak{}public} & open flags without internal detail & everyone \\
 \texttt{v\_\allowbreak{}flags\_\allowbreak{}open} & open flags with full details & auditor, admin, analyst \\
 \texttt{v\_\allowbreak{}audit\_\allowbreak{}log} & audit log with the actor's name & auditor, admin, analyst \\
+\texttt{v\_\allowbreak{}campaign\_\allowbreak{}visibility} & campaign status and whether its account is verified (access check of the statement page) & everyone \\
+\texttt{v\_\allowbreak{}public\_\allowbreak{}allocations}, \texttt{v\_\allowbreak{}public\_\allowbreak{}evidence} & how each outgoing payment was explained, and its documents & everyone \\
+\texttt{v\_\allowbreak{}banks} & bank codes and names for forms & logged-in users, admin \\
+\texttt{v\_\allowbreak{}pending\_\allowbreak{}intents} & unpaid, unexpired payment intents for the bank simulator & admin \\
+\texttt{v\_\allowbreak{}admin\_\allowbreak{}users}, \texttt{v\_\allowbreak{}admin\_\allowbreak{}kyc}, \texttt{v\_\allowbreak{}admin\_\allowbreak{}proposals}, \texttt{v\_\allowbreak{}admin\_\allowbreak{}organizations}, \texttt{v\_\allowbreak{}admin\_\allowbreak{}accounts}, \texttt{v\_\allowbreak{}admin\_\allowbreak{}config} & the lists on the administration pages & admin \\
 \bottomrule
 \end{longtable}
 }
@@ -623,13 +628,13 @@ The performance task (A6, \S{}5.7) measured these with \texttt{EXPLAIN ANALYZE} 
 \textbf{Partitioning (D-012).} InnoDB does not allow foreign keys on partitioned tables, and the partition column must be part of every unique key. So the core tables, which are joined by foreign keys, are not partitioned. Two tables qualify:
 
 \begin{itemize}[leftmargin=*,itemsep=1pt,topsep=2pt]
-\item \texttt{audit\_\allowbreak{}log} is partitioned \texttt{RANGE (\allowbreak{}YEAR(\allowbreak{}changed\_\allowbreak{}at))} (p2025, p2026, p2027, pmax), with the primary key \texttt{(\allowbreak{}log\_\allowbreak{}id,\allowbreak{} changed\_\allowbreak{}at)}. It only grows, is read by time range and has no foreign keys. A query for one year reads one partition (partition pruning), and an old year can be archived with \texttt{ALTER TABLE .\allowbreak{}.\allowbreak{}.\allowbreak{} DROP PARTITION}.
-\item \texttt{report\_\allowbreak{}daily\_\allowbreak{}campaign} (Appendix A.4) has no foreign keys on purpose, so A6 can partition it the same way.
+\item \texttt{audit\_\allowbreak{}log} is partitioned \texttt{RANGE (\allowbreak{}YEAR(\allowbreak{}changed\_\allowbreak{}at))} (p2024, p2025, p2026, p2027, pmax), with the primary key \texttt{(\allowbreak{}log\_\allowbreak{}id,\allowbreak{} changed\_\allowbreak{}at)}. It only grows, is read by time range and has no foreign keys. A query for one year reads one partition (partition pruning), and an old year can be archived with \texttt{ALTER TABLE .\allowbreak{}.\allowbreak{}.\allowbreak{} DROP PARTITION}.
+\item \texttt{report\_\allowbreak{}daily\_\allowbreak{}campaign} (Appendix A.4) has no foreign keys on purpose and is partitioned by \texttt{YEAR(\allowbreak{}day)} in the same way.
 \end{itemize}
 
 \subsection*{5.4 Concurrency control (D-039)}\addcontentsline{toc}{subsection}{5.4 Concurrency control (D-039)}
 
-The bank webhook, several managers of one campaign, admins, auditors and scheduled events write at the same time. \texttt{docs/\allowbreak{}design/\allowbreak{}concurrency.\allowbreak{}md} lists \textbf{17 situations} where concurrent requests could break a rule, each with its control. InnoDB runs at REPEATABLE READ; readers use snapshot reads and never block the webhook. Writers follow six rules:
+The bank webhook, several managers of one campaign, admins, auditors and scheduled events write at the same time. \texttt{docs/\allowbreak{}design/\allowbreak{}concurrency.\allowbreak{}md} lists \textbf{20 situations} where concurrent requests could break a rule, each with its control. InnoDB runs at REPEATABLE READ; readers use snapshot reads and never block the webhook. Writers follow six rules:
 
 {\footnotesize
 \begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.068\linewidth}>{\raggedright\arraybackslash}p{0.908\linewidth}@{}}
@@ -650,7 +655,7 @@ L6 & The cap triggers lock the parent row too, so the rule holds even if a write
 Situations with explicit locks or constraints:
 
 {\footnotesize
-\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.068\linewidth}>{\raggedright\arraybackslash}p{0.422\linewidth}>{\raggedright\arraybackslash}p{0.474\linewidth}@{}}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.068\linewidth}>{\raggedright\arraybackslash}p{0.383\linewidth}>{\raggedright\arraybackslash}p{0.513\linewidth}@{}}
 \toprule
 \textbf{\#} & \textbf{Situation} & \textbf{Control} \\
 \midrule
@@ -672,6 +677,9 @@ C-14 & Two pending KYC submissions & \texttt{UNIQUE (\allowbreak{}pending\_\allo
 C-15 & Two sign-ups with one email & \texttt{UNIQUE (\allowbreak{}email)} \\
 C-16 & Flag detection overlaps itself & \texttt{GET\_\allowbreak{}LOCK} + \texttt{UNIQUE (\allowbreak{}open\_\allowbreak{}key)} \\
 C-17 & Report refresh overlaps itself & \texttt{GET\_\allowbreak{}LOCK} \\
+C-18 & Two admins decide the same campaign proposal & guarded \texttt{UPDATE .\allowbreak{}.\allowbreak{}.\allowbreak{} WHERE status =\allowbreak{} 'PENDING'}, one row must change \\
+C-19 & The same proposal submitted twice & \texttt{UNIQUE (\allowbreak{}user\_\allowbreak{}id,\allowbreak{} pending\_\allowbreak{}title)} on a generated column \\
+C-20 & One admin rejects an organization or account while another verifies it & verify locks the row and re-checks; CHECK forbids a verified row with a rejection reason \\
 \bottomrule
 \end{longtable}
 }
@@ -930,7 +938,7 @@ The Gantt chart maps every task to the five activities of the course brief. Stat
 \midrule
 \endhead
 1. Conceptual \& logical design & requirements, ERD, 3NF, keys and indexes, DDL (this document) & Dec 13–25 & done \\
-2. Physical implementation & schema deployed by \texttt{db/\allowbreak{}build.\allowbreak{}sql}, sample data, 53 procedures, 12 functions, 57 triggers, 22 views, 2 events, indexes and partitioning & Dec 17–31 & done \\
+2. Physical implementation & schema deployed by \texttt{db/\allowbreak{}build.\allowbreak{}sql}, sample data, 49 procedures, 12 functions, 57 triggers, 22 views, 2 events, indexes and partitioning & Dec 17–31 & done \\
 3. Verification \& validation & 348 SQL tests, 30 privilege checks, two-session concurrency demos, 12 web unit and 7 end-to-end tests & Dec 17–31 & done \\
 4. Performance testing & 1M generated transactions, \texttt{EXPLAIN ANALYZE} before/after, partition pruning, write cost (A6, S2) & Dec 24–31 & done \\
 5. Final presentation & peer feedback applied (Dec 18–24), report and slides (Jan 1), 10–15 min live demo (Jan 11 / Jan 15) & Dec 18 – Jan 15 & report and slides done; presentation Jan 11 / 15 \\

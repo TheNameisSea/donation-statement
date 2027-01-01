@@ -61,7 +61,7 @@ Donation Statement turns unverifiable charity claims into checkable data. Every 
 \emph{dedicated} bank account that the platform monitors read-only; it never holds money. Donations carry a unique
 reference in a VietQR code and are confirmed by the bank's own notification. Every transaction enters an
 append-only public ledger, every outflow must be explained with allocations and evidence, and eight red-flag rules
-run every hour. The database is MySQL 8: 20 tables in 3NF/BCNF, 52 CHECK constraints, 38 foreign keys, 53 stored
+run every hour. The database is MySQL 8: 20 tables in 3NF/BCNF, 52 CHECK constraints, 38 foreign keys, 49 stored
 procedures, 57 triggers, 22 views and 2 scheduled events, with least-privilege MySQL roles, AES encryption of
 personal data, explicit concurrency control and performance evidence on 1,015,221 transactions. A Flask web
 application in Vietnamese serves the public, donors, campaign managers, auditors and administrators, and writes
@@ -159,7 +159,7 @@ not copied. The per-table proof is Appendix B of the design document.
 \textbf{Object} & \textbf{Count} & \textbf{Examples}\\\midrule
 Tables & 20 + 1 & core schema, plus the reporting summary \code{report\_daily\_campaign}\\
 Named constraints & 52 CHECK, 38 FK, 16 UNIQUE & every constraint has a name used in error messages and tests\\
-Stored procedures & 53 & \code{sp\_ingest\_bank\_event}, \code{sp\_allocate\_outflow}, \code{sp\_detect\_flags}, \code{sp\_flex\_lookup}\\
+Stored procedures & 49 & \code{sp\_ingest\_bank\_event}, \code{sp\_allocate\_outflow}, \code{sp\_detect\_flags}, \code{sp\_flex\_lookup}\\
 Functions & 12 & \code{fn\_encrypt}/\code{fn\_decrypt}, \code{fn\_is\_authorized}, \code{fn\_can\_manage\_campaign}\\
 Triggers & 57 & append-only history, immutable bank facts, allocation limits, status order, audit\\
 Views & 22 & \code{v\_public\_statement}, \code{v\_campaign\_balance}, \code{v\_owner\_retention}, \code{v\_budget\_vs\_actual}\\

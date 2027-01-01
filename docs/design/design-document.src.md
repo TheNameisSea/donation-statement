@@ -199,10 +199,10 @@ write is a stored procedure, every read a view or a read procedure (D-026).
 
 | Kind | Count | Objects (owner) | Rules covered |
 |---|---|---|---|
-| Stored procedures | 44 | accounts (`sp_register_user`, `sp_login`, ...), KYC (`sp_submit_kyc`, `sp_review_kyc`, `sp_revoke_kyc`), organizations, campaigns (`sp_create_campaign` with its account in one transaction, `sp_activate_campaign`, `sp_extend_period`, `sp_close_campaign`, ...), projects (`sp_revise_budget`, ...), money (`sp_create_payment_intent`, `sp_ingest_bank_event`, `sp_allocate_outflow`, `sp_add_evidence`, `sp_correct_transaction`), reports (`sp_report_totals`, `sp_rankings`, `sp_trace_donation`, ...), red flags (`sp_detect_flags`, `sp_resolve_flag`) (B1, B4, A5) | workflow rules BR-05..BR-21, BR-35..BR-39 |
+| Stored procedures | 49 | accounts (`sp_register_user`, `sp_login`, ...), KYC (`sp_submit_kyc`, `sp_review_kyc`, `sp_revoke_kyc`), organizations, campaigns (`sp_create_campaign` with its account in one transaction, `sp_activate_campaign`, `sp_extend_period`, `sp_close_campaign`, ...), projects (`sp_revise_budget`, ...), money (`sp_create_payment_intent`, `sp_ingest_bank_event`, `sp_allocate_outflow`, `sp_add_evidence`, `sp_correct_transaction`), reports (`sp_report_totals`, `sp_rankings`, `sp_trace_donation`, ...), red flags (`sp_detect_flags`, `sp_resolve_flag`) (B1, B4, A5) | workflow rules BR-05..BR-21, BR-35..BR-39 |
 | Functions | 12 | encryption and keyed hash (`fn_encrypt`, `fn_decrypt`, `fn_hash_id`), access checks (`fn_is_authorized`, `fn_can_manage_campaign`, ...), configuration (`fn_config_int`, `fn_config_decimal`) (B1) | D-027, D-029 |
-| Triggers | 53 | immutable bank facts, append-only history, allocation/refund caps, evidence only on outflows, forward-only status, audit log on every mutable table (B2) | BR-12, BR-24, BR-29..BR-34, BR-43 |
-| Views | 11 | see §5.3 (B4) | BR-30, BR-40 |
+| Triggers | 57 | immutable bank facts, append-only history, allocation/refund caps, evidence only on outflows, forward-only status, audit log on every mutable table (B2) | BR-12, BR-24, BR-29..BR-34, BR-43 |
+| Views | 22 | see §5.3 (B4) | BR-30, BR-40 |
 | Events | 2 | `ev_refresh_reports` (summary table, every 10 min), `ev_detect_flags` (red flags, hourly) | BR-37, BR-39 |
 | Analytics | | daily/monthly/yearly totals (`GROUP BY ... WITH ROLLUP`), running balance (`SUM() OVER`), month-over-month (`LAG`), rankings (`RANK`, `DENSE_RANK`), donation trace (recursive CTE) (B4) | course §5 |
 
@@ -225,6 +225,11 @@ totals are never multiplied by the join. Definitions: Appendix A.5.
 | `v_flags_open_public` | open flags without internal detail | everyone |
 | `v_flags_open` | open flags with full details | auditor, admin, analyst |
 | `v_audit_log` | audit log with the actor's name | auditor, admin, analyst |
+| `v_campaign_visibility` | campaign status and whether its account is verified (access check of the statement page) | everyone |
+| `v_public_allocations`, `v_public_evidence` | how each outgoing payment was explained, and its documents | everyone |
+| `v_banks` | bank codes and names for forms | logged-in users, admin |
+| `v_pending_intents` | unpaid, unexpired payment intents for the bank simulator | admin |
+| `v_admin_users`, `v_admin_kyc`, `v_admin_proposals`, `v_admin_organizations`, `v_admin_accounts`, `v_admin_config` | the lists on the administration pages | admin |
 
 **Indexes.** InnoDB already indexes every primary key, unique key and foreign key (§4.1), which covers most lookups.
 Four secondary indexes are added for access paths the application is known to use (Appendix A.3):
@@ -244,15 +249,15 @@ name-prefix index `idx_party_display_name` was added. The covering index costs 3
 part of every unique key. So the core tables, which are joined by foreign keys, are not partitioned. Two tables
 qualify:
 
-- `audit_log` is partitioned `RANGE (YEAR(changed_at))` (p2025, p2026, p2027, pmax), with the primary key
+- `audit_log` is partitioned `RANGE (YEAR(changed_at))` (p2024, p2025, p2026, p2027, pmax), with the primary key
   `(log_id, changed_at)`. It only grows, is read by time range and has no foreign keys. A query for one year reads
   one partition (partition pruning), and an old year can be archived with `ALTER TABLE ... DROP PARTITION`.
-- `report_daily_campaign` (Appendix A.4) has no foreign keys on purpose, so A6 can partition it the same way.
+- `report_daily_campaign` (Appendix A.4) has no foreign keys on purpose and is partitioned by `YEAR(day)` in the same way.
 
 ### 5.4 Concurrency control (D-039)
 
 The bank webhook, several managers of one campaign, admins, auditors and scheduled events write at the same time.
-`docs/design/concurrency.md` lists **17 situations** where concurrent requests could break a rule, each with its
+`docs/design/concurrency.md` lists **20 situations** where concurrent requests could break a rule, each with its
 control. InnoDB runs at REPEATABLE READ; readers use snapshot reads and never block the webhook. Writers follow six
 rules:
 
@@ -286,6 +291,9 @@ Situations with explicit locks or constraints:
 | C-15 | Two sign-ups with one email | `UNIQUE (email)` |
 | C-16 | Flag detection overlaps itself | `GET_LOCK` + `UNIQUE (open_key)` |
 | C-17 | Report refresh overlaps itself | `GET_LOCK` |
+| C-18 | Two admins decide the same campaign proposal | guarded `UPDATE ... WHERE status = 'PENDING'`, one row must change |
+| C-19 | The same proposal submitted twice | `UNIQUE (user_id, pending_title)` on a generated column |
+| C-20 | One admin rejects an organization or account while another verifies it | verify locks the row and re-checks; CHECK forbids a verified row with a rejection reason |
 
 Verified on MySQL 8.0.46 with two sessions (`tests/concurrency/run_demo.sh`): without the lock, two concurrent
 allocations explained **4,000,000 of a 3,000,000** outflow; with the money lock, 2,000,000. Locking two accounts in
@@ -438,7 +446,7 @@ The Gantt chart maps every task to the five activities of the course brief. Stat
 | Activity (course brief §8) | Our deliverables | Dates | Status |
 |---|---|---|---|
 | 1. Conceptual & logical design | requirements, ERD, 3NF, keys and indexes, DDL (this document) | Dec 13–25 | done |
-| 2. Physical implementation | schema deployed by `db/build.sql`, sample data, 53 procedures, 12 functions, 57 triggers, 22 views, 2 events, indexes and partitioning | Dec 17–31 | done |
+| 2. Physical implementation | schema deployed by `db/build.sql`, sample data, 49 procedures, 12 functions, 57 triggers, 22 views, 2 events, indexes and partitioning | Dec 17–31 | done |
 | 3. Verification & validation | 348 SQL tests, 30 privilege checks, two-session concurrency demos, 12 web unit and 7 end-to-end tests | Dec 17–31 | done |
 | 4. Performance testing | 1M generated transactions, `EXPLAIN ANALYZE` before/after, partition pruning, write cost (A6, S2) | Dec 24–31 | done |
 | 5. Final presentation | peer feedback applied (Dec 18–24), report and slides (Jan 1), 10–15 min live demo (Jan 11 / Jan 15) | Dec 18 – Jan 15 | report and slides done; presentation Jan 11 / 15 |
